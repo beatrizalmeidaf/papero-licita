@@ -176,14 +176,17 @@ def _limpo(texto: str) -> str:
 
 
 def _trecho(c: Clausula, m: re.Match) -> str:
-    """Um trecho literal da cláusula em volta do que casou (a dobra pode mudar o tamanho do
-    texto, então o corte só vale se passar pela verificação)."""
-    if len(dobrar(c.texto)) == len(c.texto) and _limpo(c.texto) == dobrar(c.texto):
-        a, b = max(0, m.start() - 120), min(len(c.texto), m.end() + 200)
-        t = c.texto[a:b]
-        if citacao_valida(t, c):
-            return t
-    return c.texto[:400]
+    """Um trecho literal da cláusula em volta do que casou. A dobra pode mudar o tamanho do
+    texto; a posição, então, é proporcional."""
+    escala = len(c.texto) / max(1, len(m.string))
+    a = max(0, int(m.start() * escala) - 120)
+    b = min(len(c.texto), int(m.end() * escala) + 200)
+    if a:
+        a = c.texto.find(" ", a, b) + 1 or a
+    if b < len(c.texto):
+        b = c.texto.rfind(" ", a, b) if " " in c.texto[a:b] else b
+    t = c.texto[a:b]
+    return t if citacao_valida(t, c) else c.texto[:400]
 
 
 def _troca(t: str, tipos: list[str]) -> set[str]:

@@ -1,0 +1,143 @@
+"""Roda as auditorias fora do processo do servidor, algumas de cada vez, e limpa o que venceu."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from .. import pncp
+from .banco import Banco
+from .config import Config
+
+log = logging.getLogger("papero")
+
+
+def titulo(rel: dict) -> str:
+    if objeto := (rel.get("contratacao") or {}).get("objeto"):
+        return objeto
+    ds = sorted(rel["documentos"], key=lambda d: (d["tipo"] != "edital", d["versao_antiga"]))
+    nome = re.sub(r"^(\d\d_)+|\.\w{3,4}$", "", ds[0]["nome"].split("/")[-1]) if ds else ""
+    return " ".join(nome.replace("_", " ").split()) or "Pacote sem nome"
+
+
+class Fila:
+    def __init__(self, cfg: Config, banco: Banco):
+        self.cfg, self.banco = cfg, banco
+        self.pool = ThreadPoolExecutor(cfg.simultaneas, thread_name_prefix="auditoria")
+        self.folhas = threading.Semaphore(4)
+        self._fim = threading.Event()
+
+    def pasta(self, i: str) -> Path:
+        return self.cfg.dados / "analises" / i
+
+    def comecar(self) -> None:
+        for i in self.banco.na_fila():
+            self.por(i)
+        threading.Thread(target=self._faxina, daemon=True).start()
+
+    def parar(self) -> None:
+        self._fim.set()
+        self.pool.shutdown(wait=False, cancel_futures=True)
+
+    def por(self, i: str) -> None:
+        self.pool.submit(self._auditar, i)
+
+    def _roda(self, args: list[str], tempo: int) -> subprocess.CompletedProcess:
+        amb = {k: v for k, v in os.environ.items() if not k.startswith("PAPERO_") or k == "PAPERO_LLM_CHAVE"}  # fmt: skip
+        amb["PAPERO_LIMITE_MB"] = str(self.cfg.memoria_mb)
+        # grupo próprio: no tempo esgotado caem também os processos que a leitura abriu
+        p = subprocess.Popen([sys.executable, "-m", *args], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                             text=True, env=amb, start_new_session=True)  # fmt: skip
+        try:
+            _, erro = p.communicate(timeout=tempo)
+        except subprocess.TimeoutExpired:
+            if hasattr(os, "killpg"):
+                os.killpg(p.pid, 9)
+            else:
+                p.kill()
+            p.communicate()
+            raise
+        return subprocess.CompletedProcess(args, p.returncode, "", erro)
+
+    def _auditar(self, i: str) -> None:
+        a = self.banco.analise(i)
+        if not a or a["estado"] != "fila":
+            return
+        pasta = self.pasta(i)
+        pacote, saida = pasta / "pacote", pasta / "relatorio.json"
+        self.banco.estado(i, "lendo")
+        try:
+            baixar = a["endereco"] and not (pacote / "processo.json").exists()
+            if baixar and not pncp.baixar(a["endereco"], pacote, self.cfg.max_pacote):
+                raise ValueError("essa contratação não tem arquivos publicados")
+            args = ["papero_licita.cli", "auditar", str(pacote), "-o", str(saida)]
+            if self.cfg.llm:
+                args += ["--llm", self.cfg.llm, "--modelo", self.cfg.modelo]
+            r = self._roda(args, self.cfg.tempo_maximo)
+            if not r.returncode:
+                r = self._roda(["papero_licita.web.folha", "separar", str(pacote), str(pasta / "pdf")], 120)  # fmt: skip
+            if r.returncode:
+                log.error("análise %s falhou: %s", i, r.stderr[-1500:])
+                raise ValueError("não consegui ler este pacote")
+            rel = json.loads(saida.read_text(encoding="utf-8"))
+            if not any(d["clausulas"] for d in rel["documentos"]):
+                raise ValueError("nenhum arquivo tinha texto legível; se for digitalizado, é preciso OCR")  # fmt: skip
+            self.banco.estado(i, "pronta", nome=titulo(rel), resumo=resumir(rel))
+        except subprocess.TimeoutExpired:
+            self.banco.estado(i, "falhou", "o pacote passou do tempo limite de leitura")
+        except (ValueError, pncp.requests.RequestException) as e:
+            fala = str(e) if isinstance(e, ValueError) else "o PNCP não respondeu; tente de novo em alguns minutos"  # fmt: skip
+            self.banco.estado(i, "falhou", fala)
+        except Exception:
+            log.exception("análise %s", i)
+            self.banco.estado(i, "falhou", "erro inesperado na leitura")
+        if not self.banco.analise(i):  # apagada enquanto era lida
+            shutil.rmtree(pasta, ignore_errors=True)
+
+    def folha(self, i: str, n: str, pagina: int, caixa: list[float] | None) -> Path | None:
+        pdf = self.pasta(i) / "pdf" / n
+        marca = "_".join(f"{v:.0f}" for v in caixa) if caixa else "x"
+        png = self.pasta(i) / "folhas" / f"{n}_{pagina}_{marca}.png"
+        if not png.exists():
+            png.parent.mkdir(exist_ok=True)
+            extra = [",".join(map(str, caixa))] if caixa else []
+            with self.folhas:
+                try:
+                    r = self._roda(["papero_licita.web.folha", "imagem", str(pdf), str(pagina), str(png), *extra], 40)  # fmt: skip
+                except subprocess.TimeoutExpired:
+                    return None
+            if r.returncode:
+                return None
+        return png
+
+    def remover(self, i: str) -> None:
+        self.banco.apagar(i)
+        shutil.rmtree(self.pasta(i), ignore_errors=True)
+
+    def _faxina(self) -> None:
+        while not self._fim.is_set():
+            try:
+                if not self.cfg.local:
+                    for i in self.banco.vencidas():
+                        self.remover(i)
+            except Exception:
+                log.exception("faxina")
+            self._fim.wait(1800)
+
+
+def resumir(rel: dict) -> dict:
+    exig = {e["tipo"] for e in rel["exigencias"] if e["situacao"] == "exigido"}
+    c = rel.get("contratacao") or {}
+    return {
+        "documentos": len(exig), "orgao": c.get("orgao", ""), "sessao": (rel.get("fatos") or {}).get("sessao", {}).get("valor") or c.get("encerramento", ""),
+        "divergencias": sum(x["nivel"] == "principal" and not x.get("provavel_ruido") for x in rel["contradicoes"]),
+        "mudancas": sum(r["relevantes"] for r in rel["retificacoes"]),
+    }  # fmt: skip

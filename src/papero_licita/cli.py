@@ -11,6 +11,7 @@ from .modelo_llm import filtrar_alertas, segunda_leitura
 from .pacote import abrir
 from .relatorio import markdown, montar
 from .retificacao import substituidas
+from .web.folha import limitar
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -37,12 +38,20 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--porta", type=int, default=8765)
     i.add_argument("--llm", metavar="URL", default="")
     i.add_argument("--modelo", default="")
+    w = sub.add_parser("servidor", help="site com conta e planos; configuração em PAPERO_*")
+    w.add_argument("--porta", type=int, default=8765)
+    w.add_argument("--endereco", default="127.0.0.1")
+    m = sub.add_parser("plano", help="muda o plano de uma conta do servidor (pagamento fora do Stripe)")
+    m.add_argument("email")
+    m.add_argument("plano", choices=("teste", "individual", "escritorio"))
     n = p.parse_args(argv)
-    if n.cmd == "interface":
-        from .interface import servir
-
-        servir(n.porta, n.llm, n.modelo)
-        return 0
+    if n.cmd != "auditar":
+        try:
+            from .web import servir
+        except ImportError:
+            p.error('instale com: pip install "papero-licita[web]"')
+        return servir.comando(n)
+    limitar()
     meta = n.pncp or (n.pacote / "processo.json" if n.pacote.is_dir() else None)
     pncp = json.loads(meta.read_text()) if meta and meta.exists() else None
     docs = abrir(n.pacote, ocr=n.ocr)

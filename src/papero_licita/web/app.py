@@ -1,0 +1,355 @@
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import math
+import re
+import time
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from starlette.concurrency import run_in_threadpool
+
+from .. import pncp
+from ..relatorio import markdown
+from . import correio
+from .banco import Banco, SemSaldo, email_valido
+from .config import Config
+from .fila import Fila
+
+TELAS = Path(__file__).with_name("telas")
+EXEMPLO = "exemplo"
+CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+
+
+class Freio:
+    """No máximo `n` vezes por janela, por chave. Basta porque o servidor é um processo só."""
+
+    def __init__(self):
+        self.vezes: dict[str, deque] = defaultdict(deque)
+
+    def passa(self, chave: str, n: int, janela: int) -> bool:
+        agora = time.monotonic()
+        if len(self.vezes) > 50_000:
+            self.vezes = defaultdict(deque, {k: v for k, v in self.vezes.items() if v and v[-1] > agora - 3600})  # fmt: skip
+        v = self.vezes[chave]
+        while v and v[0] < agora - janela:
+            v.popleft()
+        if len(v) >= n:
+            return False
+        v.append(agora)
+        return True
+
+
+def assinatura_confere(segredo: str, cabecalho: str, corpo: bytes, agora: float | None = None) -> bool:
+    """Assinatura do Stripe: HMAC-SHA256 de "t.corpo", com no máximo cinco minutos."""
+    partes = [p.split("=", 1) for p in cabecalho.split(",") if "=" in p]
+    t = next((v for k, v in partes if k.strip() == "t"), "")
+    if not segredo or not t.isdigit() or abs((agora or time.time()) - int(t)) > 300:
+        return False
+    certa = hmac.new(segredo.encode(), t.encode() + b"." + corpo, hashlib.sha256).hexdigest()
+    return any(hmac.compare_digest(certa.encode(), v.encode()) for k, v in partes if k.strip() == "v1")
+
+
+def _nome_seguro(nome: str) -> str:
+    return re.sub(r"[^\w.\- ()]+", "_", Path(nome.replace("\\", "/")).name).lstrip(".")[-120:] or "arquivo"
+
+
+def criar_app(cfg: Config) -> FastAPI:
+    cfg.dados.mkdir(parents=True, exist_ok=True)
+    banco = Banco(cfg.dados / "papero.db", cfg.segredo, cfg.planos)
+    fila = Fila(cfg, banco)
+    freio = Freio()
+
+    @asynccontextmanager
+    async def vida(app):
+        fila.comecar()
+        if cfg.exemplo and not banco.analise(EXEMPLO):
+            with banco.abre() as b:
+                b.execute("insert into analises(id,nome,criado,iniciada,estado,endereco) values(?,?,?,?,'fila',?)",
+                          (EXEMPLO, "Exemplo", time.time(), time.time(), cfg.exemplo))  # fmt: skip
+            fila.por(EXEMPLO)
+        yield
+        fila.parar()
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=vida)
+    app.state.banco, app.state.fila = banco, fila
+    host_certo = urlparse(cfg.url).hostname
+    COOKIE = "__Host-papero" if cfg.https else "papero"
+
+    @app.middleware("http")
+    async def porteiro(req: Request, seguir):
+        host = (req.headers.get("host") or "").rsplit(":", 1)[0]
+        permitidos = {"127.0.0.1", "localhost"} if cfg.local else {host_certo, "127.0.0.1", "localhost"}  # fmt: skip
+        if host not in permitidos:
+            r = JSONResponse({"detail": "endereço desconhecido"}, 403)
+        # cabeçalho próprio: outro site não consegue mandar sem a nossa permissão
+        elif req.method not in ("GET", "HEAD") and req.url.path != "/api/pagamento" and req.headers.get("x-papero") != "1":  # fmt: skip
+            r = JSONResponse({"detail": "pedido recusado"}, 403)
+        else:
+            r = await seguir(req)
+        r.headers.setdefault("Content-Security-Policy", CSP)
+        r.headers["X-Content-Type-Options"] = "nosniff"
+        r.headers["Referrer-Policy"] = "same-origin"
+        r.headers.setdefault("Cache-Control", "no-store")
+        if cfg.https:
+            r.headers["Strict-Transport-Security"] = "max-age=31536000"
+        return r
+
+    def quem(req: Request) -> dict | None:
+        if cfg.local:
+            return banco.usuario_local()
+        s = req.cookies.get(COOKIE)
+        return banco.usuario(s) if s else None
+
+    def pessoa(u: dict | None = Depends(quem)) -> dict:
+        if not u:
+            raise HTTPException(401, "entre na sua conta")
+        return u
+
+    def minha(i: str, u: dict = Depends(pessoa)) -> dict:
+        a = banco.analise(i)
+        if not a or a["usuario"] != u["id"]:
+            raise HTTPException(404, "análise não encontrada")
+        return a
+
+    def visivel(i: str, u: dict | None = Depends(quem)) -> dict:
+        a = banco.analise(i)
+        if not a or not (i == EXEMPLO or (u and a["usuario"] == u["id"])):
+            raise HTTPException(404, "análise não encontrada")
+        return a
+
+    def freia(chave: str, n: int, janela: int):
+        if not freio.passa(chave, n, janela):
+            raise HTTPException(429, "muitas tentativas; espere alguns minutos")
+
+    # --- conta
+    @app.get("/api/eu")
+    def eu(u: dict | None = Depends(quem)):
+        ex = banco.analise(EXEMPLO) if cfg.exemplo else None
+        return {
+            "local": cfg.local,
+            "contato": cfg.contato, "responsavel": cfg.responsavel, "exemplo": bool(ex and ex["estado"] == "pronta"),
+            "llm": bool(cfg.llm), "max_mb": cfg.max_pacote // 1_000_000, "portal": bool(cfg.portal),
+            "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "aberto": bool(p.link)} for k, p in cfg.planos.items()},
+            "usuario": {"email": u["email"], "assinante": bool(u["assinatura"]), **banco.uso(u)} if u else None,
+        }  # fmt: skip
+
+    @app.post("/api/codigo")
+    def codigo(req: Request, d: dict = Body()):
+        email = email_valido(str(d.get("email") or ""))
+        if not email:
+            raise HTTPException(400, "confira o e-mail")
+        freia("ip:" + req.client.host, 20, 3600)
+        freia("codigo:" + email, 5, 3600)
+        try:
+            correio.enviar_codigo(cfg, email, banco.novo_codigo(email))
+        except OSError as e:
+            raise HTTPException(502, "não consegui enviar o e-mail; tente de novo") from e
+        return {"ok": True}
+
+    @app.post("/api/entrar")
+    def entrar(req: Request, resp: Response, d: dict = Body()):
+        email = email_valido(str(d.get("email") or ""))
+        freia("entrar:" + req.client.host, 40, 3600)
+        s = banco.entrar(email, re.sub(r"\D", "", str(d.get("codigo") or ""))) if email else None
+        if not s:
+            raise HTTPException(400, "código errado ou vencido")
+        resp.set_cookie(COOKIE, s, max_age=30 * 86400, httponly=True, secure=cfg.https, samesite="lax", path="/")  # fmt: skip
+        return {"ok": True}
+
+    @app.post("/api/sair")
+    def sair(req: Request, resp: Response):
+        if s := req.cookies.get(COOKIE):
+            banco.sair(s)
+        resp.delete_cookie(COOKIE, path="/", secure=cfg.https, httponly=True)
+        return {"ok": True}
+
+    @app.delete("/api/conta")
+    def apagar_conta(resp: Response, u: dict = Depends(pessoa)):
+        if cfg.local:
+            raise HTTPException(400, "não há conta neste modo")
+        if u["assinatura"]:
+            raise HTTPException(409, "cancele a assinatura antes de apagar a conta")
+        for i in banco.apagar_conta(u["id"]):
+            fila.remover(i)
+        resp.delete_cookie(COOKIE, path="/", secure=cfg.https, httponly=True)
+        return {"ok": True}
+
+    # --- planos
+    @app.get("/api/assinar/{plano}")
+    def assinar(plano: str, u: dict = Depends(pessoa)):
+        p = cfg.planos.get(plano)
+        if not p or not p.link:
+            raise HTTPException(404, "plano indisponível")
+        if u["assinatura"]:
+            raise HTTPException(409, "você já assina; troque de plano em Conta")
+        return {"url": p.link + ("&" if "?" in p.link else "?") + "client_reference_id=" + u["publico"]}
+
+    @app.get("/api/portal")
+    def portal(u: dict = Depends(pessoa)):
+        if not cfg.portal:
+            raise HTTPException(404, "fale com o suporte para mudar a assinatura")
+        return {"url": cfg.portal}
+
+    @app.post("/api/pagamento")
+    async def pagamento(req: Request):
+        corpo = await req.body()
+        if not assinatura_confere(cfg.segredo_pagamento, req.headers.get("stripe-signature", ""), corpo):  # fmt: skip
+            raise HTTPException(400, "assinatura inválida")
+        e = json.loads(corpo)
+        o = e.get("data", {}).get("object", {})
+        if e.get("type") in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):  # fmt: skip
+            plano = (o.get("metadata") or {}).get("plano", "")
+            if o.get("payment_status") in ("paid", "no_payment_required") and plano in cfg.planos:
+                ok = await run_in_threadpool(lambda: banco.mudar_plano(
+                    plano, publico=o.get("client_reference_id") or "", assinatura=o.get("subscription") or "", cliente=o.get("customer") or ""))  # fmt: skip
+                if not ok:  # pago sem conta conhecida: o Stripe mostra a falha no painel
+                    raise HTTPException(422, "pagamento sem conta correspondente")
+            elif plano not in cfg.planos:
+                raise HTTPException(422, "link de pagamento sem metadado plano")
+        elif e.get("type") in ("customer.subscription.updated", "customer.subscription.deleted"):
+            ativa = e["type"].endswith("updated") and o.get("status") in ("active", "trialing", "past_due")  # fmt: skip
+            await run_in_threadpool(banco.situacao_assinatura, o.get("id") or "", ativa)
+        return {"ok": True}
+
+    # --- análises
+    def ficha(a: dict) -> dict:
+        return {"id": a["id"], "nome": a["nome"], "criado": a["criado"], "estado": a["estado"], "erro": a["erro"],
+                "resumo": json.loads(a["resumo"]), "marcas": json.loads(a["marcas"])}  # fmt: skip
+
+    @app.get("/api/analises")
+    def lista(u: dict = Depends(pessoa)):
+        return [ficha(a) for a in banco.lista(u["id"])]
+
+    @app.post("/api/analises")
+    def nova(u: dict = Depends(pessoa)):
+        freia(f"nova:{u['id']}", 60, 3600)
+        s = banco.uso(u)
+        if s["total"] is not None and s["usadas"] >= s["total"]:
+            raise HTTPException(402, "suas análises acabaram")
+        for velha in banco.enviando(u["id"])[:-2]:  # envios abandonados não acumulam em disco
+            fila.remover(velha)
+        i = banco.nova(u["id"], "Análise nova")
+        (fila.pasta(i) / "pacote").mkdir(parents=True)
+        return {"id": i}
+
+    @app.put("/api/analises/{i}/arquivos")
+    async def enviar(req: Request, i: str):
+        u = await run_in_threadpool(quem, req)
+        a = await run_in_threadpool(minha, i, await run_in_threadpool(pessoa, u))
+        if a["estado"] != "recebendo":
+            raise HTTPException(409, "essa análise já começou")
+        pacote = fila.pasta(i) / "pacote"
+        ja = list(pacote.iterdir())
+        if len(ja) >= 100:
+            raise HTTPException(413, "no máximo 100 arquivos por análise; junte num ZIP")
+        livre = cfg.max_pacote - sum(p.stat().st_size for p in ja)
+        destino = pacote / f"{len(ja):02}_{_nome_seguro(unquote(req.headers.get('x-nome') or ''))}"
+        try:
+            with destino.open("xb") as f:
+                async for parte in req.stream():
+                    livre -= len(parte)
+                    if livre < 0:
+                        raise HTTPException(413, f"o pacote passa de {cfg.max_pacote // 1_000_000} MB")
+                    f.write(parte)
+        except BaseException:
+            destino.unlink(missing_ok=True)
+            raise
+        return {"ok": True}
+
+    @app.post("/api/analises/{i}/iniciar")
+    def iniciar(a: dict = Depends(minha), u: dict = Depends(pessoa), d: dict = Body(default={})):
+        endereco = str(d.get("pncp") or "")[:300]
+        if endereco:
+            try:
+                pncp.identificar(endereco)
+            except ValueError as e:
+                raise HTTPException(400, "não reconheci esse endereço do PNCP") from e
+        elif not any((fila.pasta(a["id"]) / "pacote").iterdir()):
+            raise HTTPException(400, "envie ao menos um arquivo")
+        try:
+            if not banco.iniciar(a["id"], u, endereco):
+                raise HTTPException(409, "essa análise já começou")
+        except SemSaldo as e:
+            raise HTTPException(402, "suas análises acabaram") from e
+        fila.por(a["id"])
+        return {"ok": True}
+
+    @app.get("/api/analises/{i}")
+    def uma(a: dict = Depends(visivel)):
+        return ficha(a)
+
+    @app.delete("/api/analises/{i}")
+    def apagar(a: dict = Depends(minha)):
+        fila.remover(a["id"])
+        return {"ok": True}
+
+    @app.put("/api/analises/{i}/marcas")
+    def marcar(a: dict = Depends(minha), d: dict = Body()):
+        from ..habilitacao import TIPOS
+
+        banco.marcar(a["id"], {k: True for k, v in d.items() if v and k in TIPOS})
+        return {"ok": True}
+
+    def _relatorio(a: dict) -> Path:
+        p = fila.pasta(a["id"]) / "relatorio.json"
+        if a["estado"] != "pronta" or not p.exists():
+            raise HTTPException(404, "ainda não está pronto")
+        return p
+
+    @app.get("/api/analises/{i}/relatorio")
+    def relatorio(a: dict = Depends(visivel)):
+        return FileResponse(_relatorio(a), media_type="application/json")
+
+    @app.get("/api/analises/{i}/relatorio.md")
+    def relatorio_md(a: dict = Depends(visivel)):
+        texto = markdown(json.loads(_relatorio(a).read_text(encoding="utf-8")))
+        return PlainTextResponse(texto, media_type="text/markdown", headers={"Content-Disposition": 'attachment; filename="auditoria.md"'})  # fmt: skip
+
+    def _pdf(a: dict, nome: str) -> str:
+        _relatorio(a)
+        indice = json.loads((fila.pasta(a["id"]) / "pdf" / "indice.json").read_text(encoding="utf-8"))
+        if nome not in indice:
+            raise HTTPException(404, "documento não encontrado")
+        return indice[nome]
+
+    @app.get("/api/analises/{i}/pdf")
+    def pdf(nome: str, a: dict = Depends(visivel)):
+        return FileResponse(fila.pasta(a["id"]) / "pdf" / _pdf(a, nome), media_type="application/pdf",
+                            headers={"Content-Disposition": "inline", "Cache-Control": "private, max-age=3600", "Content-Security-Policy": "frame-ancestors 'none'"})  # fmt: skip
+
+    @app.get("/api/analises/{i}/folha")
+    def folha(req: Request, nome: str, p: int, caixa: str = "", a: dict = Depends(visivel)):
+        freia("folha:" + req.client.host, 300, 600)
+        try:
+            c = [float(v) for v in caixa.split(",")] if caixa else None
+            if c and (len(c) != 4 or not all(math.isfinite(v) and abs(v) < 1e5 for v in c)):
+                raise ValueError
+        except ValueError as e:
+            raise HTTPException(400, "posição inválida") from e
+        png = fila.folha(a["id"], _pdf(a, nome), p, c) if 1 <= p <= 100_000 else None
+        if not png:
+            raise HTTPException(422, "não consegui desenhar esta página")
+        return FileResponse(png, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})  # fmt: skip
+
+    # --- telas
+    @app.get("/saude")
+    def saude():
+        with banco.abre() as b:
+            b.execute("select 1")
+        return {"ok": True}
+
+    @app.get("/{arquivo:path}")
+    def tela(arquivo: str):
+        nome = arquivo if arquivo in ("app.js", "app.css", "icone.svg") else "index.html"
+        if arquivo.startswith("api/"):
+            raise HTTPException(404, "não existe")
+        return FileResponse(TELAS / nome, headers={"Cache-Control": "no-cache"})
+
+    return app

@@ -13,7 +13,9 @@ papero-licita auditar PASTA --llm http://localhost:8000/v1 --modelo NOME    # fi
 papero-licita interface                      # abre no navegador, só neste computador
 ```
 
-**Interface.** Arraste o ZIP ou cole o endereço da contratação no PNCP. Ela mostra a lista de documentos exigidos para marcar o que a empresa já tem, abre a página original com o trecho destacado e exporta planilha e relatório. Os arquivos ficam numa pasta temporária, apagada ao fechar. É para uso local: não tem login nem foi feita para ficar exposta na internet.
+**Interface.** Arraste o ZIP ou cole o endereço da contratação no PNCP. Ela mostra data, valor e prazos, a lista de documentos para ir marcando, o que mudou entre versões e a página original ao lado, com o trecho destacado. Exporta planilha e relatório. Precisa de `pip install -e ".[web]"`; os arquivos ficam numa pasta temporária, apagada ao fechar.
+
+**Site.** `papero-licita servidor` é a mesma tela com conta (código por e-mail, sem senha), teste grátis, planos e cobrança por link do Stripe. Como colocar no ar: [implantacao/LEIA.md](implantacao/LEIA.md).
 
 Precisa da versão do `papero-extract` com as correções de carimbo lateral, papel timbrado e células coladas (branch `licitacao`). Exemplo de saída: [exemplos/relatorio_exemplo.md](exemplos/relatorio_exemplo.md).
 
@@ -97,7 +99,7 @@ Leitura de página digitalizada (52 páginas de novembro convertidas em imagem c
 
 Página de planta de engenharia (mais de 30 mil objetos) tem só o texto corrido lido e sai como insegura; antes, uma delas travava a leitura por mais de 10 minutos.
 
-Limites conhecidos: três assinaturas impressas umas sobre as outras (um termo de referência do TJGO) fazem o papero marcar a página como insegura com o texto íntegro. `.rar` não é lido. A ordem das versões é a do PNCP; confira qual é a mais nova.
+Limites conhecidos: três assinaturas impressas umas sobre as outras (um termo de referência do TJGO) fazem o papero marcar a página como insegura com o texto íntegro. `.rar` não é lido. A ordem das versões é a do PNCP, a não ser que a data ou a palavra "retificado" no nome do arquivo diga o contrário; confira qual é a mais nova.
 
 ## Benchmark
 

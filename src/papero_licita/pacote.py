@@ -21,7 +21,7 @@ MARCADOR = re.compile(
     r"^\s*(?:\d{1,3}(?:\.\d{1,3})*\.?|[a-z]{1,2}\)|[ivx]{1,5}\s*[-–)]|[•\-–])\s*$", re.IGNORECASE
 )
 TIPOS = [  # (tipo, no nome do arquivo, no começo do texto)
-    ("ata_sessao", r"ata.?(final|parcial)|ata.?da.?sess", r"^.{0,300}\bata (final|parcial)\b"),
+    ("ata_sessao", r"\bata.?(final|parcial|adjud|homolog)|\bata.?(da.?)?sess|termo.?de.?(adjud|homolog)", r"^.{0,300}\bata (final|parcial)\b"),
     ("esclarecimento", r"esclarec|impugna|resposta|decis", r"^.{0,200}(pedido de esclarec|impugnacao ao)"),
     ("aviso", r"aviso|doe|diario|publica|extrato|errata|despacho", r"^.{0,150}(aviso de|errata|extrato)"),
     ("parecer", r"parecer", r"^.{0,200}\bparecer\b"),

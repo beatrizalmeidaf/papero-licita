@@ -15,6 +15,34 @@ AVISO = (
 )
 
 
+def contratacao(pncp: dict | None) -> dict:
+    """O que identifica a licitação, do registro publicado no PNCP."""
+    c = (pncp or {}).get("contratacao", pncp or {})
+    if not c:
+        return {}
+    return {
+        "objeto": " ".join(str(c.get("objetoCompra") or "").split())[:300],
+        "orgao": (c.get("orgaoEntidade") or {}).get("razaoSocial") or "",
+        "local": "/".join(filter(None, ((c.get("unidadeOrgao") or {}).get(k) for k in ("municipioNome", "ufSigla")))),
+        "numero": c.get("numeroCompra") or "", "modalidade": c.get("modalidadeNome") or "",
+        "encerramento": str(c.get("dataEncerramentoProposta") or "")[:16], "valor": c.get("valorTotalEstimado"),
+    }  # fmt: skip
+
+
+def fatos_principais(docs: list[Documento]) -> dict:
+    """De cada fato, o valor que o edital traz (se traz mais de um, o que mais aparece), com a fonte.
+    O edital vem antes da contagem: anexo de versão antiga pode repetir mais vezes o valor velho."""
+    grupos: dict[str, dict] = {}
+    for f in fatos.extrair(docs):
+        grupos.setdefault(f.fato, {}).setdefault(f.valor, []).append(f)
+    out = {}
+    for k, vs in grupos.items():
+        v, fl = max(vs.items(), key=lambda x: (sum(f.tipo_doc == "edital" for f in x[1]), len(x[1])))
+        fl = sorted(fl, key=lambda f: f.tipo_doc != "edital")
+        out[k] = {"nome": fatos.FATOS[k][0], "valor": v, "outros": len(vs) - 1, "fonte": fl[0].clausula.citar(fl[0].janela(300))}  # fmt: skip
+    return out
+
+
 def montar(
     docs: list[Documento], pncp: dict | None = None, resultado: Resultado | None = None
 ) -> dict:
@@ -27,6 +55,8 @@ def montar(
             m.pop("_ab", None)
     return {
         "aviso": AVISO,
+        "contratacao": contratacao(pncp),
+        "fatos": fatos_principais(atuais),
         "documentos": [
             {"nome": d.nome, "tipo": d.tipo, "paginas": d.paginas, "clausulas": len(d.clausulas), "erro": d.erro,
              "igual_a": d.igual_a, "versao_antiga": d.nome in velhas}

@@ -1,0 +1,87 @@
+"""Configuração por variável de ambiente (ver implantacao/exemplo.env)."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+MB = 1_000_000
+
+
+@dataclass(frozen=True)
+class Plano:
+    nome: str
+    preco: int  # reais por mês
+    analises: int  # por mês; no teste, no total
+    dias: int  # quanto tempo cada análise fica guardada
+    link: str = ""  # link de pagamento
+
+
+def _planos() -> dict[str, Plano]:
+    e = os.environ.get
+    return {
+        "teste": Plano("Teste grátis", 0, int(e("PAPERO_TESTE_ANALISES", "3")), 30),
+        "individual": Plano("Individual", int(e("PAPERO_INDIVIDUAL_PRECO", "79")), int(e("PAPERO_INDIVIDUAL_ANALISES", "20")), 180, e("PAPERO_INDIVIDUAL_LINK", "")),
+        "escritorio": Plano("Escritório", int(e("PAPERO_ESCRITORIO_PRECO", "249")), int(e("PAPERO_ESCRITORIO_ANALISES", "100")), 365, e("PAPERO_ESCRITORIO_LINK", "")),
+    }  # fmt: skip
+
+
+@dataclass
+class Config:
+    dados: Path
+    local: bool = False
+    url: str = "http://127.0.0.1:8765"
+    segredo: str = ""
+    smtp: str = ""  # smtps://usuario:senha@servidor:465 ou smtp://…:587
+    remetente: str = ""
+    contato: str = ""
+    responsavel: str = ""
+    segredo_pagamento: str = ""  # whsec_… do Stripe
+    portal: str = ""  # página do Stripe em que a pessoa cancela ou troca o cartão
+    exemplo: str = ""  # contratação do PNCP mostrada sem login
+    llm: str = ""
+    modelo: str = ""
+    simultaneas: int = 2
+    memoria_mb: int = 4000
+    tempo_maximo: int = 600
+    max_pacote: int = 200 * MB
+    planos: dict[str, Plano] = field(default_factory=_planos)
+
+    @property
+    def https(self) -> bool:
+        return self.url.startswith("https://")
+
+    @classmethod
+    def do_ambiente(cls) -> Config:
+        e = os.environ.get
+        c = cls(
+            dados=Path(e("PAPERO_DADOS", "dados_web")),
+            url=e("PAPERO_URL", "http://127.0.0.1:8765").rstrip("/"),
+            segredo=e("PAPERO_SEGREDO", ""),
+            smtp=e("PAPERO_SMTP", ""),
+            remetente=e("PAPERO_REMETENTE", ""),
+            contato=e("PAPERO_CONTATO", ""),
+            responsavel=e("PAPERO_RESPONSAVEL", ""),
+            segredo_pagamento=e("PAPERO_STRIPE_WEBHOOK", ""),
+            portal=e("PAPERO_STRIPE_PORTAL", ""),
+            exemplo=e("PAPERO_EXEMPLO", ""),
+            llm=e("PAPERO_LLM", ""),
+            modelo=e("PAPERO_LLM_MODELO", ""),
+            simultaneas=int(e("PAPERO_SIMULTANEAS", "2")),
+            memoria_mb=int(e("PAPERO_MEMORIA_MB", "4000")),
+        )
+        falta = [
+            n
+            for n, v in (
+                ("PAPERO_SEGREDO (32 caracteres ou mais)", len(c.segredo) >= 32),
+                ("PAPERO_SMTP", c.smtp), ("PAPERO_REMETENTE", c.remetente),
+                ("PAPERO_CONTATO", c.contato), ("PAPERO_RESPONSAVEL", c.responsavel),
+            )
+            if not v
+        ]  # fmt: skip
+        if c.https and falta:
+            raise SystemExit("faltam para abrir na internet: " + ", ".join(falta))
+        if any(p.link for p in c.planos.values()) and not c.segredo_pagamento:
+            raise SystemExit("há link de pagamento sem PAPERO_STRIPE_WEBHOOK: o plano pago não seria liberado")  # fmt: skip
+        return c

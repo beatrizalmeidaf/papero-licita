@@ -9,7 +9,6 @@ from pathlib import Path
 import requests
 
 BASE = "https://pncp.gov.br"
-MAX_ARQUIVO = 200_000_000
 
 
 def identificar(texto: str) -> tuple[str, int, int]:
@@ -21,7 +20,7 @@ def identificar(texto: str) -> tuple[str, int, int]:
     raise ValueError("não reconheci o endereço nem o número de controle do PNCP")
 
 
-def baixar(texto: str, destino: Path) -> int:
+def baixar(texto: str, destino: Path, limite: int = 400_000_000) -> int:
     """Grava os arquivos e `processo.json` em `destino`; devolve quantos arquivos vieram."""
     cnpj, ano, seq = identificar(texto)
     s = requests.Session()
@@ -40,11 +39,13 @@ def baixar(texto: str, destino: Path) -> int:
     for i, a in enumerate(lista):
         num = int(a.get("sequencialDocumento") or i + 1)
         r = pega(f"/api/pncp/v1/orgaos/{cnpj}/compras/{ano}/{seq}/arquivos/{num}", stream=True)
-        corpo = b""
+        partes = []
         for parte in r.iter_content(1 << 18):
-            corpo += parte
-            if len(corpo) > MAX_ARQUIVO:
-                raise ValueError(f"arquivo {num} grande demais")
+            partes.append(parte)
+            limite -= len(parte)
+            if limite < 0:
+                raise ValueError("os arquivos dessa contratação passam do tamanho máximo")
+        corpo = b"".join(partes)
         m = re.search(r'filename="?([^";]+)', r.headers.get("content-disposition", ""))
         nome = re.sub(r"[^\w.\- ]+", "_", m[1] if m else str(a.get("titulo") or f"arquivo{num}"))
         if "." not in nome[-6:]:

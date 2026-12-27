@@ -290,47 +290,22 @@ def test_endereco_do_pncp():
         identificar("https://exemplo.com/edital")
 
 
-def test_interface_so_aceita_acesso_local_e_audita(tmp_path):
-    import threading
-    import time
-
-    import requests
-
-    from papero_licita.interface import Trabalhos, criar
-
-    srv = criar(Trabalhos(tmp_path), 0)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    u, h = f"http://127.0.0.1:{srv.server_port}", {"X-Papero": "1"}
-    try:
-        assert requests.get(u, headers={"Host": "outro.site"}).status_code == 403
-        assert requests.post(u + "/novo").status_code == 403
-        t = requests.post(u + "/novo", headers=h).json()["id"]
-        assert requests.post(f"{u}/auditar/{t}", headers=h, data="{}").status_code == 400
-        requests.post(f"{u}/enviar/{t}", headers={**h, "X-Nome": "..%2F..%2Fnota.txt"}, data=b"oi")
-        assert [p.name for p in (tmp_path / t / "pacote").iterdir()] == ["00_nota.txt"]
-        assert requests.post(f"{u}/auditar/{t}", headers=h, data="{}").ok
-        for _ in range(100):
-            e = requests.get(f"{u}/estado/{t}").json()
-            if e.get("etapa") == "pronto" or "erro" in e:
-                break
-            time.sleep(0.1)
-        assert e == {"etapa": "pronto"}
-        assert requests.get(f"{u}/relatorio/{t}").json()["documentos"][0]["erro"]
-        assert requests.get(f"{u}/arquivo/{t}?nome=../../etc/passwd").status_code == 404
-    finally:
-        srv.shutdown()
-        srv.server_close()
+def test_resumo_prefere_o_valor_do_edital():
+    novo = doc(["O valor total estimado da contratação é de R$ 483.180,16."])
+    velho = doc(["O valor total estimado da contratação é de R$ 467.192,40."] * 3, "tr.pdf", "termo_referencia")  # fmt: skip
+    v = relatorio.fatos_principais([velho, novo])["valor_total"]
+    assert (v["valor"], v["outros"], v["fonte"]["documento"]) == (483180.16, 1, "edital.pdf")
 
 
-def test_imagem_da_pagina_destaca_o_trecho():
-    from fpdf import FPDF
-    from PIL import Image
+def test_versao_mais_nova_vem_do_nome_quando_o_pacote_esta_fora_de_ordem():
+    textos = [f"{i}. Cláusula de número {i} com texto próprio do contrato e da entrega." for i in range(1, 31)]  # fmt: skip
+    par = lambda a, b: [(x.nome, y.nome) for x, y in retificacao.versoes([doc(textos, a), doc(textos + ["99. Nova."], b)])]  # fmt: skip
+    assert par("TR_12082026.pdf", "TR_24072026.pdf") == [("TR_24072026.pdf", "TR_12082026.pdf")]
+    assert par("Edital_RETIFICADO.pdf", "Edital.pdf") == [("Edital.pdf", "Edital_RETIFICADO.pdf")]
+    assert par("Edital 05-2026.pdf", "Edital 2.pdf") == [("Edital 05-2026.pdf", "Edital 2.pdf")]
 
-    from papero_licita.interface import imagem
 
-    pdf = FPDF(unit="pt", format="A4")
-    pdf.add_page()
-    lida = lambda c: Image.open(io.BytesIO(imagem(bytes(pdf.output()), 1, c))).getpixel((220, 220))
-    assert lida(None) == (255, 255, 255) and lida([100, 100, 120, 120]) != (255, 255, 255)
-    with pytest.raises(ValueError):
-        imagem(bytes(pdf.output()), 9)
+def test_ata_e_homologacao_pelo_nome_nao_sao_edital():
+    for n in ("07_AtaSessaoFinal_b64.pdf", "08_AtaAdjudicacao.pdf", "06_TERMO_DE_HOMOLOGACAO_001_2026.pdf"):  # fmt: skip
+        assert pacote.tipo_de(n, "PREGÃO ELETRÔNICO 01/2026") == "ata_sessao", n
+    assert pacote.tipo_de("Edital.pdf", "") == "edital"

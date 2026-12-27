@@ -1,0 +1,9 @@
+dados/
+dados_web/
+.git/
+.venv/
+**/__pycache__/
+implantacao/.env
+benchmark/
+exemplos/
+tests/

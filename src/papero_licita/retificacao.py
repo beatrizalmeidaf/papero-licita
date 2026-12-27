@@ -130,9 +130,34 @@ def nome_fato(chave: str) -> str:
 VERSAO = re.compile(r"retific|republic|atualizad|alterad|vers[ao]o|\bv\d\b|corrigid|novo\b")
 
 
+def data_do_nome(nome: str) -> str:
+    """A data que o nome do arquivo traz (24072026, 24-07-2026, 240726, 2026-07-24), ou ""."""
+    n = nome.split("/")[-1]
+    for padrao, ordem in (
+        (r"(?<!\d)(20\d\d)[-_. ]?(\d\d)[-_. ]?(\d\d)(?!\d)", (0, 1, 2)),
+        (r"(?<!\d)(\d\d)[-_. ]?(\d\d)[-_. ]?(20\d\d)(?!\d)", (2, 1, 0)),
+        (r"(?<!\d)(\d\d)[-_. ]?(\d\d)[-_. ]?(2\d)(?!\d)", (2, 1, 0)),
+    ):
+        for m in re.finditer(padrao, n):
+            a, me, d = (int(m.groups()[i]) for i in ordem)
+            if 1 <= me <= 12 and 1 <= d <= 31:
+                return f"{a % 100:02}-{me:02}-{d:02}"
+    return ""
+
+
+def _em_ordem(a: Documento, b: Documento) -> tuple[Documento, Documento]:
+    """O mais antigo primeiro. Vale a ordem do pacote, a não ser que os nomes digam o contrário:
+    duas datas diferentes, ou só o primeiro se dizer retificado."""
+    da, db = data_do_nome(a.nome), data_do_nome(b.nome)
+    if da and db:
+        return (b, a) if da > db else (a, b)
+    diz = [bool(VERSAO.search(dobrar(d.nome.split("/")[-1]))) for d in (a, b)]
+    return (b, a) if diz == [True, False] else (a, b)
+
+
 def versoes(docs: list[Documento]) -> list[tuple[Documento, Documento]]:
     """Pares de documentos do mesmo tipo e muito parecidos: versões um do outro, na ordem do
-    pacote (o PNCP lista na ordem de publicação). A pessoa pode inverter."""
+    pacote ou na das datas dos nomes. A pessoa pode inverter."""
     out = []
     for tipo in ("edital", "termo_referencia", "minuta_contrato", "etp"):
         ds = [d for d in docs if d.tipo == tipo and not d.igual_a and len(d.clausulas) >= 20]
@@ -143,7 +168,7 @@ def versoes(docs: list[Documento]) -> list[tuple[Documento, Documento]]:
                 key=lambda m: (len(ks[m] & ks[n]) / max(1, min(len(ks[m]), len(ks[n]))), m),
             )
             if len(ks[melhor] & ks[n]) / max(1, min(len(ks[melhor]), len(ks[n]))) >= 0.4:
-                out.append((ds[melhor], ds[n]))
+                out.append(_em_ordem(ds[melhor], ds[n]))
     return out
 
 
