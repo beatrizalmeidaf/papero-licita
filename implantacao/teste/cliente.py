@@ -5,6 +5,7 @@ import re
 import ssl
 import time
 import urllib.error
+import urllib.parse
 import urllib.request as U
 from http.cookiejar import CookieJar
 
@@ -71,11 +72,14 @@ def main():
             break
         time.sleep(0.5)
     assert a["estado"] == "pronta", a
-    achados = {e["tipo"] for e in pede("GET", f"/api/analises/{i}/relatorio")["exigencias"]}
+    fontes = {e["tipo"]: e["fonte"] for e in pede("GET", f"/api/analises/{i}/relatorio")["exigencias"]}
+    achados = set(fontes)
     assert {"fgts", "cndt"} <= achados, achados
     print("análise pronta:", ", ".join(sorted(achados)))
     assert pede("GET", f"/api/analises/{i}/relatorio.pdf")[:5] == b"%PDF-"
-    assert pede("GET", f"/api/analises/{i}/folha?nome=edital.pdf&p=1")[:4] == b"\x89PNG"
+    f = fontes["fgts"]
+    q = urllib.parse.urlencode({"nome": f["documento"], "p": f["pagina"], "caixa": ",".join(map(str, f["bbox"]))})
+    assert pede("GET", f"/api/analises/{i}/folha?{q}")[:4] == b"\x89PNG"
     assert pede("POST", f"/api/analises/{i}/email")["email"] == "cliente@empresa.com.br"
     m = next(m for m in mensagens(2) if m["Subject"].startswith("Relatório"))
     assert m["Attachments"] == 1 and [t["Address"] for t in m["To"]] == ["cliente@empresa.com.br"]
