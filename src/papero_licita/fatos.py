@@ -28,8 +28,8 @@ FATOS = {
     "sessao": ("Data da sessão pública", r"(data (da|de) (sessao|abertura)|abertura (d[ae] se[sc]s?ao|das propostas|do certame)|sessao publica|inicio da (sessao|disputa))[^.;]{0,60}?", "data", r"recurso|prorrog|impugna"),
     "valor_total": ("Valor total estimado", r"(valor|custo) (total |global |maximo |estimado )*(estimado|maximo|total|da contratacao|da licitacao|de referencia)[^;]{0,90}?", "valor", r"multa|\bitem\b|itens|unitario|unidade|mensal|lote|grupo|homologad|ultrapass|superior a|inferior a|sem (material|bdi)|parametro|programa de integridade"),
     "prazo_entrega": ("Prazo de entrega", r"(prazo (maximo )?(de|para|da) ?a? ?(execucao/entrega|entrega|fornecimento)|entreg(a|ue|ues)[^.;]{0,40}no prazo)[^.;]{0,80}?", "prazo", r"substitu|recurso|proposta|amostra|document|garantia|habilita|recusad|refeit|defeito|propostas|recolhid|empregados"),
-    "prazo_pagamento": ("Prazo de pagamento", r"(pagamento[^.;]{0,60}(prazo|ate|em ate)|prazo (de|para) (o )?pagamento)[^.;]{0,60}?", "prazo", r"multa|suspens|atraso|regulariz|reten|juros|correcao|fiador|diarias|garantia|indisponibilidade|insuficiente"),
-    "validade_proposta": ("Validade da proposta", r"(validade (minima )?(da|das|de) propostas?|propostas?[^.;]{0,30}validade)[^.;]{0,60}?", "prazo", r"produto|garantia da"),
+    "prazo_pagamento": ("Prazo de pagamento", r"(pagamento[^.;]{0,60}(prazo|ate|em ate)|prazo (de|para) (o )?pagamento)[^.;]{0,60}?", "prazo", r"multa|suspens|atraso|regulariz|reten|juros|correcao|fiador|diarias|garantia|indisponibilidade|insuficiente|debitos trabalhistas|verbas|salari"),
+    "validade_proposta": ("Validade da proposta", r"(validade (minima )?(da|das|de) propostas?|propostas?[^.;]{0,30}validade)[^.;]{0,60}?", "prazo", r"produto|garantia da|prorroga(cao|r) d[oa]"),
     "vigencia_contrato": ("Vigência do contrato", r"(vigencia (d[oa] )?(presente )?(contrat\w+|contratacao)|contrato (tera|vigorara)[^.;]{0,30})[^.;]{0,60}?", "prazo", r"ata de registro|garantia|minimo de antecedencia"),
     "vigencia_ata": ("Vigência da ata de registro de preços", r"(vigencia|validade) da ata[^.;]{0,60}?", "prazo", r"\bcontrato\b[^.;]*vigencia"),
     "garantia_execucao": ("Garantia de execução", r"garantia (de execucao|contratual|da contratacao)[^.;]{0,120}?", "pct", r"multa|adicional|inexeq"),
@@ -40,19 +40,39 @@ PADROES = {k: re.compile(v[1] + "(?:" + _ESP[v[2]] + ")") for k, v in FATOS.item
 VETOS = {k: re.compile(v[3]) for k, v in FATOS.items()}
 # assunto da cláusula inteira que descarta o fato, mesmo longe do número
 VETO_CLAUSULA = {
-    "sessao": re.compile(r"impugna|esclareciment|dias? (uteis )?antes"),
+    "sessao": re.compile(
+        r"impugna|esclareciment|dias? (uteis )?antes|reabertura|anteriormente|retomad|remarcad|foi publicad|a partir da divulgacao"
+    ),
     "vigencia_contrato": re.compile(
-        r"transferencia (final )?de conhecimento|transicao contratual|recebimento (definitivo|provisorio)|fiscais"
+        r"transferencia (final )?de conhecimento|transicao contratual|recebimento (definitivo|provisorio)|fiscais|extint|findo|encerrad|ultrapass|apos o termino|entrega parcelada|\bmais \d+|prazo de execucao"
     ),
     "vigencia_ata": re.compile(r"prestar as informacoes|solicitacao|convocac"),
     "prazo_entrega": re.compile(r"comprovacao de que trata|mediante o preenchimento|antecedencia"),
     "impugnacao": re.compile(r"\d horas do dia|exequi|diligencia|elementos concretos"),
     "valor_total": re.compile(
-        r"\bcotas?\b|reservad[oa]|\bpca\b|plano de contratacoes|planejamento preliminar|80\.000,00|multa|localidade|compromisso|pesquisa de precos|mobilizacao|custo total de propriedade|por (item|lote)\b"
+        r"\bcotas?\b|reservad[oa]|\bpca\b|plano de contratacoes|planejamento preliminar|80\.000,00|multa|localidade|compromisso|pesquisa de precos|mobilizacao|adjudicad|mediana|empresas? vencedora|custo total de propriedade|por (item|lote)\b"
     ),
 }
 # ETP, avisos e diários citam outros valores e outras licitações: ficam de fora
 FONTES = {"edital", "termo_referencia", "minuta_contrato", "minuta_arp"}
+
+
+# atas, decisões e respostas que o nome do arquivo não denuncia: falam do que já aconteceu
+JA_ACONTECEU = re.compile(
+    r"mensagem (do )?pregoeiro|\bata (da|de) (sessao|realizacao)|termo de (adjudicacao|homologacao|julgamento)|empresas? vencedora"
+    r"|impugnacao ao edital|pedido de impugnacao|impugnante|valor total adjudicado"
+)
+
+
+def _depois_da_publicacao(d: Documento) -> bool:
+    """O começo do documento diz que é ata, adjudicação ou impugnação, ou ele é um chat da sessão."""
+    inicio = dobrar(" ".join(c.texto for c in d.clausulas[:8]))[:400]
+    if re.search(r"\b(edital de|preambulo|torna publico)", inicio):
+        return False
+    return (
+        bool(JA_ACONTECEU.search(inicio))
+        or sum("mensagem pregoeiro" in dobrar(c.texto) for c in d.clausulas) > 3
+    )
 
 
 @dataclass
@@ -94,7 +114,7 @@ def _norma(especie: str, trecho: str):
 def extrair(docs: list[Documento]) -> list[Fato]:
     out = []
     for d in docs:
-        if d.igual_a or d.tipo not in FONTES:
+        if d.igual_a or d.tipo not in FONTES or _depois_da_publicacao(d):
             continue
         for c in d.clausulas:
             t = dobrar(c.texto)
@@ -117,7 +137,7 @@ def extrair(docs: list[Documento]) -> list[Fato]:
                 v = _norma(FATOS[k][2], m.group(0))
                 if k == "prazo_entrega" and isinstance(v, tuple) and v[1] == "meses" and "ata" in t:
                     continue  # duração da ata, não prazo de cada entrega
-                if v is not None:
+                if v is not None and v != 0.0:
                     out.append(Fato(k, v, m.group(0)[-160:], c, d.tipo))
     return out
 
@@ -166,6 +186,28 @@ def _da_pncp(meta: dict | None) -> dict:
     return out
 
 
+def _sem_derivados(valores: list) -> list:
+    """Valor mensal (1/12) e percentual sobre o estimado (10% ou 5%, de patrimônio e garantia)
+    são contas sobre o total, não outro total."""
+    vs = [v for v, _ in valores]
+    return [
+        (v, fl)
+        for v, fl in valores
+        if not any(abs(v * k - w) <= 0.01 * k for w in vs if w > v for k in (12, 10, 20))
+    ]
+
+
+def _nivel(fato: str, valores: list) -> str:
+    """`principal`: valor total, ou o mesmo número em unidades diferentes (30 dias × 30 dias úteis).
+    `conferir`: os outros prazos e datas, em que dois valores costumam ser de coisas diferentes."""
+    if fato == "valor_total":
+        return "principal"
+    vs = [v for v, _ in valores]
+    if len(vs) > 1 and all(isinstance(v, tuple) for v in vs) and len({v[0] for v in vs}) == 1:
+        return "principal"
+    return "conferir"
+
+
 def contradicoes(docs: list[Documento], pncp: dict | None = None) -> list[dict]:
     """Só a versão mais nova de cada documento entra: o que mudou entre versões é assunto de
     `retificacao`. Um mesmo fato com valores diferentes. É sempre para revisar: pode ser contradição, ou
@@ -203,7 +245,7 @@ def contradicoes(docs: list[Documento], pncp: dict | None = None) -> list[dict]:
             ):
                 continue
         if k == "valor_total":
-            valores = _sem_parcelas(valores)
+            valores = _sem_derivados(_sem_parcelas(valores))
         if len(valores) < 2 and difere is None:
             continue
         out.append(
@@ -215,10 +257,11 @@ def contradicoes(docs: list[Documento], pncp: dict | None = None) -> list[dict]:
                 ],
                 "pncp": difere,
                 "gravidade": _gravidade(valores, difere),
+                "nivel": _nivel(k, valores),
                 "entre_documentos": len({f.clausula.doc for f in fs}) > 1 and len(valores) > 1,
             }
         )  # fmt: skip
-    return sorted(out, key=lambda a: a["gravidade"] == "baixa")
+    return sorted(out, key=lambda a: (a["nivel"] != "principal", a["gravidade"] == "baixa"))
 
 
 MODELO = re.compile(

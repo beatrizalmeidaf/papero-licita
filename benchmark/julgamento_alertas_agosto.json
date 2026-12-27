@@ -1,0 +1,42 @@
+{
+ "criterio": "o mesmo dos outros meses. Julgado por IA a partir dos trechos e, nos casos duvidosos, dos documentos; precisa de revisão humana.",
+ "versao_das_regras": "fatos.py 3eff146b, congelada antes de abrir estes processos (sem os níveis)",
+ "processos": 59,
+ "alertas": 23,
+ "processos_com_divergencia": 11,
+ "procedem": [
+  1,
+  4,
+  6,
+  7,
+  10,
+  11,
+  12,
+  14,
+  15,
+  17,
+  18,
+  23
+ ],
+ "ruido": [
+  2,
+  3,
+  5,
+  8,
+  9,
+  13,
+  16,
+  19,
+  20,
+  21,
+  22
+ ],
+ "procedem_mas_sao_centavos_ou_arredondamento": [
+  4,
+  10,
+  11,
+  14,
+  18
+ ],
+ "causas_do_ruido": "prazo de amostra ou de rescisão lido como prazo de entrega ou pagamento, aviso de diário oficial com outras licitações, versão antiga do termo de referência, valor mensal e 10% do valor"
+}

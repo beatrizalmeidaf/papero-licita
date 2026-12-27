@@ -1,0 +1,48 @@
+{
+ "criterio": "o mesmo dos outros meses. Julgado por IA a partir dos trechos e, nos casos duvidosos, dos documentos; precisa de revisão humana.",
+ "versao_das_regras": "a de regras_congeladas.sha256, congelada antes de abrir estes processos (com os níveis)",
+ "processos": 60,
+ "alertas": 23,
+ "processos_com_divergencia": 11,
+ "principal": {
+  "procedem": [
+   3,
+   6,
+   10,
+   18,
+   21,
+   23
+  ],
+  "ruido": [
+   2,
+   7,
+   13,
+   17
+  ]
+ },
+ "conferir": {
+  "procedem": [
+   1,
+   4,
+   5,
+   9,
+   12
+  ],
+  "ruido": [
+   8,
+   11,
+   14,
+   15,
+   16,
+   19,
+   20,
+   22
+  ]
+ },
+ "procedem_mas_sao_centavos_ou_arredondamento": [
+  3,
+  6,
+  23
+ ],
+ "causas_do_ruido": "estimativa preliminar, parcela e preço unitário lidos como total, prazo de amostra ou de rescisão, data de assinatura antiga, data cortada pelo PDF"
+}

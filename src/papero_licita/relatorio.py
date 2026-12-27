@@ -92,7 +92,15 @@ def markdown(rel: dict) -> str:
         "Compara só a versão mais nova de cada documento e os dados do PNCP. Pode ser contradição ou itens com condições próprias.",
         "",
     ]
+    outros = False
     for c in rel["contradicoes"]:
+        if c["nivel"] != "principal" and not outros:
+            outros = True
+            o += [
+                "",
+                "**A conferir** (prazos e datas; na maioria das vezes são de coisas diferentes):",
+                "",
+            ]
         o.append(
             f"- **{c['nome']}**"
             + (f" (publicado no PNCP: {_valor(c['pncp'])})" if c["pncp"] else "")

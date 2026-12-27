@@ -1,0 +1,13 @@
+== cego4 
+regras (exigido)                   recall 229/251 0.912 (0.864, 0.962)  precisão 229/238 0.962 (0.938, 0.984)  F1 0.937
+regras (exigido+revisar)           recall 238/251 0.948 (0.908, 0.984)  precisão 238/287 0.829 (0.766, 0.886)  F1 0.885
+busca por palavra                  recall 190/251 0.757 (0.699, 0.807)  precisão 190/262 0.725 (0.659, 0.794)  F1 0.741
+qwen3-14b                          recall 175/251 0.697 (0.646, 0.748)  precisão 175/218 0.803 (0.697, 0.899)  F1 0.746
+regras + qwen3-14b                 recall 241/251 0.960 (0.924, 0.991)  precisão 241/315 0.765 (0.698, 0.826)  F1 0.852
+== cego2+cego3+cego4 (só o cego4 é cego para as regras atuais)
+regras (exigido)                   recall 536/576 0.931 (0.904, 0.956)  precisão 536/552 0.971 (0.952, 0.987)  F1 0.950
+regras (exigido+revisar)           recall 561/576 0.974 (0.952, 0.992)  precisão 561/723 0.776 (0.725, 0.819)  F1 0.864
+busca por palavra                  recall 458/576 0.795 (0.764, 0.826)  precisão 458/685 0.669 (0.616, 0.717)  F1 0.726
+qwen3-14b                          recall 402/576 0.698 (0.658, 0.736)  precisão 402/531 0.757 (0.691, 0.819)  F1 0.726
+regras + qwen3-14b                 recall 565/576 0.981 (0.962, 0.996)  precisão 565/817 0.692 (0.637, 0.74)  F1 0.811
+qwen3-14b: 182 pedidos; itens rejeitados (id, tipo ou trecho inexistente) 49/645; tokens por pedido: entrada 2048, saída 143; um pedido sozinho: [16.17, 0.62, 18.37] s

@@ -34,8 +34,22 @@ Nas mesmas cláusulas, para comparar:
 | Este projeto, "exigido" | 91,2% | 96,2% |
 | Versão anterior das regras, "exigido" | 90,0% | 87,9% |
 | Busca por palavra-chave (o Ctrl+F) | 75,7% | 72,5% |
+| LLM local sozinho (Qwen3-14B, sem raciocínio) | 69,7% | 80,3% |
+| Este projeto, "exigido" + "revisar" | 94,8% | 82,9% |
+| Este projeto + Qwen3-14B como segunda leitura | 96,0% | 76,5% |
 
-**Alertas de contradição: a parte mais fraca.** Em 55 processos de setembro que não serviram de ajuste, com as regras congeladas, **18 de 30 alertas procediam (60%), em 14 processos (1 em cada 4)**. Dois dos 18 são diferença de centavos ou arredondamento. Versões anteriores das regras: 10 de 21 em outubro e 27 de 37 em dezembro. Todo alerta é para uma pessoa conferir.
+O LLM recebeu as mesmas cláusulas, a lista de tipos e uma instrução sem exemplos. Parte do que ele perdeu é convenção do gabarito, que conta cada forma jurídica como "ato constitutivo"; sem esse tipo, ele vai a 78,8% de recall e 77,5% de precisão, e as regras ficam em 91,3% e 95,5%. Como segunda leitura, achou 3 exigências a mais e trouxe 25 itens errados para revisar. **Isto vale para um modelo aberto de 14 B; modelos comerciais maiores não foram testados** e devem ir melhor. Saída completa em `benchmark/resultado_llm_qwen3-14b.txt`.
+
+**Alertas de contradição: a parte mais fraca. Cerca de metade é ruído.** Cada linha é um mês que as regras daquela versão nunca tinham visto:
+
+| Mês | Processos | Alertas que procediam | Processos com divergência real |
+|---|---|---|---|
+| Outubro | 45 | 10 de 21 (48%) | – |
+| Setembro | 55 | 18 de 30 (60%) | 14 |
+| Agosto | 59 | 12 de 23 (52%) | 11 |
+| **Julho (versão atual)** | 60 | **11 de 23 (48%)** | 11 |
+
+Dezembro, com 27 de 37, foi o primeiro mês medido. As correções reduziram o número de alertas, mas não a proporção de ruído. Por isso o relatório agora tem dois níveis: **principal** (valor total, ou o mesmo número em unidades diferentes, como 30 dias e 30 dias úteis), com 6 de 10 em julho, e **a conferir** (outros prazos e datas), com 5 de 13. A amostra é pequena para afirmar que a diferença entre os níveis é real. Três dos 11 de julho são diferença de centavos ou arredondamento.
 
 Com alterações inseridas em 28 editais reais de novembro (o gabarito é a própria alteração):
 
@@ -55,7 +69,7 @@ Leitura de página digitalizada (52 páginas de novembro convertidas em imagem c
 - O recall melhorou pouco em relação à versão anterior e os intervalos se sobrepõem. O ganho claro foi na precisão.
 - O teste cego anterior (26 editais, 92,0% de recall e 84,9% de precisão) virou material de ajuste. As saídas estão em `benchmark/`.
 - "Procede" quer dizer que os documentos trazem mesmo valores diferentes. Pode haver explicação, como adiamento ou arredondamento.
-- Não há comparação com produto comercial. A comparação com LLM local está preparada (`benchmark/llm_local.py`), sem resultado publicado.
+- Não há comparação com produto comercial. A comparação com LLM cobre um só modelo aberto, com uma só instrução.
 - Sem medição formal: segunda leitura por LLM e alertas de anexo não encontrado e de campo em branco.
 - Omissões conhecidas: frase partida em duas pelo PDF, autorização de agência reguladora com nome próprio, "não possui sanções vigentes".
 - Falsos "exigido" conhecidos: documento citado dentro da regra de outro (balanço no patrimônio líquido, Receita Federal na escrituração digital).

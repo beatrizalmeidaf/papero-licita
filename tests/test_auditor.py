@@ -222,3 +222,32 @@ def test_diferenca_de_centavos_vai_para_o_fim():
     d = doc(["9.1. O custo estimado total da contratação é de R$ 48.466,39."])
     a = fatos.contradicoes([d], {"valorTotalEstimado": 48466.37})
     assert [x["gravidade"] for x in a] == ["baixa"]
+
+
+def test_ata_e_chat_da_sessao_nao_entram_mas_data_da_sessao_entra():
+    edital = doc(["Data da Sessão Pública: 17/11/2026 Hora Inicial: 09:00"])
+    ata = doc(
+        ["ATA DA SESSÃO DO PREGÃO", "Fica marcada a sessão pública para o dia 30/11/2026."],
+        nome="final.pdf",
+    )
+    assert [f.valor for f in fatos.extrair([edital])] == ["2026-11-17"]
+    assert fatos.extrair([ata]) == [] and fatos.contradicoes([edital, ata]) == []
+
+
+def test_prorrogacao_da_proposta_nao_e_contradicao():
+    d = doc([
+        "13.8. A validade da proposta será de no mínimo 60 (sessenta) dias.",
+        "24.14. O órgão poderá solicitar a prorrogação do prazo de validade da proposta por até 30 (trinta) dias.",
+    ])  # fmt: skip
+    assert fatos.contradicoes([d]) == []
+
+
+def test_nivel_do_alerta_e_valor_derivado():
+    d = doc([
+        "O valor total estimado para a contratação é de R$ 34.190,61 mensais.",
+        "Valor estimado anual da contratação: R$ 410.287,32.",
+        "O pagamento será efetuado em até 30 (trinta) dias após o recebimento definitivo.",
+        "O pagamento será efetuado no prazo de até 30 (trinta) dias úteis após o recebimento definitivo.",
+    ])  # fmt: skip
+    a = fatos.contradicoes([d])
+    assert [(x["fato"], x["nivel"]) for x in a] == [("prazo_pagamento", "principal")]
