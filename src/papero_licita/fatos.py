@@ -17,7 +17,7 @@ MESES = {
     )
 }
 _DATA = r"(\d{1,2})[/.](\d{1,2})[/.](\d{4}|\d{2})|(\d{1,2})o? de ([a-z]+) de (\d{4})"
-_VALOR = r"r\$ ?(\d{1,3}(?:\.\d{3})*,\d{2,4}|\d+,\d{2}|\d{1,3}(?:\.\d{3})+)"
+_VALOR = r"r\$ ?(\d{1,3}(?:\.\d{3})*,\d{2,4}|\d+,\d{2}|\d{1,3}(?:\.\d{3})+(?:\.\d{2}(?!\d))?)"
 _PRAZO = (
     r"(\d{1,4}) ?(?:\([^)]{2,40}\) ?)?(dias? uteis|dias? corridos|dias?|horas?|mes(?:es)?|anos?)"
 )
@@ -83,6 +83,17 @@ class Fato:
     clausula: Clausula
     tipo_doc: str
 
+    def janela(self, n: int) -> str:
+        """Trecho literal da cláusula em volta do valor lido, com até `n` caracteres."""
+        texto, t = self.clausula.texto, dobrar(self.clausula.texto)
+        if len(texto) <= n:
+            return texto
+        fim = (max(0, t.find(self.dito)) + len(self.dito)) * len(texto) // max(1, len(t))
+        a = min(max(0, fim - n * 2 // 3), len(texto) - n)
+        a = texto.find(" ", a) + 1 if a else 0
+        b = texto.rfind(" ", a, a + n) if a + n < len(texto) else len(texto)
+        return texto[a:b]
+
 
 def _norma(especie: str, trecho: str):
     # "9 0 (noventa)": o PDF separa os algarismos; só junta quando o extenso vem logo depois
@@ -98,7 +109,8 @@ def _norma(especie: str, trecho: str):
         a = int(a) + (2000 if int(a) < 100 else 0)
         return f"{a:04}-{int(m):02}-{int(d):02}"
     if especie == "valor":
-        return round(float(g[0].replace(".", "").replace(",", ".")), 2)
+        n = re.sub(r"\.(\d{2})$", r",\1", g[0])  # "825.047.84": ponto no lugar da vírgula
+        return round(float(n.replace(".", "").replace(",", ".")), 2)
     if especie == "pct":
         return float(g[0].replace(",", "."))
     n, u = int(g[0]), g[1]
@@ -252,7 +264,7 @@ def contradicoes(docs: list[Documento], pncp: dict | None = None) -> list[dict]:
             {
                 "fato": k, "nome": FATOS[k][0], "situacao": "revisar",
                 "valores": [
-                    {"valor": v, "fontes": [f.clausula.citar(f.clausula.texto[:300]) for f in fl[:4]]}
+                    {"valor": v, "fontes": [{**f.clausula.citar(f.janela(300)), "contexto": f.janela(900)} for f in fl[:4]]}
                     for v, fl in valores
                 ],
                 "pncp": difere,

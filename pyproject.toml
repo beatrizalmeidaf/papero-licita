@@ -6,8 +6,10 @@ build-backend = "hatchling.build"
 name = "papero-licita"
 version = "0.1.0"
 description = "Auditor de editais: pacote completo, contradições, retificações e exigências de habilitação com citação verificada"
+readme = "README.md"
+license-files = ["LICENSE.md"]
 requires-python = ">=3.10"
-dependencies = ["papero-extract>=3.8.0", "openpyxl>=3.1", "requests>=2.31"]
+dependencies = ["papero-extract>=3.8.0", "openpyxl>=3.1", "pypdfium2>=4.30", "requests>=2.31"]
 
 [project.optional-dependencies]
 ocr = ["tesserocr>=2.7"]

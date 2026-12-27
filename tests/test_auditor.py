@@ -251,3 +251,86 @@ def test_nivel_do_alerta_e_valor_derivado():
     ])  # fmt: skip
     a = fatos.contradicoes([d])
     assert [(x["fato"], x["nivel"]) for x in a] == [("prazo_pagamento", "principal")]
+
+
+def test_valor_com_ponto_no_lugar_da_virgula():
+    d = doc(["VALOR ESTIMADO DA CONTRATAÇÃO: R$ 825.047.84 (oitocentos e vinte e cinco mil)."])
+    assert [f.valor for f in fatos.extrair([d])] == [825047.84]
+
+
+def test_janela_e_literal_e_mostra_o_valor():
+    longo = "Considerações gerais sobre o objeto. " * 30 + "O valor total estimado da contratação é de R$ 10.500,00 conforme anexo. " + "Texto final. " * 40  # fmt: skip
+    f = fatos.extrair([doc([longo])])[0]
+    assert "10.500,00" in f.janela(300) and f.janela(300) in longo and len(f.janela(300)) <= 300
+
+
+def test_filtro_do_modelo_marca_e_nunca_apaga():
+    from papero_licita.modelo_llm import filtrar_alertas
+
+    textos = [
+        "O pagamento será efetuado em até 30 (trinta) dias após o recebimento.",
+        "O pagamento será efetuado em até 10 (dez) dias após o recebimento.",
+    ]
+    a = fatos.contradicoes([doc(textos)])
+    diz = lambda tipo: lambda *_: json.dumps({"itens": [{"id": "v0", "tipo": "sim"}, {"id": "v1", "tipo": tipo}]})  # fmt: skip
+    assert filtrar_alertas(a, "", "", diz("sim")) == {"provavel_ruido": 0, "falhas": 0}
+    assert filtrar_alertas(a, "", "", diz("nao"))["provavel_ruido"] == 1 and len(a) == 1
+    b = fatos.contradicoes([doc(textos)])
+    assert filtrar_alertas(b, "", "", lambda *_: "não é json")["falhas"] == 1
+    assert not b[0].get("provavel_ruido")
+
+
+def test_endereco_do_pncp():
+    from papero_licita.pncp import identificar
+
+    certo = ("12345678000199", 2026, 15)
+    assert identificar("https://pncp.gov.br/app/editais/12345678000199/2026/15") == certo
+    assert identificar("12345678000199-1-000015/2026") == certo
+    with pytest.raises(ValueError):
+        identificar("https://exemplo.com/edital")
+
+
+def test_interface_so_aceita_acesso_local_e_audita(tmp_path):
+    import threading
+    import time
+
+    import requests
+
+    from papero_licita.interface import Trabalhos, criar
+
+    srv = criar(Trabalhos(tmp_path), 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    u, h = f"http://127.0.0.1:{srv.server_port}", {"X-Papero": "1"}
+    try:
+        assert requests.get(u, headers={"Host": "outro.site"}).status_code == 403
+        assert requests.post(u + "/novo").status_code == 403
+        t = requests.post(u + "/novo", headers=h).json()["id"]
+        assert requests.post(f"{u}/auditar/{t}", headers=h, data="{}").status_code == 400
+        requests.post(f"{u}/enviar/{t}", headers={**h, "X-Nome": "..%2F..%2Fnota.txt"}, data=b"oi")
+        assert [p.name for p in (tmp_path / t / "pacote").iterdir()] == ["00_nota.txt"]
+        assert requests.post(f"{u}/auditar/{t}", headers=h, data="{}").ok
+        for _ in range(100):
+            e = requests.get(f"{u}/estado/{t}").json()
+            if e.get("etapa") == "pronto" or "erro" in e:
+                break
+            time.sleep(0.1)
+        assert e == {"etapa": "pronto"}
+        assert requests.get(f"{u}/relatorio/{t}").json()["documentos"][0]["erro"]
+        assert requests.get(f"{u}/arquivo/{t}?nome=../../etc/passwd").status_code == 404
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_imagem_da_pagina_destaca_o_trecho():
+    from fpdf import FPDF
+    from PIL import Image
+
+    from papero_licita.interface import imagem
+
+    pdf = FPDF(unit="pt", format="A4")
+    pdf.add_page()
+    lida = lambda c: Image.open(io.BytesIO(imagem(bytes(pdf.output()), 1, c))).getpixel((220, 220))
+    assert lida(None) == (255, 255, 255) and lida([100, 100, 120, 120]) != (255, 255, 255)
+    with pytest.raises(ValueError):
+        imagem(bytes(pdf.output()), 9)

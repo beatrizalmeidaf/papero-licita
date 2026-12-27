@@ -1,6 +1,6 @@
 # Auditoria do edital
 
-> Este relatório aponta onde olhar. Não diz que a empresa está apta nem substitui a leitura do edital. Na medição cega (26 editais, 325 exigências, anotação ainda sem revisão humana), 8% das exigências não foram identificadas. Página não lida com segurança precisa ser conferida no original.
+> Este relatório aponta onde olhar. Não diz que a empresa está apta nem substitui a leitura do edital. Na medição cega (16 editais, 251 exigências, anotação ainda sem revisão humana), 5% das exigências não foram identificadas. Página não lida com segurança precisa ser conferida no original.
 
 ## 1. O que não foi lido com segurança
 
@@ -9,6 +9,9 @@ Nada a apontar.
 ## 2. Possíveis contradições
 
 Compara só a versão mais nova de cada documento e os dados do PNCP. Pode ser contradição ou itens com condições próprias.
+
+
+**A conferir** (prazos e datas; na maioria das vezes são de coisas diferentes):
 
 - **Prazo de pagamento**
   - **30 dias úteis**: 00_Edital_PE_30-2026.pdf, p. 13, item 17.3: “17.3. O pagamento será efetuado no prazo de máximo de 30 dias úteis da entrega total do(s) produto(s).”
@@ -61,10 +64,14 @@ Só uma versão de cada documento no pacote.
 | Registro em conselho profissional | 00_Edital_PE_30-2026.pdf, p. 45, item 13.1 | (NO CASO DE ME E EPP) CPF: XXX.XXX.XXX-XX CRC: | cita o documento em seção de habilitação, sem pedir com clareza |
 | Vistoria / visita técnica ou declaração | 00_Edital_PE_30-2026.pdf, p. 44, item 13.1 | 7 Que tomou conhecimento de todas as informações e das condições locais para o cumprimento | cita o documento em seção de habilitação, sem pedir com clareza |
 | Certificação / carta do fabricante | 00_Edital_PE_30-2026.pdf, p. 10, item 12.3 | ão, que tenham sido expedidas em meio eletrônico, serão tidas como originais após terem a autenticidade de seus dados e certificação digital conferidos pela Administração… | trata do documento, mas parece regra de procedimento |
+| Certificação / carta do fabricante | 00_Edital_PE_30-2026.pdf, p. 30, item 7.2 | I – certificação compulsória vigente do INMETRO; II – conformidade das medidas especificadas; III – índices de carga e velocidade exigidos; IV – identificação do fabrican… | exigência fora da seção de habilitação |
+| Certificação / carta do fabricante | 00_Edital_PE_30-2026.pdf, p. 31, item 7.2 | f. certificação vencida ou inexistente; | exigência fora da seção de habilitação |
+| Declaração: não emprega menor | 00_Edital_PE_30-2026.pdf, p. 5, item 6.1 |  anos anteriores à divulgação do edital, tenha sido condenada judicialmente, com trânsito em julgado, por exploração de trabalho infantil, por submissão de trabalhadores… | exigência fora da seção de habilitação |
 | Declaração: não emprega menor | 00_Edital_PE_30-2026.pdf, p. 44, item 13.1 | 5 Do disposto no inc. VI do art. nº 68 da Lei nº 14.133/2021, que não emprega menor de dezoito | cita o documento em seção de habilitação, sem pedir com clareza |
 | Declaração: não emprega menor | 00_Edital_PE_30-2026.pdf, p. 44, item 13.1 | anos em trabalho noturno, perigoso ou insalubre e não emprega menor de dezesseis anos. | cita o documento em seção de habilitação, sem pedir com clareza |
 | Declaração: reserva de cargos PcD/reabilitado | 00_Edital_PE_30-2026.pdf, p. 44, item 13.1 | 8 Que cumpre as exigências de reserva de cargos para pessoas com deficiência e para reabilitado da previdência social, previstas em lei e em outras normas específicas, co… | cita o documento em seção de habilitação, sem pedir com clareza |
 | Declaração: integralidade dos custos trabalhistas | 00_Edital_PE_30-2026.pdf, p. 44, item 13.1 | 6 Que a proposta econômica compreende a integralidade dos custos para atendimento dos direitos trabalhistas assegurados na constituição federal, nas leis trabalhistas, na… | cita o documento em seção de habilitação, sem pedir com clareza |
+| Declaração: idoneidade / sem fato impeditivo | 00_Edital_PE_30-2026.pdf, p. 14, item 19.2 | d) declaração de inidoneidade para licitar ou contratar no âmbito da Administração Pública direta e indireta de todos os entes federativos, pelo prazo mínimo de 3 (três)… | exigência fora da seção de habilitação |
 | Cadastro no SICAF ou registro cadastral | 00_Edital_PE_30-2026.pdf, p. 5, item 5.4 | ubstituída pelo seu Certificado de Registro de Fornecedor, desde que seu objetivo social comporte o objeto licitado e o registro cadastral esteja no prazo de validade. | trata do documento, mas parece regra de procedimento |
 
 ## 7. Não encontrado
@@ -79,7 +86,6 @@ Não quer dizer que não seja exigido.
 - Atestado de capacidade técnica
 - Responsável técnico / equipe
 - Alvará, licença ou autorização de funcionamento
-- Declaração: idoneidade / sem fato impeditivo
 - Declaração: proposta independente
 - Declaração: sem trabalho forçado/degradante
 - Declaração: sem vínculo com agentes públicos

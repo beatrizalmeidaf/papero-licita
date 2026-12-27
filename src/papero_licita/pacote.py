@@ -14,6 +14,8 @@ from xml.etree import ElementTree
 from .modelo import Clausula, Documento, dobrar
 
 MAX_ARQUIVOS, MAX_BYTES, MAX_NIVEL = 500, 400_000_000, 4
+# planta de engenharia: a página comum mais carregada de 1.113 tinha 5.305 objetos; as plantas, 96 mil ou mais
+MAX_OBJETOS = 30_000
 NUMERO = re.compile(r"^\s*((?:\d{1,3}\.)+\d{0,3}|\d{1,3}(?=\s*[.)–-]\s))[.)]?\s*[-–]?\s*")
 MARCADOR = re.compile(
     r"^\s*(?:\d{1,3}(?:\.\d{1,3})*\.?|[a-z]{1,2}\)|[ivx]{1,5}\s*[-–)]|[•\-–])\s*$", re.IGNORECASE
@@ -88,11 +90,46 @@ def listar(origem: Path) -> tuple[list[tuple[str, bytes]], list[Documento]]:
     return achados, ruins
 
 
+def _plantas(nome: str, dados: bytes) -> tuple[int, dict[int, list[str]]]:
+    """Total de páginas e o texto corrido das que são desenho, que a análise de layout levaria
+    minutos para ler."""
+    import pypdfium2 as pdfium
+
+    pdf = pdfium.PdfDocument(dados)
+    out = {}
+    for i in range(len(pdf)):
+        pagina = pdf[i]
+        if pdfium.raw.FPDFPage_CountObjects(pagina) > MAX_OBJETOS:
+            out[i + 1] = pagina.get_textpage().get_text_range().splitlines()
+        pagina.close()
+    return len(pdf), out
+
+
 def _pdf(nome: str, dados: bytes, ocr: bool) -> Documento:
     from papero_extract import extract
     from papero_extract.fidelity import assess, reference_text
 
-    d = extract(dados, tika=False)
+    total, plantas = _plantas(nome, dados)
+    if plantas:
+        doc = Documento(nome, "", paginas=total)
+        resto = [p for p in range(1, total + 1) if p not in plantas]
+        if resto:
+            doc = _pdf_paginas(nome, dados, ocr, extract, assess, reference_text, resto)
+            doc.paginas = total
+        for p, linhas in plantas.items():
+            doc.inseguras[p] = "desenho"
+            doc.clausulas += [
+                Clausula(f"{nome}#d{p}.{k}", nome, " ".join(t.split()), pagina=p, confiavel=False)
+                for k, t in enumerate(linhas)
+                if t.strip()
+            ]
+        doc.clausulas.sort(key=lambda c: c.pagina or 0)
+        return doc
+    return _pdf_paginas(nome, dados, ocr, extract, assess, reference_text)
+
+
+def _pdf_paginas(nome, dados, ocr, extract, assess, reference_text, paginas=None) -> Documento:
+    d = extract(dados, tika=False, pages=",".join(map(str, paginas)) if paginas else None)
     doc = Documento(nome, "", paginas=d.page_count)
     for i in assess(d, reference_text(dados)).issues:
         if i.code in ("text_loss", "garbled_text", "scanned_no_text", "reading_order"):

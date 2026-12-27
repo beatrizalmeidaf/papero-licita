@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from .habilitacao import analisar
-from .modelo_llm import segunda_leitura
+from .modelo_llm import filtrar_alertas, segunda_leitura
 from .pacote import abrir
 from .relatorio import markdown, montar
 from .retificacao import substituidas
@@ -26,19 +26,34 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument(
         "--llm",
         metavar="URL",
-        help="segunda leitura num servidor compatível com OpenAI, ex.: http://localhost:8000/v1",
+        help="filtra os alertas de contradição num servidor compatível com OpenAI, ex.: http://localhost:8000/v1",
     )
     a.add_argument("--modelo", default="", help="nome do modelo no servidor")
+    a.add_argument(
+        "--segunda-leitura", action="store_true",
+        help="com --llm, procura também exigências omitidas (acha poucas e traz mais itens para revisar)",
+    )  # fmt: skip
+    i = sub.add_parser("interface", help="abre a interface no navegador, só neste computador")
+    i.add_argument("--porta", type=int, default=8765)
+    i.add_argument("--llm", metavar="URL", default="")
+    i.add_argument("--modelo", default="")
     n = p.parse_args(argv)
+    if n.cmd == "interface":
+        from .interface import servir
+
+        servir(n.porta, n.llm, n.modelo)
+        return 0
     meta = n.pncp or (n.pacote / "processo.json" if n.pacote.is_dir() else None)
     pncp = json.loads(meta.read_text()) if meta and meta.exists() else None
     docs = abrir(n.pacote, ocr=n.ocr)
     velhas = substituidas(docs)
     atuais = [d for d in docs if d.nome not in velhas]
     r = analisar(atuais)
-    if n.llm:
+    if n.llm and n.segunda_leitura:
         print("segunda leitura:", segunda_leitura(r, atuais, n.llm, n.modelo))
     rel = montar(docs, pncp, r)
+    if n.llm:
+        print("filtro de alertas:", filtrar_alertas(rel["contradicoes"], n.llm, n.modelo))
     n.saida.write_text(
         json.dumps(rel, ensure_ascii=False, indent=1, default=str)
         if n.saida.suffix == ".json"

@@ -104,6 +104,7 @@ def markdown(rel: dict) -> str:
         o.append(
             f"- **{c['nome']}**"
             + (f" (publicado no PNCP: {_valor(c['pncp'])})" if c["pncp"] else "")
+            + (" (o modelo acha que é ruído)" if c.get("provavel_ruido") else "")
             + (
                 " (diferença abaixo de 0,1%: deve ser arredondamento)"
                 if c["gravidade"] == "baixa"

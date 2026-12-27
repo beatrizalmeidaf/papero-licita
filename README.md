@@ -9,12 +9,15 @@ pip install "papero-extract @ git+https://github.com/beatrizalmeidaf/papero-pdf-
 pip install -e .
 papero-licita auditar PASTA_OU_ZIP_OU_PDF -o relatorio.md     # ou .json
 papero-licita auditar PASTA --ocr            # pip install -e ".[ocr]" e por.traineddata em TESSDATA_PREFIX
-papero-licita auditar PASTA --llm http://localhost:8000/v1 --modelo NOME
+papero-licita auditar PASTA --llm http://localhost:8000/v1 --modelo NOME    # filtra os alertas
+papero-licita interface                      # abre no navegador, só neste computador
 ```
+
+**Interface.** Arraste o ZIP ou cole o endereço da contratação no PNCP. Ela mostra a lista de documentos exigidos para marcar o que a empresa já tem, abre a página original com o trecho destacado e exporta planilha e relatório. Os arquivos ficam numa pasta temporária, apagada ao fechar. É para uso local: não tem login nem foi feita para ficar exposta na internet.
 
 Precisa da versão do `papero-extract` com as correções de carimbo lateral, papel timbrado e células coladas (branch `licitacao`). Exemplo de saída: [exemplos/relatorio_exemplo.md](exemplos/relatorio_exemplo.md).
 
-Não usa LLM nem GPU: são regras em Python, na CPU. O LLM é opcional e só procura omissões.
+Não usa LLM nem GPU: são regras em Python, na CPU. O LLM é opcional: filtra os alertas de contradição e, com `--segunda-leitura`, procura exigências omitidas.
 
 ## Resultados
 
@@ -40,16 +43,26 @@ Nas mesmas cláusulas, para comparar:
 
 O LLM recebeu as mesmas cláusulas, a lista de tipos e uma instrução sem exemplos. Parte do que ele perdeu é convenção do gabarito, que conta cada forma jurídica como "ato constitutivo"; sem esse tipo, ele vai a 78,8% de recall e 77,5% de precisão, e as regras ficam em 91,3% e 95,5%. Como segunda leitura, achou 3 exigências a mais e trouxe 25 itens errados para revisar. **Isto vale para um modelo aberto de 14 B; modelos comerciais maiores não foram testados** e devem ir melhor. Saída completa em `benchmark/resultado_llm_qwen3-14b.txt`.
 
-**Alertas de contradição: a parte mais fraca. Cerca de metade é ruído.** Cada linha é um mês que as regras daquela versão nunca tinham visto:
+**Alertas de contradição: a parte mais fraca. De um quarto a metade é ruído, conforme o mês.** Cada linha é um mês que as regras daquela versão nunca tinham visto:
 
 | Mês | Processos | Alertas que procediam | Processos com divergência real |
 |---|---|---|---|
 | Outubro | 45 | 10 de 21 (48%) | – |
 | Setembro | 55 | 18 de 30 (60%) | 14 |
 | Agosto | 59 | 12 de 23 (52%) | 11 |
-| **Julho (versão atual)** | 60 | **11 de 23 (48%)** | 11 |
+| Julho | 60 | 11 de 23 (48%) | 11 |
+| **Junho (versão atual)** | 59 | **16 de 22 (73%)** | – |
 
-Dezembro, com 27 de 37, foi o primeiro mês medido. As correções reduziram o número de alertas, mas não a proporção de ruído. Por isso o relatório agora tem dois níveis: **principal** (valor total, ou o mesmo número em unidades diferentes, como 30 dias e 30 dias úteis), com 6 de 10 em julho, e **a conferir** (outros prazos e datas), com 5 de 13. A amostra é pequena para afirmar que a diferença entre os níveis é real. Três dos 11 de julho são diferença de centavos ou arredondamento.
+Dezembro, com 27 de 37, foi o primeiro mês medido. A variação entre meses é grande e as correções de regra não reduziram a proporção de ruído de forma consistente. Por isso o relatório agora tem dois níveis: **principal** (valor total, ou o mesmo número em unidades diferentes, como 30 dias e 30 dias úteis), com 6 de 10 em julho, e **a conferir** (outros prazos e datas), com 5 de 13. A amostra é pequena para afirmar que a diferença entre os níveis é real. Três dos 11 de julho são diferença de centavos ou arredondamento.
+
+**Filtro por LLM (opcional).** O modelo diz, trecho por trecho, se ele afirma mesmo aquele fato; o código decide se ainda há divergência. O alerta recusado vai para o fim da lista, marcado, e nunca some. Com o Qwen3-14B:
+
+| | Sem filtro | Com filtro | Divergências reais mantidas |
+|---|---|---|---|
+| Junho, às cegas | 16 de 22 (73%) | **15 de 18 (83%)** | 15 de 16 |
+| Outubro, setembro, agosto e julho (usados no ajuste) | 51 de 75 (68%) | 49 de 60 (82%) | 49 de 51 |
+
+São poucos casos: em junho o filtro tirou 3 dos 6 ruídos e perdeu 1 alerta real.
 
 Com alterações inseridas em 28 editais reais de novembro (o gabarito é a própria alteração):
 
@@ -70,7 +83,7 @@ Leitura de página digitalizada (52 páginas de novembro convertidas em imagem c
 - O teste cego anterior (26 editais, 92,0% de recall e 84,9% de precisão) virou material de ajuste. As saídas estão em `benchmark/`.
 - "Procede" quer dizer que os documentos trazem mesmo valores diferentes. Pode haver explicação, como adiamento ou arredondamento.
 - Não há comparação com produto comercial. A comparação com LLM cobre um só modelo aberto, com uma só instrução.
-- Sem medição formal: segunda leitura por LLM e alertas de anexo não encontrado e de campo em branco.
+- Sem medição formal: alertas de anexo não encontrado e de campo em branco.
 - Omissões conhecidas: frase partida em duas pelo PDF, autorização de agência reguladora com nome próprio, "não possui sanções vigentes".
 - Falsos "exigido" conhecidos: documento citado dentro da regra de outro (balanço no patrimônio líquido, Receita Federal na escrituração digital).
 
@@ -80,7 +93,9 @@ Leitura de página digitalizada (52 páginas de novembro convertidas em imagem c
 2. **Citação conferida por código.** Trecho que não existe na cláusula indicada é rejeitado, venha da regra ou do LLM.
 3. **Cobertura.** Toda cláusula com "deverá", "sob pena de" etc. recebe um destino; as sem destino são impressas.
 4. **Conferência independente.** Valor e data de sessão são comparados com o PNCP.
-5. **O LLM só procura omissões.** O que ele acrescenta entra como "revisar" e ele não apaga nada.
+5. **O LLM não apaga nada.** O que ele acrescenta entra como "revisar", e o alerta que ele recusa vai para o fim da lista, marcado.
+
+Página de planta de engenharia (mais de 30 mil objetos) tem só o texto corrido lido e sai como insegura; antes, uma delas travava a leitura por mais de 10 minutos.
 
 Limites conhecidos: três assinaturas impressas umas sobre as outras (um termo de referência do TJGO) fazem o papero marcar a página como insegura com o texto íntegro. `.rar` não é lido. A ordem das versões é a do PNCP; confira qual é a mais nova.
 
@@ -92,6 +107,7 @@ python benchmark/coletar.py dados/pncp_dez --de 20261201 --ate 20261220 --n 60
 python benchmark/preparar.py dados/pncp CACHE && python benchmark/preparar.py dados/pncp_dez CACHE_DEZ
 python benchmark/avaliar.py CACHE_DEZ cego          # os lotes de dezembro; só o cego4 é cego para as regras atuais
 python benchmark/avaliar.py CACHE_DEZ comparar      # contra busca por palavra e LLM
+python benchmark/filtro_alertas.py medir ENTRADA RESPOSTAS ROTULOS   # filtro dos alertas
 python benchmark/avaliar.py CACHE retificacao       # ou contradicao
 python benchmark/ocr_latencia.py ocr dados/pncp CACHE
 python benchmark/ocr_latencia.py latencia dados/pncp
@@ -105,3 +121,7 @@ python benchmark/ocr_latencia.py latencia dados/pncp
 A coleta depende do que o PNCP servir no dia. Para repetir os números, guarde os PDFs.
 
 O artigo da UFG no PROPOR 2026 (Campos, de Medeiros e de Araújo) trata das tabelas de itens. Este trata da habilitação, que ele não cobre. O [bidCorpus](https://huggingface.co/datasets/tcepi/bidCorpus) (TCE-PI) já rotula seções de habilitação, mas com outra tarefa: sete sinais de cláusula restritiva por seção. Aqui o rótulo é o documento exigido em cada cláusula.
+
+## Licença
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): uso livre para estudo, pesquisa e outros fins não comerciais. Uso comercial depende de licença à parte, a combinar pelo GitHub.
