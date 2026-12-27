@@ -5,6 +5,8 @@ services:
       SSL_CERT_FILE: /certo/correio.pem
     volumes: ["./teste/tmp/correio.pem:/certo/correio.pem:ro"]
     depends_on: [correio]
+  caddy:
+    ports: !override ["127.0.0.1:18443:443"]  # a 443 da máquina pode estar em uso
   correio:
     image: axllent/mailpit:latest
     environment:

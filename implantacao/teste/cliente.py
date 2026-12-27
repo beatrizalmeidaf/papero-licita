@@ -9,7 +9,7 @@ import urllib.parse
 import urllib.request as U
 from http.cookiejar import CookieJar
 
-SITE, CORREIO = "https://localhost", "http://127.0.0.1:8025"
+SITE, CORREIO = "https://localhost:18443", "http://127.0.0.1:8025"
 aberto = ssl._create_unverified_context()  # o certificado de localhost é do próprio Caddy
 web = U.build_opener(U.HTTPSHandler(context=aberto), U.HTTPCookieProcessor(CookieJar()))
 
