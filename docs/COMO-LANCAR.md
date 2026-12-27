@@ -109,7 +109,9 @@ Confira antes de divulgar:
 docker compose exec app python -c "import sqlite3; sqlite3.connect('/dados/papero.db').backup(sqlite3.connect('/dados/copia.db'))"
 ```
 
-**Limites.** É um processo só: não suba duas cópias sobre os mesmos dados. Página digitalizada não passa por OCR no site.
+**Exemplos do site.** `PAPERO_EXEMPLOS` recebe endereços do PNCP separados por espaço. O servidor analisa cada um ao subir e eles aparecem sem login. Mantenha a concorrência do Espírito Santo em primeiro: o destaque da página inicial aponta para ela.
+
+**Limites.** É um processo só: não suba duas cópias sobre os mesmos dados. Pacote com milhares de páginas leva mais de um minuto. Página digitalizada não passa por OCR no site, e concorrentes anunciam que leem: **é a próxima melhoria a fazer** antes de vender.
 
 **O que já foi testado.** `implantacao/teste/rodar.sh` sobe tudo em Docker com um servidor de e-mail falso e faz o caminho do cliente: HTTPS, código por e-mail, análise, PDF e relatório por e-mail. Roda no GitHub a cada mudança na `main`. Falta testar com o seu serviço de e-mail e o seu domínio: chegar à caixa de entrada depende deles.
 
@@ -145,7 +147,7 @@ Enquanto o ganho da IA não estiver confirmado com mais casos, não a use como m
 ## Atualizar a demonstração
 
 ```bash
-python implantacao/demo.py PASTA_DO_PACOTE pagina      # pasta baixada do PNCP, com processo.json
+python implantacao/demo.py pagina PACOTE [PACOTE ...]   # pastas baixadas do PNCP, com processo.json
 ```
 
 O conteúdo de `pagina` vai para a branch `gh-pages`. Ela é só de leitura: não recebe arquivos nem cria conta.

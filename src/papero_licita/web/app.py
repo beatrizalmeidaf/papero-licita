@@ -23,7 +23,7 @@ from .config import Config
 from .fila import Fila
 
 TELAS = Path(__file__).with_name("telas")
-EXEMPLO = "exemplo"
+EXEMPLO = "exemplo"  # o primeiro; os outros são exemplo-2, exemplo-3…
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 
@@ -65,15 +65,17 @@ def criar_app(cfg: Config) -> FastAPI:
     banco = Banco(cfg.dados / "papero.db", cfg.segredo, cfg.planos)
     fila = Fila(cfg, banco)
     freio = Freio()
+    exemplos = {EXEMPLO + (f"-{n}" if n > 1 else ""): u for n, u in enumerate(cfg.exemplos, 1)}
 
     @asynccontextmanager
     async def vida(app):
         fila.comecar()
-        if cfg.exemplo and not banco.analise(EXEMPLO):
-            with banco.abre() as b:
-                b.execute("insert into analises(id,nome,criado,iniciada,estado,endereco) values(?,?,?,?,'fila',?)",
-                          (EXEMPLO, "Exemplo", time.time(), time.time(), cfg.exemplo))  # fmt: skip
-            fila.por(EXEMPLO)
+        for i, endereco in exemplos.items():
+            if not banco.analise(i):
+                with banco.abre() as b:
+                    b.execute("insert into analises(id,nome,criado,iniciada,estado,endereco) values(?,?,?,?,'fila',?)",
+                              (i, "Exemplo", time.time(), time.time(), endereco))  # fmt: skip
+                fila.por(i)
         yield
         fila.parar()
 
@@ -120,7 +122,7 @@ def criar_app(cfg: Config) -> FastAPI:
 
     def visivel(i: str, u: dict | None = Depends(quem)) -> dict:
         a = banco.analise(i)
-        if not a or not (i == EXEMPLO or (u and a["usuario"] == u["id"])):
+        if not a or not (i in exemplos or (u and a["usuario"] == u["id"])):
             raise HTTPException(404, "análise não encontrada")
         return a
 
@@ -131,10 +133,10 @@ def criar_app(cfg: Config) -> FastAPI:
     # --- conta
     @app.get("/api/eu")
     def eu(u: dict | None = Depends(quem)):
-        ex = banco.analise(EXEMPLO) if cfg.exemplo else None
+        prontos = [a for a in map(banco.analise, exemplos) if a and a["estado"] == "pronta"]
         return {
             "local": cfg.local,
-            "contato": cfg.contato, "responsavel": cfg.responsavel, "exemplo": bool(ex and ex["estado"] == "pronta"),
+            "contato": cfg.contato, "responsavel": cfg.responsavel, "exemplos": [{"id": a["id"], "nome": a["nome"], **json.loads(a["resumo"])} for a in prontos],
             "llm": bool(cfg.llm), "max_mb": cfg.max_pacote // 1_000_000, "portal": bool(cfg.portal),
             "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "aberto": bool(p.link), "llm": bool(cfg.llm and p.llm)} for k, p in cfg.planos.items()},
             "usuario": {"email": u["email"], "assinante": bool(u["assinatura"]), **banco.uso(u)} if u else None,
@@ -341,7 +343,7 @@ def criar_app(cfg: Config) -> FastAPI:
 
     @app.get("/api/analises/{i}/folha")
     def folha(req: Request, nome: str, p: int, caixa: str = "", a: dict = Depends(visivel)):
-        freia("folha:" + req.client.host, 300, 600)
+        freia("folha:" + req.client.host, 900, 600)  # rolar um edital inteiro pede uma imagem por página
         try:
             c = [float(v) for v in caixa.split(",")] if caixa else None
             if c and (len(c) != 4 or not all(math.isfinite(v) and abs(v) < 1e5 for v in c)):

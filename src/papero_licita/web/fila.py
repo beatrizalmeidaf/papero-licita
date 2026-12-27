@@ -137,7 +137,8 @@ def resumir(rel: dict) -> dict:
     exig = {e["tipo"] for e in rel["exigencias"] if e["situacao"] == "exigido"}
     c = rel.get("contratacao") or {}
     return {
-        "documentos": len(exig), "orgao": c.get("orgao", ""), "sessao": (rel.get("fatos") or {}).get("sessao", {}).get("valor") or c.get("encerramento", ""),
+        "documentos": len(exig), "orgao": c.get("orgao", ""), "local": c.get("local", ""), "modalidade": c.get("modalidade", ""),
+        "paginas": sum(d["paginas"] or 0 for d in rel["documentos"]), "sessao": (rel.get("fatos") or {}).get("sessao", {}).get("valor") or c.get("encerramento", ""),
         "divergencias": sum(x["nivel"] == "principal" and not x.get("provavel_ruido") for x in rel["contradicoes"]),
         "mudancas": sum(r["relevantes"] for r in rel["retificacoes"]),
     }  # fmt: skip

@@ -216,3 +216,12 @@ def test_imagem_destaca_o_trecho(tmp_path):
         return Image.open(io.BytesIO((tmp_path / "a.png").read_bytes())).getpixel((420, 820))
 
     assert cor(None) == (255, 255, 255) and cor([200, 400, 220, 420]) != (255, 255, 255)
+
+
+def test_exemplos_prontos_aparecem_para_visitante(tmp_path, monkeypatch):
+    monkeypatch.setattr(web.Fila, "por", lambda self, i: None)
+    a = web.criar_app(Config(tmp_path, url="https://licita.teste", segredo="x" * 32, exemplos=("u1", "u2", "u3")))  # fmt: skip
+    with TestClient(a, base_url="https://licita.teste", headers=H) as c:
+        for i in ("exemplo", "exemplo-3"):
+            a.state.banco.estado(i, "pronta", nome="Pregão", resumo={"documentos": 7})
+        assert [(e["id"], e["documentos"]) for e in c.get("/api/eu").json()["exemplos"]] == [("exemplo", 7), ("exemplo-3", 7)]  # fmt: skip

@@ -48,7 +48,7 @@ def hab(cache, detalhe=True, lote="teste"):
         ouro = {k for k in ouro if k[1] != "outro_documento"}
         r = habilitacao.analisar([d])
         pred = {(ix[e.clausula.id], e.tipo): e.situacao for e in r.exigencias if a <= ix[e.clausula.id] <= b and ix[e.clausula.id] not in g.get("ignora", ()) and e.tipo != "sicaf"}
-        if not lote.startswith("cego"):  # tipos criados depois desta anotação, que os chama de outro_documento
+        if not lote.startswith(("cego", "modalidades")):  # tipos criados depois desta anotação, que os chama de outro_documento
             pred = {k: s for k, s in pred.items() if not (k[1] in NOVOS and (k[0], "outro_documento") in anot)}
         ex = {k for k, s in pred.items() if s == "exigido"}
         ach.append((len(ouro & set(pred)), len(ouro))); exi.append((len(ouro & ex), len(ouro))); prec.append((len(ouro & ex), len(ex)))
@@ -219,4 +219,5 @@ if __name__ == "__main__":
         if q in (n, "tudo"): print("==", n); f(sys.argv[1])
     if q in ("final", "tudo"): print("== habilitacao, lote final"); hab(sys.argv[1], lote="reserva")
     if q == "cego": cego(sys.argv[1])
+    if q == "modalidades": hab(sys.argv[1], True, "modalidades")
     if q == "comparar": comparar(sys.argv[1])

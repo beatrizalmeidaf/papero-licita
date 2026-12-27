@@ -14,8 +14,19 @@ from xml.etree import ElementTree
 from .modelo import Clausula, Documento, dobrar
 
 MAX_ARQUIVOS, MAX_BYTES, MAX_NIVEL = 500, 400_000_000, 4
-# planta de engenharia: a página comum mais carregada de 1.113 tinha 5.305 objetos; as plantas, 96 mil ou mais
 MAX_OBJETOS = 30_000
+
+
+def _desenho(lado: float, objetos: int, letras: int) -> bool:
+    """Planta de engenharia, que o layout levaria de segundos a minutos para ler. Medido em 30 mil
+    páginas do PNCP: texto em A4 chega a 9 mil objetos, com uma letra por objeto, e lê em 0,2 s."""
+    return (
+        objetos > MAX_OBJETOS
+        or (lado > 1200 and objetos > 2000)  # maior que A3
+        or (objetos > 4000 and objetos > 4 * letras)  # mais traço que letra
+    )
+
+
 NUMERO = re.compile(r"^\s*((?:\d{1,3}\.)+\d{0,3}|\d{1,3}(?=\s*[.)–-]\s))[.)]?\s*[-–]?\s*")
 MARCADOR = re.compile(
     r"^\s*(?:\d{1,3}(?:\.\d{1,3})*\.?|[a-z]{1,2}\)|[ivx]{1,5}\s*[-–)]|[•\-–])\s*$", re.IGNORECASE
@@ -48,6 +59,29 @@ def tipo_de(nome: str, inicio: str) -> str:
             return tipo
     t = dobrar(inicio)
     return next((tipo for tipo, _, no_texto in TIPOS if re.search(no_texto, t)), "outro")
+
+
+# cinco documentos que quase toda habilitação pede, na forma em que a lista os pede
+LISTA = [re.compile(r"^.{0,30}(prova|certid|certificado|comprova|regularidade|inscricao|ato constitutivo|contrato social|registro).{0,120}" + p) for p in (
+    r"\bfgts\b|fundo de garantia", r"fazenda (federal|nacional)|tributos federais", r"fazendas? (estadual|municipal)", r"trabalhist|justica do trabalho", r"cnpj|cadastro nacional d|contrato social|falencia")]  # fmt: skip
+
+
+def _traz_habilitacao(d: Documento) -> bool:
+    return sum(any(p.search(dobrar(c.texto)[:400]) for c in d.clausulas) for p in LISTA) >= 4
+
+
+def _acha_edital(docs: list[Documento]) -> None:
+    """Na dispensa o aviso é o próprio edital, e há edital que abre com "aviso de licitação". Se
+    nenhum documento que a habilitação lê traz a lista, vale como edital o que traz."""
+    vivos = [d for d in docs if not d.igual_a and not d.erro]
+    if any(d.tipo in ("edital", "termo_referencia", "outro") and _traz_habilitacao(d) for d in vivos):
+        return
+    for tipo in ("aviso", "etp"):
+        achados = [d for d in vivos if d.tipo == tipo and _traz_habilitacao(d)]
+        for d in achados:
+            d.tipo = "edital"
+        if achados:
+            return
 
 
 def listar(origem: Path) -> tuple[list[tuple[str, bytes]], list[Documento]]:
@@ -99,8 +133,11 @@ def _plantas(nome: str, dados: bytes) -> tuple[int, dict[int, list[str]]]:
     out = {}
     for i in range(len(pdf)):
         pagina = pdf[i]
-        if pdfium.raw.FPDFPage_CountObjects(pagina) > MAX_OBJETOS:
-            out[i + 1] = pagina.get_textpage().get_text_range().splitlines()
+        n = pdfium.raw.FPDFPage_CountObjects(pagina)
+        if n > 2000:
+            texto = pagina.get_textpage()
+            if _desenho(max(pagina.get_size()), n, texto.count_chars()):
+                out[i + 1] = texto.get_text_range().splitlines()
         pagina.close()
     return len(pdf), out
 
@@ -289,5 +326,6 @@ def abrir(origem: str | Path, ocr: bool = False, processos: int = 4) -> list[Doc
             docs += ex.map(ler, *zip(*fila, strict=True), [ocr] * len(fila))
     else:
         docs += [ler(n, d, ocr) for n, d in fila]
+    _acha_edital(docs)
     ordem = {n: i for i, (n, _) in enumerate(achados)}
     return sorted(docs, key=lambda d: ordem.get(d.nome, 1e9)) + ruins

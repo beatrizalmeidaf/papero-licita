@@ -26,6 +26,26 @@ Nas mesmas cláusulas, para comparar:
 
 O LLM recebeu as mesmas cláusulas, a lista de tipos e uma instrução sem exemplos. Parte do que ele perdeu é convenção do gabarito, que conta cada forma jurídica como "ato constitutivo"; sem esse tipo, ele vai a 78,8% de recall e 77,5% de precisão, e as regras ficam em 91,3% e 95,5%. Como segunda leitura, achou 3 exigências a mais e trouxe 25 itens errados para revisar. **Isto vale para um modelo aberto de 14 B; modelos comerciais maiores não foram testados** e devem ir melhor. Saída completa em [resultado_llm_qwen3-14b.txt](../benchmark/resultado_llm_qwen3-14b.txt).
 
+### Outras modalidades
+
+O teste acima é só de pregão eletrônico. Em dezembro de 2026 coletamos 118 contratações de novembro de outras modalidades e sorteamos 10 editais, dois de cada: concorrência eletrônica, concorrência presencial, pregão presencial, dispensa e credenciamento. As regras de habilitação foram as mesmas, sem ajuste.
+
+| O que | Resultado |
+|---|---|
+| Exigências identificadas ("exigido" ou "revisar") | **175 de 186 (94,1%; 91–97)** |
+| Idem, só "exigido" | 170 de 186 (91,4%) |
+| "Exigido" que estava certo | **170 de 179 (95,0%; 92–98)** |
+| Tipos de documento identificados por edital | 123 de 130 |
+| Busca por palavra-chave: recall · precisão | 142 de 186 (76,3%) · 76,3% |
+
+São dois editais por modalidade: serve para ver que não desaba, não para comparar modalidades. A janela anotada foi escolhida onde há lista de documentos, então este número não mede o edital em que o programa não acha a lista. **Inexigibilidade, leilão, concurso e diálogo competitivo não foram testados.**
+
+A coleta mostrou uma falha que o teste não pegava: edital que começa com "Aviso de…", comum em dispensa, era tratado como mero aviso, e o relatório saía sem documentos. Corrigido, 14 contratações passaram a ter de 10 a 23 tipos cada. A correção é na classificação dos arquivos; o resultado do `cego4` não mudou.
+
+**Sem lista de documentos: 42 de 492 contratações.** A maioria é digitalizada (o site não faz OCR), vem em `.rar`, `.7z` ou `.doc`, ou não traz habilitação nos arquivos publicados. Algumas são legíveis e o programa não achou a lista.
+
+### Alertas
+
 **Alertas de contradição: a parte mais fraca. De um quarto a metade é ruído, conforme o mês.** Cada linha é um mês que as regras daquela versão nunca tinham visto:
 
 | Mês | Processos | Alertas que procediam | Processos com divergência real |
@@ -68,7 +88,26 @@ Com alterações inseridas em 28 editais reais de novembro (o gabarito é a pró
 
 Leitura de página digitalizada (52 páginas de novembro convertidas em imagem com ruído, inclinação de 0,4° e JPEG 60): 99,5% das palavras e 109 de 109 tipos de documento, sempre como "revisar". Digitalização real costuma ser pior.
 
-**Latência**, um núcleo de CPU por processo, do arquivo ao relatório: mediana de 3 s, p95 de 14 a 16 s e pior caso de 31 s, em 99 processos (9.275 páginas). São 42 a 50 ms por página, 93% disso na leitura do PDF. Com OCR, mais 1,2 s por página digitalizada.
+**Latência**, do arquivo ao relatório, um núcleo de CPU por contratação e 40 em paralelo na mesma máquina, em 492 contratações (48.058 páginas):
+
+| | Tempo |
+|---|---|
+| Mediana | **3,1 s** |
+| 90% terminam em até | 8,1 s |
+| 95% terminam em até | 13,3 s |
+| Pior caso | 68 s |
+| Por página | 49 ms |
+
+| Modalidade | Mediana |
+|---|---|
+| Dispensa | 1,4 s |
+| Credenciamento | 1,6 s |
+| Pregão presencial | 2,3 s |
+| Pregão eletrônico | 3,3 s |
+| Concorrência presencial | 4,6 s |
+| Concorrência eletrônica | 5,6 s |
+
+Ficaram fora da tabela quatro pacotes gigantes, de 664 a 3.371 páginas: 48 a 80 s com quatro processos. O tempo não inclui baixar os arquivos do PNCP. Com OCR, mais 1,2 s por página digitalizada.
 
 **Ressalvas**
 
@@ -77,7 +116,7 @@ Leitura de página digitalizada (52 páginas de novembro convertidas em imagem c
 - O recall melhorou pouco em relação à versão anterior e os intervalos se sobrepõem. O ganho claro foi na precisão.
 - O teste cego anterior (26 editais, 92,0% de recall e 84,9% de precisão) virou material de ajuste. As saídas estão em `benchmark/`.
 - "Procede" quer dizer que os documentos trazem mesmo valores diferentes. Pode haver explicação, como adiamento ou arredondamento.
-- Não há comparação com produto comercial. Na habilitação, a comparação com LLM cobre um só modelo aberto, com uma só instrução.
+- Nenhum produto comercial foi testado. O [comparativo do site](https://beatrizalmeidaf.github.io/papero-licita/comparativo/) usa só o que cada um anuncia na própria página. Na habilitação, a comparação com LLM cobre um só modelo aberto, com uma só instrução.
 - Sem medição formal: alertas de anexo não encontrado e de campo em branco.
 - Omissões conhecidas: frase partida em duas pelo PDF, autorização de agência reguladora com nome próprio, "não possui sanções vigentes".
 - Falsos "exigido" conhecidos: documento citado dentro da regra de outro (balanço no patrimônio líquido, Receita Federal na escrituração digital).
@@ -90,7 +129,7 @@ Leitura de página digitalizada (52 páginas de novembro convertidas em imagem c
 4. **Conferência independente.** Valor e data de sessão são comparados com o PNCP.
 5. **O LLM não apaga nada.** O que ele acrescenta entra como "revisar", e o alerta que ele recusa vai para o fim da lista, marcado.
 
-Página de planta de engenharia (mais de 30 mil objetos) tem só o texto corrido lido e sai como insegura; antes, uma delas travava a leitura por mais de 10 minutos.
+Página de planta de engenharia (muitos objetos de desenho e pouco texto) tem só o texto corrido lido e sai como insegura; antes, uma delas travava a leitura por mais de 10 minutos.
 
 Limites conhecidos: três assinaturas impressas umas sobre as outras (um termo de referência do TJGO) fazem o papero marcar a página como insegura com o texto íntegro. `.rar` não é lido. A ordem das versões é a do PNCP, a não ser que a data ou a palavra "retificado" no nome do arquivo diga o contrário; confira qual é a mais nova.
 
@@ -101,6 +140,8 @@ python benchmark/coletar.py dados/pncp --de 20261101 --ate 20261130 --n 60
 python benchmark/coletar.py dados/pncp_dez --de 20261201 --ate 20261220 --n 60
 python benchmark/preparar.py dados/pncp CACHE && python benchmark/preparar.py dados/pncp_dez CACHE_DEZ
 python benchmark/avaliar.py CACHE_DEZ cego          # os lotes de dezembro; só o cego4 é cego para as regras atuais
+python benchmark/coletar.py dados/m8 --de 20261101 --ate 20261130 --n 30 --modalidade 8   # dispensa
+python benchmark/avaliar.py CACHE_MOD modalidades   # o lote das outras modalidades
 python benchmark/avaliar.py CACHE_DEZ comparar      # contra busca por palavra e LLM
 python benchmark/filtro_alertas.py medir ENTRADA RESPOSTAS ROTULOS   # filtro dos alertas
 python benchmark/avaliar.py CACHE retificacao       # ou contradicao
@@ -109,7 +150,7 @@ python benchmark/ocr_latencia.py latencia dados/pncp
 ```
 
 - `divisao.json`: os lotes. `cego4` é o teste; os outros já serviram para ajuste.
-- `anotacao_habilitacao.json`: exigências anotadas em 57 editais.
+- `anotacao_habilitacao.json`: exigências anotadas em 67 editais.
 - `julgamento_alertas_*.json`: quais alertas procedem.
 - `regras_congeladas.sha256`: o código medido. Mexeu nas regras, o número deixa de valer e pede editais novos. O `modelo_llm.py` mudou depois disso só na chamada HTTP (repete sem `temperature` quando o modelo a recusa); as regras e as perguntas são as mesmas.
 

@@ -1,0 +1,32 @@
+  OMITIDA 0 465 indices | 9.26. balanço patrimonial, demonstração de resultado de exercício e demais demonstrações contábeis dos 2 (dois) últimos exercícios sociais, 
+  A MAIS  0 459 fazenda_estadual | 9.21. Prova de regularidade com a Fazenda Distrital ou Municipal do domicílio ou sede do fornecedor, relativa à atividade em cujo exercício 
+  A MAIS  1 200 idoneidade | 9.14. Será realizada a consulta Consolidada de Pessoa Jurídica através do portal https://certidoesapf.apps.tcu.gov.br/, comprovando que a em
+  A MAIS  1 233 me_epp | 11.2.1. Prova de inscrição no Cadastro Nacional de Pessoal Jurídica, através do cartão do CNPJ, que também servirá para fins de comprovação 
+  NÃO CHEGA 1 216 | HABILITAÇÃO, na respectiva fase, quando solicitado, contendo a Carta de Apresentação dos Documentos de Habilitação, devidamente assinada pel
+  NÃO CHEGA 1 229 | 11.1.11. Declaração de compromisso firmada pelo licitante, a ser apresentada em fase de habilitação, assegurando que, na hipótese de se sagr
+  OMITIDA 2 204 licenca | 13.1.7 – Comprovação de autorização para funcionamento e/ou para o exercício das atividades necessárias à execução do objeto, expedida pelo 
+  OMITIDA 2 206 parentesco | 13.1.9 – Declaração formal de que atende às disposições do art. 9º, § 1º, da Lei Federal nº 14.133/2021, na forma do Anexo deste Edital.
+  OMITIDA 2 235 licenca | 17.2.1 – Comprovação de que se encontra legalmente autorizada pelo Banco Central do Brasil ou pelo órgão regulador competente para o exercíc
+  A MAIS  2 178 atende_requisitos | 11.7 – A licitante será declarada vencedora somente após a comprovação do atendimento de todas as exigências de habilitação previstas neste 
+  OMITIDA 3 275 me_epp | Licitantes enquadradas como microempresa ou empresa de pequeno porte deverão apresentar Declaração onde afirmando que no ano-calendário de
+  OMITIDA 3 291 responsavel_tecnico | c) Indicação dos profissionais que serão responsáveis tecnicamente pela execução dos serviços, acompanhada da comprovação de que possuem hab
+  A MAIS  3 292 responsavel_tecnico | d) Comprovação de capacidade técnico-operacional do profissional responsável técnico, mediante apresentação de atestado(s) de capacidade téc
+  NÃO CHEGA 3 291 | c) Indicação dos profissionais que serão responsáveis tecnicamente pela execução dos serviços, acompanhada da comprovação de que possuem hab
+  OMITIDA 4 156 cndt | a) prova de inexistência de débitos inadimplidos perante a Justiça do
+  A MAIS  4 139 ato_constitutivo | ações, acompanhado de documentos de eleição de seus administradores; c) prova de inscrição no Cadastro Nacional de Pessoa Jurídica (CNPJ/MF)
+  A MAIS  4 155 cndt | 7.1.4 REGULARIDADE TRABALHISTA:
+  OMITIDA 5 35 procuracao | a) instrumento próprio, poderes para formulação de ofertas e lances verbais, bem como para a prática dos demais atos do certame;
+  OMITIDA 5 88 responsavel_tecnico | a) apresentar profissional Engenheiro Eletricista, vinculados à empresa, devidamente registrados no conselho profissional competente, detent
+  A MAIS  5 88 conselho | a) apresentar profissional Engenheiro Eletricista, vinculados à empresa, devidamente registrados no conselho profissional competente, detent
+  NÃO CHEGA 5 35 | a) instrumento próprio, poderes para formulação de ofertas e lances verbais, bem como para a prática dos demais atos do certame;
+  OMITIDA 8 151 responsavel_tecnico | 7.13.1 A instituição de acolhimento deve comprovar, mediante a apresentação de cópia da CTPS,
+  A MAIS  8 143 fazenda_federal | a) Comprovante de Inscrição e de Situação Cadastral no Cadastro Nacional da Pessoa Jurídica (CNPJ), emitido pela Receita Federal do Brasil;
+  NÃO CHEGA 8 138 | a) Requerimento de Credenciamento, devidamente assinado pelo representante legal da empresa, indicando o número do processo administrativo d
+  NÃO CHEGA 8 151 | 7.13.1 A instituição de acolhimento deve comprovar, mediante a apresentação de cópia da CTPS,
+  OMITIDA 9 458 idoneidade | VII. Certidão CEIS/CNEP;
+  NÃO CHEGA 9 458 | VII. Certidão CEIS/CNEP;
+cláusula com exigência chega à pessoa (qualquer tipo): 179/186 = 0.962  IC95 (0.932, 0.985)
+recall (exigido ou revisar), por cláusula: 175/186 = 0.941  IC95 (0.912, 0.968)
+recall só exigido: 170/186 = 0.914  IC95 (0.875, 0.95)
+precisão do exigido: 170/179 = 0.950  IC95 (0.918, 0.975)
+recall por tipo de documento: 123/130 = 0.946  IC95 (0.912, 0.979)

@@ -17,42 +17,80 @@ function ir(u){history.pushState({},'',u);rota()}addEventListener('popstate',()=
 const quem=async()=>{EU=await api('GET','eu')};
 function por(classe,...f){T.className=classe;T.replaceChildren(...f.flat(9).filter(Boolean))}
 
-function moldura(){const u=EU.usuario;
+const nv=(h,x)=>el('a',{class:'nv',href:h,'aria-current':location.pathname===h&&'page'},x);
+function moldura(){const u=EU.usuario,ex=EU.exemplos.length>0&&nv('/exemplos','Exemplos'),cp=nv('/comparativo','Comparativo'),pn=nv('/planos','Planos');
   $('#topo').replaceChildren(el('a',{class:'marca',href:'/'},el('picture',{},el('source',{srcset:'/logo-escuro.svg',media:'(prefers-color-scheme: dark)'}),el('img',{src:'/logo-claro.svg',alt:'Papero Licita'}))),
-    el('nav',{'aria-label':'Principal'},EU.local?null:u?[u.total!=null&&el('span',{class:'so fraco peq num'},`${u.usadas} de ${u.total} análises usadas`),lk('/planos','Planos'),lk('/conta','Conta')]:[el('span',{class:'so'},lk('/planos','Planos')),lk('/entrar','Entrar'),el('a',{class:'bt p so',href:'/entrar'},'Testar grátis')]));
+    el('nav',{'aria-label':'Principal'},EU.local?null:u?[u.total!=null&&el('span',{class:'so fraco peq num'},`${u.usadas} de ${u.total} análises usadas`),ex,pn,nv('/conta','Conta')]:[ex,cp,pn,nv('/entrar','Entrar'),el('a',{class:'bt p so',href:'/entrar'},'Testar grátis')]));
   $('#rodape').hidden=EU.local;$('#rodape').replaceChildren(...[EU.responsavel&&el('span',{},EU.responsavel),EU.contato&&el('a',{href:'mailto:'+EU.contato},EU.contato),lk('/privacidade','Privacidade'),lk('/termos','Termos de uso')].filter(Boolean))}
 
 async function rota(){clearTimeout(relogio);vendo=null;
   try{if(!EU)await quem()}catch(e){return por('estreita',el('p',{class:'erro'},'Não consegui abrir: '+e.message),el('button',{onclick:rota},'Tentar de novo'))}
   moldura();const p=location.pathname,u=EU.usuario;document.title='Papero Licita';scrollTo(0,0);
   const m=p.match(/^\/a\/([\w-]+)$/);
-  if(m)await analise(m[1]);else if(p==='/entrar')u?ir('/'):entrar();else if(p==='/planos')planosTela();else if(p==='/conta')u?conta():ir('/entrar');
+  if(m)await analise(m[1]);else if(p==='/entrar')u?ir('/'):entrar();else if(p==='/planos')planosTela();else if(p==='/exemplos')exemplosTela();else if(p==='/comparativo')comparativo();else if(p==='/conta')u?conta():ir('/entrar');
   else if(p==='/privacidade')privacidade();else if(p==='/termos')termos();else if(u)await painel();else capa();
   T.focus({preventScroll:true})}
 
 /* ---------- fora da conta */
-function planos(){const P=EU.planos,u=EU.usuario,ia=k=>['Documentos exigidos, retificações e divergências, com a página',P[k].llm&&'Alertas de divergência revistos por IA'].filter(Boolean),cart=(k,f)=>{const p=P[k],atual=u&&u.plano===k;return el('section',{},el('h3',{},p.nome),
-    el('p',{class:'preco num'},p.preco==null?'A definir':p.preco?reais(p.preco).replace(',00',''):'R$ 0',p.preco?el('small',{},' por mês'):null),
-    el('ul',{},el('li',{},k==='teste'?`${p.analises} análises no total`:`${p.analises} análises por mês`),el('li',{},`Análises guardadas por ${p.dias} dias`),f.map(x=>el('li',{},x))),
-    atual?el('span',{class:'et ok'},'Seu plano'):k==='teste'?(u?null:el('a',{class:'bt p',href:'/entrar'},'Começar')):p.aberto?el('button',{class:'p',disabled:!!(u&&u.assinante),onclick:ops(async()=>{if(!u)return ir('/entrar');location.href=(await api('GET','assinar/'+k)).url})},'Assinar'):el('span',{class:'fraco peq'},EU.contato?['Em breve. ',el('a',{href:'mailto:'+EU.contato},'Quero ser avisado')]:'Em breve'))};
-  return el('div',{class:'planos'},cart('teste',['Sem cartão',...ia('teste')]),cart('individual',ia('individual')),cart('escritorio',ia('escritorio')))}
-function capa(){const t=EU.planos.teste.analises;
-  por('',el('section',{class:'heroi'},el('div',{class:'col'},el('h1',{},'Saiba o que o edital exige, com a página onde está escrito'),
-      el('p',{class:'fraco'},'Envie o ZIP da licitação ou cole o endereço do PNCP. Em poucos segundos você recebe a lista de documentos, o que mudou na retificação e os valores que não batem.'),
-      el('div',{class:'lin'},el('a',{class:'bt p',href:'/entrar'},`Testar com ${t} editais grátis`),EU.exemplo&&el('a',{class:'bt',href:'/a/exemplo'},'Ver um exemplo pronto')),
+const PARA={teste:'Para ver se serve para você',individual:'Para quem disputa algumas licitações',escritorio:'Para consultoria ou equipe de licitação'};
+function planos(){const P=EU.planos,u=EU.usuario,cart=k=>{const p=P[k],atual=u&&u.plano===k,tem=[k==='teste'?`${p.analises} análises no total`:`${p.analises} análises por mês`,'Documentos exigidos, com a página','O que mudou na retificação','Valores e prazos que não batem',p.llm&&'Alertas revistos por IA','Relatório em PDF e planilha',`Análises guardadas por ${p.dias} dias`];
+  return el('section',{class:k==='individual'?'dest':''},el('div',{},el('h3',{},p.nome),el('p',{class:'fraco peq'},PARA[k])),
+    el('div',{},el('p',{class:'preco num'},p.preco==null?'A definir':p.preco?reais(p.preco).replace(',00',''):'Grátis',p.preco?el('small',{},' por mês'):null),el('p',{class:'fraco peq num'},p.preco?`${reais(p.preco/p.analises)} por análise`:'Sem cartão')),
+    atual?el('span',{class:'bt parado'},'Seu plano'):k==='teste'?(u?null:el('a',{class:'bt',href:'/entrar'},'Começar')):p.aberto?el('button',{class:k==='individual'?'p':'',disabled:!!(u&&u.assinante),onclick:ops(async()=>{if(!u)return ir('/entrar');location.href=(await api('GET','assinar/'+k)).url})},'Assinar'):EU.contato?el('a',{class:'bt',href:'mailto:'+EU.contato},'Quero ser avisado'):el('span',{class:'bt parado'},'Em breve'),
+    el('ul',{},tem.filter(Boolean).map(x=>el('li',{},x))))};
+  return el('div',{class:'planos'},cart('teste'),cart('individual'),cart('escritorio'))}
+/* ---------- exemplos e comparação */
+const frase=s=>s.length>20&&s===s.toUpperCase()?s[0]+s.slice(1).toLowerCase():s;
+// tira do título a fórmula que todo edital repete, para o cartão mostrar o objeto
+const objeto=s=>{const c=frase(s).replace(/^registro de preços? (para|visando) (a |o )?(futuras? (e|ou) eventua(l|is) )?/i,'').replace(/^contratação de (pessoas?\(?s?\)? jurídicas?|empresas?(\(s\))?)( especializadas?(\(s\))?)? (em|para|no|na|visando) (a |o )?/i,'');return c?c[0].toUpperCase()+c.slice(1):s};
+const cartao=e=>el('a',{class:'cartao',href:'/a/'+e.id},el('span',{class:'et'},(e.modalidade||'Licitação').replace(' - ',' ').replace(/ (Eletrônic|Presencia)/,x=>x.toLowerCase())),el('b',{},objeto(e.nome)),el('span',{class:'fraco peq'},[e.local,pl(e.paginas,'página','páginas')].filter(Boolean).join(' · ')),
+  el('span',{class:'acha'},[[e.documentos,'documento exigido','documentos exigidos'],[e.mudancas,'mudança na retificação','mudanças na retificação'],[e.divergencias,'divergência','divergências']].filter(x=>x[0]).map(x=>el('span',{},el('b',{class:'num'},x[0]),' '+(x[0]===1?x[1]:x[2])))));
+const galeria=L=>el('div',{class:'galeria'},L.map(cartao));
+function exemplosTela(){document.title='Exemplos | Papero Licita';por('',el('div',{class:'col'},el('h1',{},'Licitações reais, já analisadas'),el('p',{class:'fraco'},'Todas foram publicadas no PNCP. Abra uma e clique em qualquer item para ver a página do documento, com o trecho marcado.')),galeria(EU.exemplos))}
+// medido em dezembro de 2026; ver docs/RESULTADOS.md
+const barras=(t,sub,L,fmt)=>{const mx=Math.max(...L.map(x=>x[1]));return el('figure',{class:'barras'},el('figcaption',{},el('b',{},t),el('span',{class:'fraco peq'},sub)),el('dl',{},L.map(([n,v,nosso])=>{const b=el('span',{class:'barra-v'+(nosso?' nosso':'')});b.style.width=100*v/(fmt==='%'?100:mx)+'%';return[el('dt',{},n),el('dd',{},el('span',{class:'trilho','aria-hidden':'true'},b),el('b',{class:'num'},fmt==='%'?v+'%':v.toLocaleString('pt-BR',{minimumFractionDigits:1})+' s'))]})))};
+const medidas=()=>el('div',{class:'tres'},
+  barras('Exigências encontradas','do total que o edital pede',[['Papero Licita',91,1],['Buscar palavra no PDF',76],['LLM aberto sozinho',70]],'%'),
+  barras('Acerto','dos itens que cada um apontou',[['Papero Licita',96,1],['Buscar palavra no PDF',73],['LLM aberto sozinho',80]],'%'),
+  barras('Tempo de leitura','metade das licitações leva até',[['Dispensa',1.4,1],['Credenciamento',1.6,1],['Pregão presencial',2.3,1],['Pregão eletrônico',3.3,1],['Concorrência',5,1]],'s'));
+const notaMedida=()=>el('p',{class:'fraco peq'},'Medição nossa. Acerto: 16 pregões que o programa nunca tinha visto; o LLM é o Qwen3-14B, e modelos comerciais maiores não foram testados. Tempo: 496 licitações, um núcleo de processador, sem LLM. O gabarito ainda não passou por revisão de especialista. ',el('a',{href:'https://github.com/beatrizalmeidaf/papero-licita/blob/main/docs/RESULTADOS.md'},'Método e erros conhecidos'));
+const NI='não informado',MERC=[['','Papero Licita','Adjudica','ContrataX','KASISKI','Licita','LicitaCerto IA'],
+  ['Lista os documentos exigidos','sim','sim','sim',NI,'sim','sim'],
+  ['Mostra de onde tirou','página, com o trecho marcado','página',NI,'trecho e página','trecho e página','cláusula'],
+  ['Compara as versões do edital','sim',NI,'pede para refazer a análise',NI,NI,NI],
+  ['Cruza edital, anexos e contrato','sim',NI,NI,'só no produto para órgãos',NI,NI],
+  ['Publica o erro da análise de edital','sim',NI,NI,'só do verificador de afirmações',NI,NI],
+  ['Tempo por licitação','3 s (medido)','cerca de 1 minuto','poucos segundos (resumo)',NI,NI,NI],
+  ['Lê PDF digitalizado','só na versão instalada',NI,'pode ficar de fora',NI,'sim',NI],
+  ['Avisa de licitações novas','não','sim','sim','sim','sim','sim'],
+  ['Preço de entrada','R$ 79 por mês','R$ 49,90 por mês','R$ 59 por mês','R$ 49 por mês, no anual','R$ 197 por mês','R$ 79,90 por análise']];
+const FONTES=[['Adjudica','https://adjudica.com.br/analise-do-edital'],['ContrataX','https://www.contratax.com.br/blog/ia-para-analisar-edital-de-licitacao'],['KASISKI','https://kasiski.com.br/'],['Licita','https://licita.online/'],['LicitaCerto IA','https://licitacertoia.com.br/']];
+function comparativo(){document.title='Comparativo | Papero Licita';por('',el('div',{class:'col'},el('h1',{},'Onde o Papero Licita é diferente'),el('p',{class:'fraco'},'Listar documentos e mostrar a página, outras ferramentas também fazem. O que não encontramos em nenhuma delas é comparar as versões do edital e publicar quanto a análise erra.')),
+  el('div',{class:'rola',tabindex:0,role:'region','aria-label':'Tabela comparativa'},el('table',{class:'merc'},el('thead',{},el('tr',{},MERC[0].map(c=>el('th',{scope:'col'},c)))),el('tbody',{},MERC.slice(1).map(l=>el('tr',{},l.map((c,i)=>el(i?'td':'th',{scope:i?null:'row',class:c===NI?'fraco':i===1?'nos':''},c))))))),
+  el('p',{class:'fraco peq'},'Consulta às páginas públicas em 27/12/2026: ',FONTES.map(([n,u],i)=>[i?', ':'',el('a',{href:u,rel:'noopener nofollow',target:'_blank'},n)]),'. "Não informado" quer dizer que a página não fala do assunto, não que o recurso falte. Não testamos esses produtos. Viu algo desatualizado? Avise e corrigimos.'),
+  el('section',{class:'faixa'},el('h2',{},'O que ele não faz'),el('div',{class:'col'},el('p',{},'Não procura licitações, não dá lances e, no site, não lê página que é só imagem. Use junto com o portal que você já tem: ele achou a licitação, o Papero Licita confere o edital.'))),
+  el('section',{class:'col'},el('h2',{},'Desempenho medido'),medidas(),notaMedida()))}
+function capa(){const t=EU.planos.teste.analises,X=EU.exemplos;
+  por('',el('section',{class:'heroi'},el('div',{class:'col'},el('h1',{},'Ache o que pode tirar sua empresa da licitação'),
+      el('p',{class:'fraco'},'O Papero Licita lê o pacote inteiro em segundos. Ele lista os documentos exigidos, mostra o que mudou na retificação e aponta onde os arquivos se contradizem, sempre com a página.'),
+      el('div',{class:'lin'},el('a',{class:'bt p',href:'/entrar'},`Testar com ${t} editais grátis`),X.length>0&&el('a',{class:'bt',href:'/exemplos'},'Ver licitações analisadas')),
       el('p',{class:'fraco peq'},'Não pede cartão. Você entra com um código enviado por e-mail.')),
-    el('figure',{class:'demo'},el('div',{class:'papel'},el('p',{},'9.5. Regularidade fiscal, social e trabalhista:'),el('p',{},'a) ',el('mark',{},'prova de regularidade com o Fundo de Garantia do Tempo de Serviço (FGTS)'),';'),el('p',{},'b) ',el('mark',{},'Certidão Negativa de Débitos Trabalhistas (CNDT)'),';')),
-      el('ul',{'aria-label':'Como fica a lista'},el('li',{},'✓',el('span',{},'Regularidade do FGTS'),el('span',{class:'fraco peq'},'p. 14')),el('li',{},'✓',el('span',{},'Débitos trabalhistas (CNDT)'),el('span',{class:'fraco peq'},'p. 14'))))),
-    el('section',{class:'faixa'},el('h2',{},'Saiu retificação? Leia só o que mudou'),el('div',{class:'col'},el('p',{},'O pacote é comparado versão contra versão. Prazo, valor, data e documento que entrou ou saiu aparecem lado a lado.'),
-      el('div',{class:'troca'},el('p',{},el('b',{class:'antes'},'Antes: '),'Início da sessão: 14/08/2026, às 10h'),el('p',{},el('b',{class:'depois'},'Depois: '),'Início da sessão: 26/08/2026, às 10h')))),
-    el('section',{class:'faixa'},el('h2',{},'Publicamos quanto ele erra'),el('div',{class:'col'},el('table',{},el('tbody',{},
-        [['Exigências de habilitação encontradas','95 de cada 100'],['Itens marcados como "exigido" que estavam certos','96 de cada 100'],['Mudanças encontradas entre versões, em teste com alterações inseridas','334 de 335'],['Alertas de valores que não batem que procediam','de 5 a 8 de cada 10']].map(l=>el('tr',{},l.map(c=>el('td',{},c)))))),
-      el('p',{class:'fraco peq'},'Medição nossa, com editais reais do PNCP que não serviram de ajuste (16 editais no caso da habilitação). O gabarito ainda não passou por revisão de especialista. O que o programa não lê com segurança vai para uma lista à parte. Ele não substitui a leitura do edital.'))),
+    el('figure',{class:'caso'},el('figcaption',{},el('b',{},'Um edital, dois valores'),el('span',{class:'fraco peq'},'Concorrência de pavimentação no Espírito Santo, 29 páginas')),
+      el('div',{class:'folhas'},[['Página 2, item 2.3','28.116.397,65'],['Página 18, item 2.2','28.489.261,25']].map(([o,v])=>el('div',{class:'papel'},el('span',{},o),el('p',{},'O valor total estimado de referência […] é de ',el('mark',{},'R$ '+v))))),
+      el('p',{},el('b',{class:'num'},'R$ 372.863,60'),' de diferença. ',X[0]&&el('a',{href:'/a/'+X[0].id},'Ver nas páginas')))),
+    el('dl',{class:'numeros'},[['496','licitações reais lidas, de todos os estados'],['6','modalidades, do pregão ao credenciamento'],['3 s','é o tempo típico por licitação'],['94%','das exigências apontadas em teste cego, contando as que pedem revisão']].map(([n,x])=>el('div',{},el('dt',{},x),el('dd',{class:'num'},n)))),
+    el('section',{class:'casos'},[['Saiu retificação? Leia só o que mudou','Pregão de material gráfico, Bahia','A republicação tirou os dois anos de experiência exigidos no atestado e passou a sessão de 12/06 para 15/07. São 44 páginas para reler, ou 12 trechos.'],
+      ['Contradição vira pergunta antes do prazo','Pregão de lâmpadas, Rio Grande do Sul','Na página 14, o pagamento sai em 30 dias úteis. Na página 33, em 30 dias. Com os dois trechos em mãos, dá para pedir esclarecimento a tempo.'],
+      ['Cada documento com a página','Dispensa de enfeites natalinos, Piauí','Até uma compra pequena, com 18 páginas, pede 17 documentos diferentes. A lista sai pronta para ir marcando.']].map(([h,o,x])=>el('div',{class:'col'},el('h2',{},h),el('p',{},x),el('p',{class:'fraco peq'},o)))),
+    el('section',{class:'col'},el('div',{class:'lin'},el('h2',{},'Comparado com o que se usa hoje'),el('span',{class:'fim'},lk('/comparativo','Ver outras ferramentas'))),medidas(),notaMedida()),
+    X.length>0&&el('section',{class:'col'},el('div',{class:'lin'},el('h2',{},'Veja em licitações reais'),X.length>3&&el('span',{class:'fim'},lk('/exemplos',`Ver as ${X.length}`))),galeria(X.slice(0,3))),
     el('section',{class:'col',id:'planos'},el('h2',{},'Planos'),planos()),
     el('section',{class:'faixa faq'},el('h2',{},'Perguntas'),el('div',{},[
+      ['Serve para qualquer licitação?','Testamos pregão eletrônico e presencial, concorrência eletrônica e presencial, dispensa e credenciamento. Inexigibilidade, leilão, concurso e diálogo competitivo ainda não.'],
       ['Ele diz se minha empresa está habilitada?','Não. Ele mostra o que o edital pede e onde. Quem decide é você.'],
+      ['Ele erra?','Sim. No teste cego, de cada 100 exigências, cerca de 6 passaram em branco. Dos alertas de valores que não batem, de 5 a 8 em cada 10 procediam. Por isso todo item abre na página do original.'],
       ['Lê edital digitalizado?','Página que é só imagem aparece na lista "Ler no original". Ela não some sem aviso.'],
-      ['Que arquivos posso enviar?',`PDF, DOCX, XLSX e ZIP, até ${EU.max_mb} MB por licitação. Arquivo RAR não abre.`],
+      ['Que arquivos posso enviar?',`PDF, DOCX, XLSX e ZIP, até ${EU.max_mb} MB por licitação. DOC antigo, RAR e 7Z não abrem.`],
       ['Meus arquivos ficam com quem?','Só na sua conta, pelo prazo do plano. Você pode apagar cada análise, ou a conta inteira, quando quiser.']].map(([q,a])=>el('details',{},el('summary',{},q),el('p',{},a))))))}
 function planosTela(){const u=EU.usuario;document.title='Planos | Papero Licita';por('',el('div',{class:'col'},el('h1',{},'Planos'),u&&u.total!=null&&u.usadas>=u.total&&el('p',{class:'erro'},u.plano==='teste'?'Você já usou as análises do teste grátis. Assine para continuar.':'Você já usou as análises deste mês. Elas voltam no dia 1º.')),planos(),el('p',{class:'fraco'},'Só conta a análise que termina. Se a leitura falhar, ela não é descontada.'))}
 function entrar(){document.title='Entrar | Papero Licita';let email='';const caixa=el('div',{class:'col'});por('estreita',caixa);
@@ -93,7 +131,7 @@ async function painel(){let L;try{L=await api('GET','analises')}catch(e){return 
     return el('div',{class:'item'},el('div',{},a.estado==='falhou'?el('b',{},a.nome):lk('/a/'+a.id,a.nome),el('p',{class:'fraco peq'},a.erro?a.erro:sub||new Date(a.criado*1e3).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}))),
       el('span',{class:'et '+ET[a.estado][1]},ET[a.estado][0]),el('button',{class:'lk peq apaga','aria-label':'Apagar '+a.nome,onclick:ops(async()=>{if(!confirm('Apagar esta análise e os arquivos dela?'))return;await api('DELETE','analises/'+a.id);painel()})},'Apagar'))};
   por('',el('div',{class:'col'},el('h1',{},'Nova análise'),acabou?el('p',{class:'erro'},u.plano==='teste'?'Você já usou as análises do teste grátis. ':'Você já usou as análises deste mês. ',lk('/planos','Ver planos')):[alvo,el('form',{class:'col',onsubmit:e=>{e.preventDefault();end.value.trim()?inicia([],end.value.trim()):end.focus()}},el('label',{for:'end'},'Ou cole o endereço da licitação no PNCP'),el('div',{class:'linput'},end,el('button',{},'Analisar'))),el('p',{id:'etapa',role:'status',hidden:true})]),
-    el('section',{class:'col'},el('h2',{},'Suas análises'),L.length?el('div',{class:'lista'},L.map(linha)):el('p',{class:'fraco'},'Nenhuma ainda.',EU.exemplo&&[' ',lk('/a/exemplo','Veja um exemplo pronto'),'.'])));
+    el('section',{class:'col'},el('h2',{},'Suas análises'),L.length?el('div',{class:'lista'},L.map(linha)):el('p',{class:'fraco'},'Nenhuma ainda.',EU.exemplos.length>0&&[' ',lk('/exemplos','Veja exemplos prontos'),'.'])));
   if(L.some(a=>a.estado==='fila'||a.estado==='lendo')){const vez=()=>{if(location.pathname!=='/')return;end.value||end.disabled||T.contains(document.activeElement)?relogio=setTimeout(vez,3000):painel()};relogio=setTimeout(vez,3000)}}
 
 /* ---------- análise */
@@ -115,12 +153,12 @@ function tela(){const c=R.contratacao||{},F=R.fatos||{},itens=[];document.title=
   const s=(F.sessao&&F.sessao.valor)||(c.encerramento||'').slice(0,10);if(s){const d=Math.ceil((new Date(s+'T23:59')-Date.now())/864e5)-1;itens.push([F.sessao?'Sessão pública':'Propostas até',dataBR(s),d<0?'já passou':d===0?'é hoje':d===1?'é amanhã':`faltam ${d} dias`,F.sessao&&F.sessao.fonte])}
   if(F.valor_total||c.valor)itens.push(['Valor estimado',reais(F.valor_total?F.valor_total.valor:c.valor),F.valor_total?(F.valor_total.outros?'há outros valores no pacote':null):'do PNCP',F.valor_total&&F.valor_total.fonte]);
   for(const k of['prazo_entrega','prazo_pagamento','validade_proposta','vigencia_contrato'])if(F[k])itens.push([F[k].nome,valor(F[k].valor),F[k].outros?'há outros valores no pacote':null,F[k].fonte]);
-  por('larga',el('div',{class:'col'},!!EU.usuario&&el('span',{},lk('/','‹ Suas análises')),A.id==='exemplo'&&!EU.usuario&&el('p',{class:'lin'},el('span',{class:'et av'},'Exemplo'),'Edital real, publicado no PNCP. ',lk('/entrar','Analise o seu de graça')),
-      el('div',{class:'lin'},el('div',{},el('h1',{},A.nome),el('p',{class:'fraco'},[c.orgao,c.local,c.numero&&'nº '+c.numero].filter(Boolean).join(', '))),el('div',{class:'lin fim acoes'},el('button',{onclick:planilha},'Baixar planilha'),el('a',{class:'bt',href:`/api/analises/${A.id}/relatorio.pdf`,download:'relatorio.pdf'},'Baixar PDF'),!EU.local&&!!EU.usuario&&el('button',{onclick:ops(async e=>{const b=e.currentTarget;b.disabled=true;try{recado('PDF enviado para '+(await api('POST',`analises/${A.id}/email`)).email)}finally{b.disabled=false}})},'Receber por e-mail')))),
+  por('larga',el('div',{class:'col'},!!EU.usuario&&el('span',{},lk('/','‹ Suas análises')),A.id.startsWith('exemplo')&&!EU.usuario&&el('p',{class:'lin'},el('span',{class:'et av'},'Exemplo'),'Edital real, publicado no PNCP. ',lk('/entrar','Analise o seu de graça')),
+      el('div',{class:'lin'},el('div',{},el('h1',{class:A.nome.length>90?'longo':null},frase(A.nome)),el('p',{class:'fraco'},[c.orgao,c.local,c.numero&&'nº '+c.numero].filter(Boolean).join(', '))),el('div',{class:'lin fim acoes'},el('button',{onclick:planilha},'Baixar planilha'),el('a',{class:'bt',href:`/api/analises/${A.id}/relatorio.pdf`,download:'relatorio.pdf'},'Baixar PDF'),!EU.local&&!!EU.usuario&&!A.id.startsWith('exemplo')&&el('button',{onclick:ops(async e=>{const b=e.currentTarget;b.disabled=true;try{recado('PDF enviado para '+(await api('POST',`analises/${A.id}/email`)).email)}finally{b.disabled=false}})},'Receber por e-mail')))),
     itens.length>0&&el('dl',{class:'fatos'},itens.map(([n,v,o,f])=>el('div',{},el('dt',{},n),el('dd',{},v),o&&el('dd',{class:'peq fraco'},o),f&&f.pagina&&el('dd',{},el('button',{class:'lk peq',onclick:e=>abrir(f,e.currentTarget)},'ver na página '+f.pagina))))),
     el('div',{class:'abas',role:'tablist'}),el('div',{class:'divide'},el('div',{class:'col',id:'painel',role:'tabpanel'})),el('p',{class:'fraco peq'},R.aviso));pintar()}
 function pintar(){$('.abas').replaceChildren(...Object.entries(ABAS).map(([k,[t,n]])=>el('button',{role:'tab','aria-selected':String(k===aba),onclick:()=>{aba=k;pintar();$('.abas [aria-selected=true]').focus()}},t,el('span',{class:'num'},n()))));$('#painel').replaceChildren(...ABAS[aba][2]().flat(9).filter(Boolean))}
-const salvar=ops(()=>A.id==='exemplo'?null:api('PUT',`analises/${A.id}/marcas`,A.marcas));
+const salvar=ops(()=>A.id.startsWith('exemplo')?null:api('PUT',`analises/${A.id}/marcas`,A.marcas));
 function docs(){const todos=tipos().filter(t=>t.ex.length),caixa=el('div',{class:'col'}),conta=el('p',{role:'status'});
   const listar=()=>{const n=todos.filter(t=>A.marcas[t.tipo]).length;conta.replaceChildren(el('b',{},`${n} de ${todos.length}`),' documentos separados');
     const q=filtro.q.toLowerCase(),ts=todos.filter(t=>(!filtro.falta||!A.marcas[t.tipo])&&(!q||(t.nome+t.ex.map(e=>e.fonte.trecho).join()).toLowerCase().includes(q)));
@@ -144,13 +182,22 @@ function original(){const por=new Map;for(const x of R.nao_lido_com_seguranca){c
     R.campos_em_branco.length>0&&[el('h3',{},'Campos que ficaram em branco'),el('div',{class:'grupo'},R.campos_em_branco.map(c=>bloco(c.campo.slice(0,90),null,fonte(c.fonte))))],
     S.length>0&&el('details',{},el('summary',{},pl(S.length,'outra obrigação','outras obrigações')+' sem tema definido'),el('div',{class:'grupo'},S.map(c=>el('div',{class:'doc sem'},fonte(c)))))]}
 const urlDoc=(q,f)=>`/api/analises/${A.id}/${q}?nome=${encodeURIComponent(f.documento)}`;
-function abrir(f,de){fechar();vendo={...f,p:f.pagina,n:(R.documentos.find(d=>d.nome===f.documento)||{}).paginas||f.pagina,de};const fo=de&&de.closest('.fonte');if(fo)fo.classList.add('vendo');
-  const v=el('aside',{id:'ver','aria-label':'Documento original'},el('div',{class:'barra'},el('span',{class:'peq'}),el('b',{class:'peq num'}),el('button',{id:'ant','aria-label':'Página anterior',onclick:()=>{vendo.p--;folha()}},'‹'),el('button',{id:'prox','aria-label':'Próxima página',onclick:()=>{vendo.p++;folha()}},'›'),el('a',{class:'bt so',target:'_blank',rel:'noopener'},'PDF'),el('button',{onclick:fechar},'Fechar')),el('div',{id:'folha',tabindex:0}));
-  $('.divide').classList.add('aberta');$('.divide').append(v);if(matchMedia('(min-width:62.01rem)').matches&&$('.divide').getBoundingClientRect().top>12)scrollBy(0,$('.divide').getBoundingClientRect().top-12);folha()}
-function folha(){const v=vendo,alvo=v.p===v.pagina&&v.bbox;$('#ver .barra span').textContent=nomeArq(v.documento);$('#ver .barra b').textContent=`${v.p} de ${v.n}`;$('#ver .barra b').title='Página';$('#ant').disabled=v.p<=1;$('#prox').disabled=v.p>=v.n;$('#ver a').href=urlDoc('pdf',v)+'#page='+v.p;
-  const i=el('img',{alt:`Página ${v.p} do documento`,src:urlDoc('folha',v)+'&p='+v.p+(alvo?'&caixa='+v.bbox.join(','):'')});$('#folha').replaceChildren(i);$('#folha').scrollTop=0;
-  i.onload=()=>{if(alvo){const a=$('#folha');a.scrollTop=Math.max(0,v.bbox[1]*2*i.clientHeight/i.naturalHeight-a.clientHeight/3)}};i.onerror=()=>$('#folha')?.replaceChildren(vazio('Não consegui mostrar esta página. Abra o PDF.'))}
-function fechar(){const v=$('#ver');if(!v)return;v.remove();$('.divide').classList.remove('aberta');T.querySelector('.fonte.vendo')?.classList.remove('vendo');if(vendo?.de?.isConnected)vendo.de.focus({preventScroll:true});vendo=null}
+let olho;
+function abrir(f,de){fechar();const n=(R.documentos.find(d=>d.nome===f.documento)||{}).paginas||f.pagina;vendo={...f,p:f.pagina,n,de};const fo=de&&de.closest('.fonte');if(fo)fo.classList.add('vendo');
+  const folhas=Array.from({length:n},(_,i)=>el('div',{class:'pag','data-p':i+1},el('span',{},`Página ${i+1}`)));
+  const v=el('aside',{id:'ver','aria-label':'Documento original'},el('div',{class:'barra'},el('span',{class:'peq'},nomeArq(f.documento)),el('b',{class:'peq num',title:'Página'}),el('button',{id:'ant','aria-label':'Página anterior',onclick:()=>irPag(vendo.p-1)},'‹'),el('button',{id:'prox','aria-label':'Próxima página',onclick:()=>irPag(vendo.p+1)},'›'),el('a',{class:'bt so',target:'_blank',rel:'noopener'},'PDF'),el('button',{onclick:fechar},'Fechar')),el('div',{id:'folha',tabindex:0,role:'region','aria-label':'Páginas do documento'},folhas));
+  $('.divide').classList.add('aberta');$('.divide').append(v);if(matchMedia('(min-width:62.01rem)').matches&&$('.divide').getBoundingClientRect().top>68)scrollBy(0,$('.divide').getBoundingClientRect().top-68);
+  // só carrega a página que está perto da vista e parou ali
+  olho=new IntersectionObserver(es=>es.forEach(({target:g,isIntersecting:s})=>{clearTimeout(g.espera);if(s&&!g.pronta)g.espera=setTimeout(()=>carrega(g),120)}),{root:$('#folha'),rootMargin:'700px 0px'});
+  $('#folha').onscroll=()=>{const a=$('#folha'),m=a.scrollTop+a.clientHeight/3,g=[...a.children].findLast(x=>x.offsetTop<=m);if(g)marca(+g.dataset.p)};
+  carrega(folhas[f.pagina-1]);irPag(f.pagina);folhas.forEach(g=>olho.observe(g))}
+const marca=p=>{vendo.p=p;$('#ver .barra b').textContent=`${p} de ${vendo.n}`;$('#ant').disabled=p<=1;$('#prox').disabled=p>=vendo.n;$('#ver a').href=urlDoc('pdf',vendo)+'#page='+p};
+function irPag(p){const a=$('#folha'),g=a.children[p-1];if(!g)return;a.scrollTop=g.offsetTop;marca(p)}
+function carrega(g){if(g.pronta)return;g.pronta=true;const v=vendo,p=+g.dataset.p,alvo=p===v.pagina&&v.bbox;
+  const i=el('img',{alt:`Página ${p} do documento`,src:urlDoc('folha',v)+'&p='+p+(alvo?'&caixa='+v.bbox.join(','):'')});
+  i.onload=()=>{if(vendo!==v)return;g.style.aspectRatio=i.naturalWidth+'/'+i.naturalHeight;g.replaceChildren(i);if(p===v.pagina&&!v.foi){v.foi=true;const a=$('#folha');a.scrollTop=g.offsetTop+(alvo?Math.max(0,v.bbox[1]*2*g.clientHeight/i.naturalHeight-a.clientHeight/3):0)}};
+  i.onerror=()=>g.replaceChildren(vazio('Não consegui mostrar esta página. Abra o PDF.'))}
+function fechar(){const v=$('#ver');if(!v)return;olho.disconnect();v.remove();$('.divide').classList.remove('aberta');T.querySelector('.fonte.vendo')?.classList.remove('vendo');if(vendo?.de?.isConnected)vendo.de.focus({preventScroll:true});vendo=null}
 addEventListener('keydown',e=>{if(e.key==='Escape')fechar()});
 function planilha(){const q=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
   const l=[['Documento','Situação','Separado','Arquivo','Página','Item','Trecho'],...R.exigencias.map(e=>[e.nome,e.situacao==='exigido'?'exigido':'conferir',A.marcas[e.tipo]?'sim':'',nomeArq(e.fonte.documento),e.fonte.pagina||e.fonte.local,e.fonte.item,e.fonte.trecho])];

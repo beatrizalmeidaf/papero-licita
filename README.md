@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<h3 align="center">Saiba o que o edital exige, com a página onde está escrito.</h3>
+<h3 align="center">Ache o que pode tirar sua empresa da licitação, com a página onde está escrito.</h3>
 
 <p align="center">
   Envie o pacote da licitação ou cole o endereço do PNCP. Em segundos você recebe a lista de documentos,<br>
@@ -13,7 +13,9 @@
 </p>
 
 <p align="center">
-  <a href="https://beatrizalmeidaf.github.io/papero-licita/a/exemplo/"><b>▶ Ver um edital analisado</b></a>
+  <a href="https://beatrizalmeidaf.github.io/papero-licita/exemplos/"><b>▶ Ver 6 licitações analisadas</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://beatrizalmeidaf.github.io/papero-licita/comparativo/"><b>Comparativo</b></a>
   &nbsp;·&nbsp;
   <a href="#versões"><b>Versões</b></a>
   &nbsp;·&nbsp;
@@ -39,7 +41,7 @@
 | **Ler no original** | Páginas digitalizadas ou duvidosas, anexos que faltam e campos em branco. Nada some sem aviso. |
 
 <p align="center">
-  <a href="https://beatrizalmeidaf.github.io/papero-licita/a/exemplo/">
+  <a href="https://beatrizalmeidaf.github.io/papero-licita/a/exemplo-2/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/tela-escuro.png">
       <img src="docs/imagens/tela-claro.png" alt="Aba O que mudou: a republicação do edital retirou a exigência de dois anos de experiência no atestado, com o trecho destacado na página original" width="900">
@@ -50,6 +52,31 @@
 </p>
 
 O Papero Licita **não diz se a empresa está habilitada** e não substitui a leitura do edital. Ele responde *exigido*, *não encontrado* ou *revisar* e mostra onde conferir.
+
+## O que ele tem de diferente
+
+Listar os documentos com a página, outras ferramentas também fazem. Em cinco delas, consultadas em 27/12/2026, não encontramos:
+
+- **Comparação entre as versões do edital.** Na retificação, você lê só o que mudou.
+- **Erro medido e publicado** da análise de edital, com o método e as falhas conhecidas.
+
+O cruzamento entre edital, anexos e contrato também é raro: na [concorrência do exemplo](https://beatrizalmeidaf.github.io/papero-licita/a/exemplo/), o valor estimado é R$ 28.116.397,65 na página 2 e R$ 28.489.261,25 na página 18.
+
+O que ele **não** faz: procurar licitações, dar lances e, no site, ler página digitalizada. A tabela completa, com as fontes, está no [comparativo](https://beatrizalmeidaf.github.io/papero-licita/comparativo/). Não testamos os outros produtos; a comparação é do que cada um anuncia.
+
+## Onde foi testado
+
+Leu 496 licitações reais, de todos os estados. Metade fica pronta em até 3 s e 93% em até 10 s, num núcleo de processador.
+
+| Modalidade | Tempo mediano |
+|---|---|
+| Dispensa | 1,4 s |
+| Credenciamento | 1,6 s |
+| Pregão presencial | 2,3 s |
+| Pregão eletrônico | 3,3 s |
+| Concorrência presencial · eletrônica | 4,6 s · 5,6 s |
+
+No teste cego fora do pregão eletrônico (10 editais), encontrou 170 de 186 exigências (91%), com 95% de acerto. Inexigibilidade, leilão, concurso e diálogo competitivo **não foram testados**.
 
 ## Versões
 
@@ -66,8 +93,8 @@ A IA melhora os **alertas**, e só eles. Na lista de documentos as regras já ga
 
 ## Por que confiar
 
-- **Teste cego.** Regras congeladas antes de abrir os editais e rodadas uma vez, em 16 editais de órgãos novos.
-- **Erros publicados.** De 251 exigências, 13 passaram em branco. Intervalos, ressalvas e falhas conhecidas estão em [Resultados](docs/RESULTADOS.md).
+- **Teste cego.** Regras congeladas antes de abrir os editais e rodadas uma vez, em 16 pregões de órgãos novos e, depois, em 10 editais de outras modalidades.
+- **Erros publicados.** De 437 exigências, 24 passaram em branco. Intervalos, ressalvas e falhas conhecidas estão em [Resultados](docs/RESULTADOS.md).
 - **Citação conferida.** Trecho que não existe na página indicada é recusado pelo código, venha da regra ou da IA.
 
 O gabarito foi anotado por IA e **ainda precisa da revisão de um especialista**. Até lá, os números são provisórios.

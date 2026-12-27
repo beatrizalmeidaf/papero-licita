@@ -1,6 +1,9 @@
 """Baixa do PNCP processos completos (todos os arquivos de cada contratação).
 
-python coletar.py DESTINO --de 20261101 --ate 20261130 --n 60
+python coletar.py DESTINO --de 20261101 --ate 20261130 --n 60 [--modalidade 6]
+
+Modalidades do PNCP: 4 concorrência eletrônica, 5 concorrência presencial, 6 pregão eletrônico,
+7 pregão presencial, 8 dispensa (só com aviso, em que há disputa), 12 credenciamento.
 """
 import argparse, json, re, time
 from concurrent.futures import ThreadPoolExecutor
@@ -49,14 +52,14 @@ def baixar(c, dest):
     return pid, len(arqs)
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(); p.add_argument("dest", type=Path); p.add_argument("--de", default="20261101"); p.add_argument("--ate", default="20261130"); p.add_argument("--n", type=int, default=60)
+    p = argparse.ArgumentParser(); p.add_argument("dest", type=Path); p.add_argument("--de", default="20261101"); p.add_argument("--ate", default="20261130"); p.add_argument("--n", type=int, default=60); p.add_argument("--modalidade", type=int, default=6)
     a = p.parse_args(); t0 = time.time()
     with ThreadPoolExecutor(6) as ex:
-        cs = [c for l in ex.map(lambda pg: pagina(a.de, a.ate, 6, pg), range(1, 60, 7)) for c in l]
+        cs = [c for l in ex.map(lambda pg: pagina(a.de, a.ate, a.modalidade, pg), range(1, 60, 7) if a.modalidade in (6, 8) else range(1, 11)) for c in l]
         por, sel = {}, []
         for c in cs:  # no máximo 1 por órgão, alternando as esferas
             o = c["orgaoEntidade"]
-            if o["cnpj"] in por or c["tipoInstrumentoConvocatorioCodigo"] != 1: continue
+            if o["cnpj"] in por or c["tipoInstrumentoConvocatorioCodigo"] != (2 if a.modalidade == 8 else 1): continue
             por[o["cnpj"]] = 1; sel.append(c)
         esf = {}
         for c in sel: esf.setdefault(c["orgaoEntidade"]["esferaId"], []).append(c)

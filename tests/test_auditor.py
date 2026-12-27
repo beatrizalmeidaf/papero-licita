@@ -331,3 +331,21 @@ def test_llm_repete_sem_temperature_se_o_modelo_recusa(monkeypatch):
     monkeypatch.setattr(modelo_llm.requests, "post", post)
     assert modelo_llm.chamar("x", "http://a", "m") == "ok"
     assert ["temperature" in c for c in corpos] == [True, False]
+
+
+def test_aviso_que_e_o_edital_da_dispensa():
+    lista = ["Prova de regularidade com o FGTS;", "Prova de regularidade com a Fazenda Nacional;", "Prova de regularidade com a Fazenda Estadual;",
+             "Certidão Negativa de Débitos Trabalhistas (CNDT);", "Prova de inscrição no CNPJ;"]  # fmt: skip
+    doc = lambda nome, tipo, ts: Documento(nome, tipo, [Clausula(f"{nome}#{i}", nome, t, secao="HABILITAÇÃO") for i, t in enumerate(ts)])  # fmt: skip
+    aviso = doc("aviso.pdf", "aviso", ["6. DA HABILITAÇÃO", *lista])
+    pacote._acha_edital([aviso, doc("tr.pdf", "termo_referencia", ["Objeto: compra de cadeiras."])])
+    assert aviso.tipo == "edital" and {"fgts", "cndt"} <= {e.tipo for e in habilitacao.analisar([aviso]).exigencias}
+    # se o edital já traz a lista, o aviso continua sendo aviso
+    aviso = doc("aviso.pdf", "aviso", lista)
+    pacote._acha_edital([aviso, doc("edital.pdf", "edital", lista)])
+    assert aviso.tipo == "aviso"
+
+
+def test_planta_nao_se_confunde_com_pagina_de_texto():
+    assert pacote._desenho(2384, 5300, 5000) and pacote._desenho(842, 5079, 1145)
+    assert not pacote._desenho(842, 9363, 9641) and not pacote._desenho(842, 5333, 2384)

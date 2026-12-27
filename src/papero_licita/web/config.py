@@ -44,7 +44,7 @@ class Config:
     responsavel: str = ""
     segredo_pagamento: str = ""  # whsec_… do Stripe
     portal: str = ""  # página do Stripe em que a pessoa cancela ou troca o cartão
-    exemplo: str = ""  # contratação do PNCP mostrada sem login
+    exemplos: tuple[str, ...] = ()  # contratações do PNCP mostradas sem login
     llm: str = ""
     modelo: str = ""
     simultaneas: int = 2
@@ -70,7 +70,7 @@ class Config:
             responsavel=e("PAPERO_RESPONSAVEL", ""),
             segredo_pagamento=e("PAPERO_STRIPE_WEBHOOK", ""),
             portal=e("PAPERO_STRIPE_PORTAL", ""),
-            exemplo=e("PAPERO_EXEMPLO", ""),
+            exemplos=tuple(e("PAPERO_EXEMPLOS", "").split()),
             llm=e("PAPERO_LLM", ""),
             modelo=e("PAPERO_LLM_MODELO", ""),
             simultaneas=int(e("PAPERO_SIMULTANEAS", "2")),
