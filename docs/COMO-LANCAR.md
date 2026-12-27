@@ -38,6 +38,8 @@ O argumento mais forte é a retificação: ler só o que mudou.
 
 **Comece sem LLM.** A lista de documentos não depende dele. Ele serve para revisar os alertas de divergência, e o ganho medido foi de 73% para 83% de acerto, em 22 alertas de um mês.
 
+**De quem é a chave:** sua, de um serviço comercial, e o custo entra no preço. São centavos por mês por cliente. Pedir a chave do cliente complica o cadastro, obriga a guardar segredo de terceiros e deixa a qualidade depender de um modelo que ninguém mediu. Servidor próprio com GPU custa muito mais do que esse volume justifica. Chave do cliente só faz sentido para quem instala o sistema na própria empresa, e isso já funciona pelo `.env`.
+
 Medidos aqui, todos abertos:
 
 | Modelo | Junho: alertas que procedem | Alertas reais mantidos (5 meses) |
@@ -109,7 +111,7 @@ docker compose exec app python -c "import sqlite3; sqlite3.connect('/dados/paper
 
 **Limites.** É um processo só: não suba duas cópias sobre os mesmos dados. Página digitalizada não passa por OCR no site.
 
-> O Docker e o envio real de e-mail ainda não foram testados. A instalação limpa e o modo internet foram, sem Docker.
+**O que já foi testado.** `implantacao/teste/rodar.sh` sobe tudo em Docker com um servidor de e-mail falso e faz o caminho do cliente: HTTPS, código por e-mail, análise, PDF e relatório por e-mail. Roda no GitHub a cada mudança na `main`. Falta testar com o seu serviço de e-mail e o seu domínio: chegar à caixa de entrada depende deles.
 
 ## 5. Cobrança (Stripe)
 
@@ -128,6 +130,8 @@ Quem pagar por Pix ou boleto fora do Stripe: `docker compose exec app papero-lic
 | Teste | grátis | 3 no total | sim |
 | Individual | R$ 79 por mês | 20 | não |
 | Escritório | R$ 249 por mês | 100 | sim |
+
+Para as primeiras 5 a 10 consultorias, ofereça metade do preço por três meses em troca de retorno. Se muita gente disser que participa de poucas licitações, teste também uma análise avulsa por cerca de R$ 15; o site ainda não vende avulso.
 
 Enquanto o ganho da IA não estiver confirmado com mais casos, não a use como motivo principal do preço. O que separa os planos é o volume.
 
