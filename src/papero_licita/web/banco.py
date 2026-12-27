@@ -206,6 +206,12 @@ class Banco:
             a = b.execute("select * from analises where id=? and estado<>'apagada'", (i,)).fetchone()
             return dict(a) if a else None
 
+    def com_llm(self, a: dict) -> bool:
+        """O plano de quem pediu a análise inclui a revisão dos alertas por LLM."""
+        with self.abre() as b:
+            u = b.execute("select plano from usuarios where id=?", (a["usuario"],)).fetchone()
+        return bool(u) and (u["plano"] == "local" or self.planos.get(u["plano"], self.planos["teste"]).llm)  # fmt: skip
+
     def lista(self, uid: int) -> list[dict]:
         with self.abre() as b:
             return [

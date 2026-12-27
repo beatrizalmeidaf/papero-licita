@@ -1,5 +1,5 @@
-:root{--bg:#f5f6f3;--sup:#fff;--tx:#18211d;--fraco:#56635d;--linha:#d6ddd8;--ac:#17604a;--ac2:#0f4a38;--ac-tx:#fff;--ac-f:#e1eee7;--marca:#ffe65c;--marca-tx:#18211d;--av:#854700;--av-f:#fbeed6;--er:#a12c22;--er-f:#fae5e2;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#131816;--sup:#1c2320;--tx:#e8edea;--fraco:#a3b0aa;--linha:#343e39;--ac:#74cba9;--ac2:#96dcc0;--ac-tx:#0f1a16;--ac-f:#1e352c;--marca:#e7cd45;--av:#edb871;--av-f:#3a2c17;--er:#f09a90;--er-f:#3f211e;color-scheme:dark}}
+:root{--bg:#f5f6f3;--sup:#fff;--tx:#18211d;--fraco:#56635d;--linha:#d6ddd8;--ac:#0b6b4a;--ac2:#084f37;--ac-tx:#fff;--ac-f:#e1eee7;--marca:#ffe65c;--marca-tx:#18211d;--av:#854700;--av-f:#fbeed6;--er:#a12c22;--er-f:#fae5e2;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#131816;--sup:#1c2320;--tx:#e8edea;--fraco:#a3b0aa;--linha:#343e39;--ac:#5fcfa4;--ac2:#8adfbf;--ac-tx:#0f1a16;--ac-f:#1e352c;--marca:#e7cd45;--av:#edb871;--av-f:#3a2c17;--er:#f09a90;--er-f:#3f211e;color-scheme:dark}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html{scroll-padding-top:1rem}
 body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font:16px/1.55 system-ui,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
@@ -18,7 +18,7 @@ input[type=text],input[type=email],input[type=search]{width:100%;min-width:0;min
 .pular{position:absolute;left:-99rem}.pular:focus{left:1rem;top:1rem;background:var(--sup);padding:.6rem;z-index:9}
 .col{display:grid;gap:1rem;min-width:0;align-content:start}.lin{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}.fim{margin-left:auto}
 #topo{display:flex;gap:1.1rem;align-items:center;padding:.6rem 1.25rem;background:var(--sup);border-bottom:1px solid var(--linha)}
-#topo .marca{display:flex;gap:.55rem;align-items:center;font-weight:700;color:var(--tx);text-decoration:none;font-size:1.05rem}#topo .marca img{width:1.75rem}
+#topo .marca{display:flex}#topo .marca img{display:block;height:2.1rem}
 #topo nav{margin-left:auto;display:flex;gap:1.1rem;align-items:center}
 #tela{flex:1;width:100%;max-width:70rem;margin:0 auto;padding:2rem 1.25rem 4rem;display:grid;gap:1.75rem;align-content:start}
 #tela.larga{max-width:100rem}#tela.estreita{max-width:27rem;padding-top:9vh}#tela.texto{max-width:44rem}

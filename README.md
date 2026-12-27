@@ -1,129 +1,95 @@
-# papero-licita
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/papero_licita/web/telas/logo-escuro.svg">
+    <img src="src/papero_licita/web/telas/logo-claro.svg" alt="Papero Licita" width="440">
+  </picture>
+</p>
 
-Lê o pacote completo de uma licitação (edital, termo de referência, minutas, planilhas, retificações) e diz **onde olhar**: exigências de habilitação, contradições, o que mudou entre versões e o que não foi lido com segurança. Todo apontamento cita arquivo, página, item e trecho literal.
+<h3 align="center">Saiba o que o edital exige, com a página onde está escrito.</h3>
 
-Não diz se a empresa está apta. As respostas são três: **exigido**, **não encontrado** e **revisar**.
+<p align="center">
+  Envie o pacote da licitação ou cole o endereço do PNCP. Em segundos você recebe a lista de documentos,<br>
+  o que mudou na retificação e os valores que não batem. Tudo com arquivo, página, item e trecho.
+</p>
+
+<p align="center">
+  <a href="https://beatrizalmeidaf.github.io/papero-licita/a/exemplo/"><b>▶ Ver um edital analisado</b></a>
+  &nbsp;·&nbsp;
+  <a href="#versões"><b>Versões</b></a>
+  &nbsp;·&nbsp;
+  <a href="#como-usar"><b>Como usar</b></a>
+  &nbsp;·&nbsp;
+  <a href="docs/RESULTADOS.md"><b>Resultados completos</b></a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/benchmark-escuro.svg">
+    <img src="docs/imagens/benchmark-claro.svg" alt="Teste cego. Exigências encontradas: Papero Licita 91%, Qwen3-14B sozinho 70%, busca por palavra 76%. Acertos no que apontou: 96%, 80% e 73%. Alertas que procediam: 73% só com regras, 83% com revisão por IA." width="960">
+  </picture>
+</p>
+
+## O que você recebe
+
+| | |
+|---|---|
+| **Documentos exigidos** | Lista de habilitação para ir marcando: jurídica, fiscal, econômica, técnica e declarações. |
+| **O que mudou** | Saiu retificação? Prazo, data, valor e exigência que entrou, saiu ou mudou, lado a lado. |
+| **Valores que não batem** | Valor total, sessão, prazos e vigência comparados entre edital, anexos, minuta e PNCP. |
+| **Ler no original** | Páginas digitalizadas ou duvidosas, anexos que faltam e campos em branco. Nada some sem aviso. |
+
+<p align="center">
+  <a href="https://beatrizalmeidaf.github.io/papero-licita/a/exemplo/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/tela-escuro.png">
+      <img src="docs/imagens/tela-claro.png" alt="Aba O que mudou: a republicação do edital retirou a exigência de dois anos de experiência no atestado, com o trecho destacado na página original" width="900">
+    </picture>
+  </a>
+  <br>
+  <sub>Edital real: a republicação retirou os dois anos de experiência exigidos no atestado e passou a sessão de 12/06 para 15/07.</sub>
+</p>
+
+O Papero Licita **não diz se a empresa está habilitada** e não substitui a leitura do edital. Ele responde *exigido*, *não encontrado* ou *revisar* e mostra onde conferir.
+
+## Versões
+
+| | Essencial | Com revisão por IA |
+|---|---|---|
+| Documentos exigidos, retificações, divergências e fonte destacada | ✓ | ✓ |
+| Exigências encontradas · acerto | 91% · 96% | 91% · 96% |
+| Alertas de divergência que procedem | 73% (16 de 22) | **83% (15 de 18)** |
+| Alerta que a IA recusa | – | vai para o fim da lista, marcado |
+| Para onde vai o texto do edital | nenhum serviço de fora | só os trechos dos alertas, para o modelo escolhido |
+| Tempo por licitação | mediana de 3 s | mais 1 a 4 s por alerta, com modelo local |
+
+A IA melhora os **alertas**, e só eles. Na lista de documentos as regras já ganham do modelo testado, e usá-lo como segunda leitura achou 3 exigências a mais em 251, com 25 itens errados. Os números da IA são do Qwen3-14B, em poucos casos; no teste, ele rebaixou um alerta verdadeiro.
+
+## Por que confiar
+
+- **Teste cego.** Regras congeladas antes de abrir os editais e rodadas uma vez, em 16 editais de órgãos novos.
+- **Erros publicados.** De 251 exigências, 13 passaram em branco. Intervalos, ressalvas e falhas conhecidas estão em [Resultados](docs/RESULTADOS.md).
+- **Citação conferida.** Trecho que não existe na página indicada é recusado pelo código, venha da regra ou da IA.
+
+O gabarito foi anotado por IA e **ainda precisa da revisão de um especialista**. Até lá, os números são provisórios.
+
+## Como usar
 
 ```bash
 pip install "papero-extract @ git+https://github.com/beatrizalmeidaf/papero-pdf-text-extractor@licitacao"
-pip install -e .
-papero-licita auditar PASTA_OU_ZIP_OU_PDF -o relatorio.md     # ou .json
-papero-licita auditar PASTA --ocr            # pip install -e ".[ocr]" e por.traineddata em TESSDATA_PREFIX
-papero-licita auditar PASTA --llm http://localhost:8000/v1 --modelo NOME    # filtra os alertas
-papero-licita interface                      # abre no navegador, só neste computador
+git clone https://github.com/beatrizalmeidaf/papero-licita && cd papero-licita
+pip install -e ".[web]"
+
+papero-licita interface                              # no navegador, só neste computador
+papero-licita auditar PASTA_OU_ZIP -o relatorio.md   # no terminal; também .json
+papero-licita auditar PASTA --llm URL --modelo NOME   # com revisão por IA
 ```
 
-**Interface.** Arraste o ZIP ou cole o endereço da contratação no PNCP. Ela mostra data, valor e prazos, a lista de documentos para ir marcando, o que mudou entre versões e a página original ao lado, com o trecho destacado. Exporta planilha e relatório. Precisa de `pip install -e ".[web]"`; os arquivos ficam numa pasta temporária, apagada ao fechar.
+Lê PDF, DOCX, XLSX e ZIP. Página digitalizada precisa de OCR no terminal: `--ocr`, com `pip install -e ".[ocr]"`. Exemplo de saída: [relatorio_exemplo.md](exemplos/relatorio_exemplo.md).
 
-**Site.** `papero-licita servidor` é a mesma tela com conta (código por e-mail, sem senha), teste grátis, planos e cobrança por link do Stripe. Como colocar no ar: [implantacao/LEIA.md](implantacao/LEIA.md).
-
-Precisa da versão do `papero-extract` com as correções de carimbo lateral, papel timbrado e células coladas (branch `licitacao`). Exemplo de saída: [exemplos/relatorio_exemplo.md](exemplos/relatorio_exemplo.md).
-
-Não usa LLM nem GPU: são regras em Python, na CPU. O LLM é opcional: filtra os alertas de contradição e, com `--segunda-leitura`, procura exigências omitidas.
-
-## Resultados
-
-Teste cego em 16 editais do PNCP de dezembro de 2026, de órgãos que não aparecem no material de ajuste. As regras foram congeladas por hash antes da leitura dos editais e rodaram uma vez. Intervalos de 95% por reamostragem de editais.
-
-| O que | Resultado |
-|---|---|
-| Exigências de habilitação identificadas ("exigido" ou "revisar") | **238 de 251 (94,8%; 91–98)** |
-| Idem, só com a resposta "exigido" | 229 de 251 (91,2%; 86–96) |
-| "Exigido" que estava certo | **229 de 238 (96,2%; 94–98)** |
-| Tipos de documento identificados por edital | 167 de 171 (97,7%; 96–99) |
-
-Nas mesmas cláusulas, para comparar:
-
-| Método | Recall | Precisão |
-|---|---|---|
-| Este projeto, "exigido" | 91,2% | 96,2% |
-| Versão anterior das regras, "exigido" | 90,0% | 87,9% |
-| Busca por palavra-chave (o Ctrl+F) | 75,7% | 72,5% |
-| LLM local sozinho (Qwen3-14B, sem raciocínio) | 69,7% | 80,3% |
-| Este projeto, "exigido" + "revisar" | 94,8% | 82,9% |
-| Este projeto + Qwen3-14B como segunda leitura | 96,0% | 76,5% |
-
-O LLM recebeu as mesmas cláusulas, a lista de tipos e uma instrução sem exemplos. Parte do que ele perdeu é convenção do gabarito, que conta cada forma jurídica como "ato constitutivo"; sem esse tipo, ele vai a 78,8% de recall e 77,5% de precisão, e as regras ficam em 91,3% e 95,5%. Como segunda leitura, achou 3 exigências a mais e trouxe 25 itens errados para revisar. **Isto vale para um modelo aberto de 14 B; modelos comerciais maiores não foram testados** e devem ir melhor. Saída completa em `benchmark/resultado_llm_qwen3-14b.txt`.
-
-**Alertas de contradição: a parte mais fraca. De um quarto a metade é ruído, conforme o mês.** Cada linha é um mês que as regras daquela versão nunca tinham visto:
-
-| Mês | Processos | Alertas que procediam | Processos com divergência real |
-|---|---|---|---|
-| Outubro | 45 | 10 de 21 (48%) | – |
-| Setembro | 55 | 18 de 30 (60%) | 14 |
-| Agosto | 59 | 12 de 23 (52%) | 11 |
-| Julho | 60 | 11 de 23 (48%) | 11 |
-| **Junho (versão atual)** | 59 | **16 de 22 (73%)** | – |
-
-Dezembro, com 27 de 37, foi o primeiro mês medido. A variação entre meses é grande e as correções de regra não reduziram a proporção de ruído de forma consistente. Por isso o relatório agora tem dois níveis: **principal** (valor total, ou o mesmo número em unidades diferentes, como 30 dias e 30 dias úteis), com 6 de 10 em julho, e **a conferir** (outros prazos e datas), com 5 de 13. A amostra é pequena para afirmar que a diferença entre os níveis é real. Três dos 11 de julho são diferença de centavos ou arredondamento.
-
-**Filtro por LLM (opcional).** O modelo diz, trecho por trecho, se ele afirma mesmo aquele fato; o código decide se ainda há divergência. O alerta recusado vai para o fim da lista, marcado, e nunca some. Com o Qwen3-14B:
-
-| | Sem filtro | Com filtro | Divergências reais mantidas |
-|---|---|---|---|
-| Junho, às cegas | 16 de 22 (73%) | **15 de 18 (83%)** | 15 de 16 |
-| Outubro, setembro, agosto e julho (usados no ajuste) | 51 de 75 (68%) | 49 de 60 (82%) | 49 de 51 |
-
-São poucos casos: em junho o filtro tirou 3 dos 6 ruídos e perdeu 1 alerta real.
-
-Com alterações inseridas em 28 editais reais de novembro (o gabarito é a própria alteração):
-
-| O que | Resultado |
-|---|---|
-| Retificações detectadas | 334 de 335, nenhum alarme falso |
-| Contradições detectadas | 86 de 94 (91,5%), nos 7 fatos testados |
-
-Leitura de página digitalizada (52 páginas de novembro convertidas em imagem com ruído, inclinação de 0,4° e JPEG 60): 99,5% das palavras e 109 de 109 tipos de documento, sempre como "revisar". Digitalização real costuma ser pior.
-
-**Latência**, um núcleo de CPU por processo, do arquivo ao relatório: mediana de 3 s, p95 de 14 a 16 s e pior caso de 31 s, em 99 processos (9.275 páginas). São 42 a 50 ms por página, 93% disso na leitura do PDF. Com OCR, mais 1,2 s por página digitalizada.
-
-**Ressalvas**
-
-- A anotação e o julgamento dos alertas foram feitos por IA e **ainda não foram revisados por alguém da área**. Os números são provisórios até lá.
-- A anotação cobre uma janela de 60 cláusulas por edital, não o documento inteiro. Uma das 16 janelas caiu em trecho de contrato e conta só para a precisão.
-- O recall melhorou pouco em relação à versão anterior e os intervalos se sobrepõem. O ganho claro foi na precisão.
-- O teste cego anterior (26 editais, 92,0% de recall e 84,9% de precisão) virou material de ajuste. As saídas estão em `benchmark/`.
-- "Procede" quer dizer que os documentos trazem mesmo valores diferentes. Pode haver explicação, como adiamento ou arredondamento.
-- Não há comparação com produto comercial. A comparação com LLM cobre um só modelo aberto, com uma só instrução.
-- Sem medição formal: alertas de anexo não encontrado e de campo em branco.
-- Omissões conhecidas: frase partida em duas pelo PDF, autorização de agência reguladora com nome próprio, "não possui sanções vigentes".
-- Falsos "exigido" conhecidos: documento citado dentro da regra de outro (balanço no patrimônio líquido, Receita Federal na escrituração digital).
-
-## Como o erro é contido
-
-1. **Página insegura não vira resposta.** Se a conferência do papero acusa perda de texto, digitalização sem OCR ou ordem duvidosa, a página é listada e o que vier dela sai como "revisar". Arquivo que não abre também é listado.
-2. **Citação conferida por código.** Trecho que não existe na cláusula indicada é rejeitado, venha da regra ou do LLM.
-3. **Cobertura.** Toda cláusula com "deverá", "sob pena de" etc. recebe um destino; as sem destino são impressas.
-4. **Conferência independente.** Valor e data de sessão são comparados com o PNCP.
-5. **O LLM não apaga nada.** O que ele acrescenta entra como "revisar", e o alerta que ele recusa vai para o fim da lista, marcado.
-
-Página de planta de engenharia (mais de 30 mil objetos) tem só o texto corrido lido e sai como insegura; antes, uma delas travava a leitura por mais de 10 minutos.
-
-Limites conhecidos: três assinaturas impressas umas sobre as outras (um termo de referência do TJGO) fazem o papero marcar a página como insegura com o texto íntegro. `.rar` não é lido. A ordem das versões é a do PNCP, a não ser que a data ou a palavra "retificado" no nome do arquivo diga o contrário; confira qual é a mais nova.
-
-## Benchmark
-
-```bash
-python benchmark/coletar.py dados/pncp --de 20261101 --ate 20261130 --n 60
-python benchmark/coletar.py dados/pncp_dez --de 20261201 --ate 20261220 --n 60
-python benchmark/preparar.py dados/pncp CACHE && python benchmark/preparar.py dados/pncp_dez CACHE_DEZ
-python benchmark/avaliar.py CACHE_DEZ cego          # os lotes de dezembro; só o cego4 é cego para as regras atuais
-python benchmark/avaliar.py CACHE_DEZ comparar      # contra busca por palavra e LLM
-python benchmark/filtro_alertas.py medir ENTRADA RESPOSTAS ROTULOS   # filtro dos alertas
-python benchmark/avaliar.py CACHE retificacao       # ou contradicao
-python benchmark/ocr_latencia.py ocr dados/pncp CACHE
-python benchmark/ocr_latencia.py latencia dados/pncp
-```
-
-- `divisao.json`: os lotes. `cego4` é o teste; os outros já serviram para ajuste.
-- `anotacao_habilitacao.json`: exigências anotadas em 57 editais.
-- `julgamento_alertas_*.json`: quais alertas procedem.
-- `regras_congeladas.sha256`: o código medido. Mexeu nas regras, o número deixa de valer e pede editais novos.
-
-A coleta depende do que o PNCP servir no dia. Para repetir os números, guarde os PDFs.
-
-O artigo da UFG no PROPOR 2026 (Campos, de Medeiros e de Araújo) trata das tabelas de itens. Este trata da habilitação, que ele não cobre. O [bidCorpus](https://huggingface.co/datasets/tcepi/bidCorpus) (TCE-PI) já rotula seções de habilitação, mas com outra tarefa: sete sinais de cláusula restritiva por seção. Aqui o rótulo é o documento exigido em cada cláusula.
+Para abrir o site com conta, teste grátis e cobrança, siga [Como lançar](docs/COMO-LANCAR.md).
 
 ## Licença
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md): uso livre para estudo, pesquisa e outros fins não comerciais. Uso comercial depende de licença à parte, a combinar pelo GitHub.
+Uso livre para estudo, pesquisa e outros fins não comerciais ([PolyForm Noncommercial 1.0.0](LICENSE.md)). **Para uso comercial**, abra uma [issue](https://github.com/beatrizalmeidaf/papero-licita/issues) e combine a licença.
+
+Feito sobre o [papero](https://github.com/beatrizalmeidaf/papero-pdf-text-extractor), que lê a estrutura dos PDFs.

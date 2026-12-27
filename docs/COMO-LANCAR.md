@@ -1,0 +1,147 @@
+# Como lançar o Papero Licita
+
+O que falta entre a demonstração e as primeiras vendas, na ordem. Preços consultados em dezembro de 2026; confira antes de contratar.
+
+| Passo | O que resolve | Quem faz |
+|---|---|---|
+| 1. Revisar o gabarito | os números do README deixam de ser provisórios | alguém que trabalha com licitação |
+| 2. Mostrar a 5 ou 10 consultorias | saber se alguém paga | você |
+| 3. Escolher o LLM | ligar a versão com IA | você, com uma chave de API |
+| 4. Servidor, domínio e e-mail | o site abre | você |
+| 5. Cobrança | o site vende | você, com CNPJ |
+| 6. Jurídico | vender sem risco desnecessário | advogado e contador |
+
+Só passe do passo 2 se umas três pessoas aceitarem pagar. Até lá a demonstração basta.
+
+## 1. Revisar o gabarito
+
+A anotação está em `benchmark/anotacao_habilitacao.json` e os alertas julgados em `benchmark/julgamento_alertas_*.json`. Peça a quem trabalha com habilitação para conferir os 16 editais do lote `cego4` sem ver a resposta do programa. Corrija o que ele discordar e rode:
+
+```bash
+python benchmark/avaliar.py CACHE_DEZ cego
+```
+
+Se mudar alguma regra depois disso, o número deixa de valer: colete um mês novo e meça de novo. Depois atualize `benchmark/imagem.py` e rode-o para refazer a imagem do README.
+
+## 2. Mostrar a quem compra
+
+Mande a [demonstração](https://beatrizalmeidaf.github.io/papero-licita/) para consultorias de licitação e empresas que disputam pregão toda semana. Ofereça analisar um edital que elas já leram e pergunte:
+
+1. O que ele deixou passar?
+2. O que ele apontou à toa?
+3. Quanto tempo você gastaria nisso?
+4. Pagaria R$ 79 por mês por 20 análises? E R$ 249 por 100?
+
+O argumento mais forte é a retificação: ler só o que mudou.
+
+## 3. Escolher o LLM
+
+**Comece sem LLM.** A lista de documentos não depende dele. Ele serve para revisar os alertas de divergência, e o ganho medido foi de 73% para 83% de acerto, em 22 alertas de um mês.
+
+Medidos aqui, todos abertos:
+
+| Modelo | Junho: alertas que procedem | Alertas reais mantidos (5 meses) |
+|---|---|---|
+| sem LLM | 16 de 22 (73%) | – |
+| Qwen3-14B | 15 de 18 (83%) | 64 de 67 |
+| Gemma-3-12B | 16 de 18 (89%) | 62 de 67 |
+| Gemma-3-4B | 16 de 21 (76%) | 67 de 67 |
+| Llama-3.1-8B | 13 de 15 (87%) | 52 de 67 |
+
+O Qwen3-14B é o melhor equilíbrio entre estes, mas pede uma GPU ligada, que custa mais que uma API no começo. **Nenhum modelo comercial foi testado: falta uma chave de API.** Candidatos baratos, em dólar por milhão de tokens:
+
+| Modelo | Entrada | Saída | Endereço (`PAPERO_LLM`) |
+|---|---|---|---|
+| `claude-haiku-5-5` | 0,10 | 0,50 | `https://api.anthropic.com/v1` |
+| `gpt-6-luna` | 0,10 | 0,50 | `https://api.openai.com/v1` |
+| `gemini-2.5-flash-lite` | 0,10 | 0,40 | `https://generativelanguage.googleapis.com/v1beta/openai` |
+| `gemini-3.8-flash` (preço a partir de 01/2027) | 1,50 | 7,50 | idem |
+
+Preços: [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [OpenAI](https://developers.openai.com/docs/pricing), [Google](https://ai.google.dev/gemini-api/docs/pricing). A Anthropic descreve o endereço compatível dela como [feito para testar e comparar](https://platform.claude.com/docs/en/api/openai-sdk); se ela ganhar, troque pela API própria.
+
+**O custo não decide.** Em junho, 59 licitações geraram 22 alertas: 13 mil tokens de entrada e 830 de saída. Mesmo no modelo mais caro da tabela são cerca de US$ 0,03 pelo mês inteiro. Modelo que raciocina gasta mais saída, e ainda assim fica em centavos.
+
+Para medir um modelo, com a chave dele em `PAPERO_LLM_CHAVE`:
+
+```bash
+export PAPERO_LLM_CHAVE=...
+# monta as perguntas; precisa dos editais coletados e do cache (ver RESULTADOS.md)
+python benchmark/filtro_alertas.py entrada alertas.json CACHE_JUN=dados/pncp_jun
+python benchmark/llm_api.py alertas.json haiku.json https://api.anthropic.com/v1 claude-haiku-5-5 0.10 0.50
+python benchmark/filtro_alertas.py medir alertas.json haiku.json ROTULOS.json
+```
+
+**Como decidir:** fique com o mais barato que mantenha todos os alertas reais, ou perca no máximo um, e passe de 83%. Depois confirme num mês que nenhum modelo viu, com pelo menos 50 alertas julgados. Se nenhum passar, venda só a versão sem IA.
+
+Para ligar, preencha no `.env` `PAPERO_LLM`, `PAPERO_LLM_MODELO`, `PAPERO_LLM_CHAVE` e os planos que têm a revisão em `PAPERO_LLM_PLANOS`. A página de planos mostra a diferença sozinha. A página de privacidade passa a dizer que trechos vão para um modelo de linguagem.
+
+## 4. Servidor, domínio e e-mail
+
+**Servidor.** Linux com Docker, 4 núcleos e 12 GB de memória ou mais, para duas análises ao mesmo tempo. Com 8 GB, use `PAPERO_SIMULTANEAS=1`. Uma máquina de 4 núcleos dedicados e 16 GB na Hetzner estava em torno de € 86 por mês ([comparação](https://www.bitdoze.com/hetzner-cloud-cost-optimized-plans/)); as de núcleo compartilhado custam menos e servem para começar. Não use servidor da universidade: é compartilhado e não foi feito para vender serviço.
+
+**Domínio.** Registre no [Registro.br](https://registro.br) (cerca de R$ 40 por ano) e aponte um registro `A` para o IP do servidor.
+
+**E-mail.** O login depende dele. Contrate um serviço de envio com SMTP, cadastre o domínio e publique os registros SPF, DKIM e DMARC que ele indicar. Sem isso o código cai no spam.
+
+```bash
+git clone https://github.com/beatrizalmeidaf/papero-licita && cd papero-licita/implantacao
+cp exemplo.env .env                                   # preencha
+python3 -c "import secrets; print(secrets.token_hex(32))"   # vai em PAPERO_SEGREDO
+docker compose up -d --build
+docker compose logs -f app
+```
+
+O Caddy cuida do HTTPS. Se faltar segredo, SMTP, contato ou responsável, o servidor não abre e diz o que falta.
+
+Confira antes de divulgar:
+
+- [ ] o código chega no Gmail e no Outlook, fora do spam;
+- [ ] uma análise por ZIP e outra por endereço do PNCP terminam;
+- [ ] a página abre no celular;
+- [ ] "Apagar minha conta" funciona;
+- [ ] a cópia de segurança foi restaurada uma vez.
+
+**Cópia de segurança.** Tudo fica no volume `dados`. Agende e leve para fora do servidor:
+
+```bash
+docker compose exec app python -c "import sqlite3; sqlite3.connect('/dados/papero.db').backup(sqlite3.connect('/dados/copia.db'))"
+```
+
+**Limites.** É um processo só: não suba duas cópias sobre os mesmos dados. Página digitalizada não passa por OCR no site.
+
+> O Docker e o envio real de e-mail ainda não foram testados. A instalação limpa e o modo internet foram, sem Docker.
+
+## 5. Cobrança (Stripe)
+
+1. Crie um **Payment Link** de assinatura mensal para cada plano, com o mesmo preço do `.env`.
+2. Em cada link, ponha o metadado `plano` com o valor `individual` ou `escritorio`. Sem ele o pagamento não libera o plano.
+3. Crie um webhook para `https://SEU_DOMINIO/api/pagamento` com os eventos `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated` e `customer.subscription.deleted`. O segredo `whsec_…` vai em `PAPERO_STRIPE_WEBHOOK`.
+4. Ative o portal do cliente e ponha o link em `PAPERO_STRIPE_PORTAL`: é onde a pessoa cancela.
+5. **Faça uma compra em modo de teste, cancele e confira se o plano muda nas duas vezes.** Isso ainda não foi feito com o Stripe de verdade.
+
+Quem pagar por Pix ou boleto fora do Stripe: `docker compose exec app papero-licita plano EMAIL individual`.
+
+**Planos sugeridos** (nenhum preço foi testado com cliente):
+
+| Plano | Preço | Análises | IA |
+|---|---|---|---|
+| Teste | grátis | 3 no total | sim |
+| Individual | R$ 79 por mês | 20 | não |
+| Escritório | R$ 249 por mês | 100 | sim |
+
+Enquanto o ganho da IA não estiver confirmado com mais casos, não a use como motivo principal do preço. O que separa os planos é o volume.
+
+## 6. Jurídico
+
+- CNPJ e nota fiscal de serviço: veja com um contador o enquadramento.
+- Peça a um advogado que revise as páginas de privacidade e termos. Elas descrevem o que o programa faz, mas não passaram por revisão.
+- O contrato precisa dizer que é apoio à leitura e que a decisão é do cliente. O site já diz.
+- **Licença:** o código é público, para uso não comercial. Quem quiser copiar para vender precisa da sua permissão, mas consegue ler tudo. Se isso incomodar, torne o repositório privado antes do lançamento. Na conta gratuita do GitHub, a demonstração no Pages sai do ar junto.
+
+## Atualizar a demonstração
+
+```bash
+python implantacao/demo.py PASTA_DO_PACOTE pagina      # pasta baixada do PNCP, com processo.json
+```
+
+O conteúdo de `pagina` vai para a branch `gh-pages`. Ela é só de leitura: não recebe arquivos nem cria conta.

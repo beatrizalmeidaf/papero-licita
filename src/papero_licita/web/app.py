@@ -136,7 +136,7 @@ def criar_app(cfg: Config) -> FastAPI:
             "local": cfg.local,
             "contato": cfg.contato, "responsavel": cfg.responsavel, "exemplo": bool(ex and ex["estado"] == "pronta"),
             "llm": bool(cfg.llm), "max_mb": cfg.max_pacote // 1_000_000, "portal": bool(cfg.portal),
-            "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "aberto": bool(p.link)} for k, p in cfg.planos.items()},
+            "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "aberto": bool(p.link), "llm": bool(cfg.llm and p.llm)} for k, p in cfg.planos.items()},
             "usuario": {"email": u["email"], "assinante": bool(u["assinatura"]), **banco.uso(u)} if u else None,
         }  # fmt: skip
 
@@ -347,7 +347,7 @@ def criar_app(cfg: Config) -> FastAPI:
 
     @app.get("/{arquivo:path}")
     def tela(arquivo: str):
-        nome = arquivo if arquivo in ("app.js", "app.css", "icone.svg") else "index.html"
+        nome = arquivo if arquivo in ("app.js", "app.css", "icone.svg", "logo-claro.svg", "logo-escuro.svg") else "index.html"
         if arquivo.startswith("api/"):
             raise HTTPException(404, "não existe")
         return FileResponse(TELAS / nome, headers={"Cache-Control": "no-cache"})

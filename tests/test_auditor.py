@@ -309,3 +309,25 @@ def test_ata_e_homologacao_pelo_nome_nao_sao_edital():
     for n in ("07_AtaSessaoFinal_b64.pdf", "08_AtaAdjudicacao.pdf", "06_TERMO_DE_HOMOLOGACAO_001_2026.pdf"):  # fmt: skip
         assert pacote.tipo_de(n, "PREGÃO ELETRÔNICO 01/2026") == "ata_sessao", n
     assert pacote.tipo_de("Edital.pdf", "") == "edital"
+
+
+def test_llm_repete_sem_temperature_se_o_modelo_recusa(monkeypatch):
+    corpos = []
+
+    class R:
+        def __init__(self, status):
+            self.status_code, self.text = status, "temperature is not supported"
+
+        def raise_for_status(self):
+            assert self.status_code == 200
+
+        def json(self):
+            return {"choices": [{"message": {"content": "ok"}}]}
+
+    def post(url, headers, json, timeout):
+        corpos.append(dict(json))
+        return R(400 if "temperature" in json else 200)
+
+    monkeypatch.setattr(modelo_llm.requests, "post", post)
+    assert modelo_llm.chamar("x", "http://a", "m") == "ok"
+    assert ["temperature" in c for c in corpos] == [True, False]

@@ -105,18 +105,25 @@ def filtrar_alertas(alertas: list[dict], url: str, modelo: str, chamada=None) ->
 def chamar(
     mensagem: str, url: str, modelo: str, chave: str = "", pedido: str = PEDIDO, esquema: dict = ESQUEMA
 ) -> str:
-    r = requests.post(
-        url.rstrip("/") + "/chat/completions",
-        headers={"Authorization": f"Bearer {chave}"} if chave else {},
-        json={
-            "model": modelo, "temperature": 0,
-            "messages": [{"role": "system", "content": pedido}, {"role": "user", "content": mensagem}],
-            "response_format": {"type": "json_schema", "json_schema": {"name": "itens", "schema": esquema, "strict": True}},
-        },
-        timeout=300,
-    )  # fmt: skip
+    return pedir(mensagem, url, modelo, chave, pedido, esquema)["choices"][0]["message"]["content"]
+
+
+def pedir(mensagem: str, url: str, modelo: str, chave: str, pedido: str, esquema: dict) -> dict:
+    corpo = {
+        "model": modelo, "temperature": 0,
+        "messages": [{"role": "system", "content": pedido}, {"role": "user", "content": mensagem}],
+        "response_format": {"type": "json_schema", "json_schema": {"name": "itens", "schema": esquema, "strict": True}},
+    }  # fmt: skip
+    for _ in range(2):
+        r = requests.post(
+            url.rstrip("/") + "/chat/completions",
+            headers={"Authorization": f"Bearer {chave}"} if chave else {}, json=corpo, timeout=300,
+        )  # fmt: skip
+        # modelos recentes recusam o campo temperature
+        if r.status_code != 400 or "temperature" not in r.text or not corpo.pop("temperature", None) == 0:
+            break
     r.raise_for_status()
-    return r.json()["choices"][0]["message"]["content"]
+    return r.json()
 
 
 def segunda_leitura(

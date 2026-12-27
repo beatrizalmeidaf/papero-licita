@@ -22,7 +22,7 @@ log = logging.getLogger("papero")
 
 def titulo(rel: dict) -> str:
     if objeto := (rel.get("contratacao") or {}).get("objeto"):
-        return objeto
+        return re.sub(r"^\[[^\]]*\]\s*-\s*", "", objeto)  # "[Portal de Compras Públicas] - "
     ds = sorted(rel["documentos"], key=lambda d: (d["tipo"] != "edital", d["versao_antiga"]))
     nome = re.sub(r"^(\d\d_)+|\.\w{3,4}$", "", ds[0]["nome"].split("/")[-1]) if ds else ""
     return " ".join(nome.replace("_", " ").split()) or "Pacote sem nome"
@@ -79,7 +79,7 @@ class Fila:
             if baixar and not pncp.baixar(a["endereco"], pacote, self.cfg.max_pacote):
                 raise ValueError("essa contratação não tem arquivos publicados")
             args = ["papero_licita.cli", "auditar", str(pacote), "-o", str(saida)]
-            if self.cfg.llm:
+            if self.cfg.llm and self.banco.com_llm(a):
                 args += ["--llm", self.cfg.llm, "--modelo", self.cfg.modelo]
             r = self._roda(args, self.cfg.tempo_maximo)
             if not r.returncode:

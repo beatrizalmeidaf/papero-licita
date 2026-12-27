@@ -18,7 +18,7 @@ const quem=async()=>{EU=await api('GET','eu')};
 function por(classe,...f){T.className=classe;T.replaceChildren(...f.flat(9).filter(Boolean))}
 
 function moldura(){const u=EU.usuario;
-  $('#topo').replaceChildren(el('a',{class:'marca',href:'/'},el('img',{src:'/icone.svg',alt:''}),'Papero Licita'),
+  $('#topo').replaceChildren(el('a',{class:'marca',href:'/'},el('picture',{},el('source',{srcset:'/logo-escuro.svg',media:'(prefers-color-scheme: dark)'}),el('img',{src:'/logo-claro.svg',alt:'Papero Licita'}))),
     el('nav',{'aria-label':'Principal'},EU.local?null:u?[u.total!=null&&el('span',{class:'so fraco peq num'},`${u.usadas} de ${u.total} análises usadas`),lk('/planos','Planos'),lk('/conta','Conta')]:[el('span',{class:'so'},lk('/planos','Planos')),lk('/entrar','Entrar'),el('a',{class:'bt p so',href:'/entrar'},'Testar grátis')]));
   $('#rodape').hidden=EU.local;$('#rodape').replaceChildren(...[EU.responsavel&&el('span',{},EU.responsavel),EU.contato&&el('a',{href:'mailto:'+EU.contato},EU.contato),lk('/privacidade','Privacidade'),lk('/termos','Termos de uso')].filter(Boolean))}
 
@@ -31,11 +31,11 @@ async function rota(){clearTimeout(relogio);vendo=null;
   T.focus({preventScroll:true})}
 
 /* ---------- fora da conta */
-function planos(){const P=EU.planos,u=EU.usuario,cart=(k,f)=>{const p=P[k],atual=u&&u.plano===k;return el('section',{},el('h3',{},p.nome),
-    el('p',{class:'preco num'},p.preco?reais(p.preco).replace(',00',''):'R$ 0',p.preco?el('small',{},' por mês'):null),
+function planos(){const P=EU.planos,u=EU.usuario,ia=k=>['Documentos exigidos, retificações e divergências, com a página',P[k].llm&&'Alertas de divergência revistos por IA'].filter(Boolean),cart=(k,f)=>{const p=P[k],atual=u&&u.plano===k;return el('section',{},el('h3',{},p.nome),
+    el('p',{class:'preco num'},p.preco==null?'A definir':p.preco?reais(p.preco).replace(',00',''):'R$ 0',p.preco?el('small',{},' por mês'):null),
     el('ul',{},el('li',{},k==='teste'?`${p.analises} análises no total`:`${p.analises} análises por mês`),el('li',{},`Análises guardadas por ${p.dias} dias`),f.map(x=>el('li',{},x))),
     atual?el('span',{class:'et ok'},'Seu plano'):k==='teste'?(u?null:el('a',{class:'bt p',href:'/entrar'},'Começar')):p.aberto?el('button',{class:'p',disabled:!!(u&&u.assinante),onclick:ops(async()=>{if(!u)return ir('/entrar');location.href=(await api('GET','assinar/'+k)).url})},'Assinar'):el('span',{class:'fraco peq'},EU.contato?['Em breve. ',el('a',{href:'mailto:'+EU.contato},'Quero ser avisado')]:'Em breve'))};
-  return el('div',{class:'planos'},cart('teste',['Sem cartão','Todas as funções']),cart('individual',['Todas as funções']),cart('escritorio',['Todas as funções']))}
+  return el('div',{class:'planos'},cart('teste',['Sem cartão',...ia('teste')]),cart('individual',ia('individual')),cart('escritorio',ia('escritorio')))}
 function capa(){const t=EU.planos.teste.analises;
   por('',el('section',{class:'heroi'},el('div',{class:'col'},el('h1',{},'Saiba o que o edital exige, com a página onde está escrito'),
       el('p',{class:'fraco'},'Envie o ZIP da licitação ou cole o endereço do PNCP. Em poucos segundos você recebe a lista de documentos, o que mudou na retificação e os valores que não batem.'),
@@ -102,7 +102,7 @@ async function analise(id){try{A=await api('GET','analises/'+id)}catch(e){if(e.c
   if(A.estado!=='pronta'){const seg=Math.round(Date.now()/1e3-A.criado);por('estreita',el('div',{class:'espera',role:'status'},el('h1',{},A.estado==='fila'?'Na fila':'Lendo os documentos'),el('progress',{}),el('p',{class:'fraco'},seg>45?'Este pacote é grande e está demorando mais. Você pode sair desta página: a análise continua e fica na sua lista.':'Costuma levar poucos segundos.')));relogio=setTimeout(()=>location.pathname==='/a/'+id&&analise(id),900);return}
   R=await api('GET',`analises/${id}/relatorio`);aba='docs';filtro={q:'',falta:false};tela()}
 const GR={juridica:'Habilitação jurídica',fiscal:'Regularidade fiscal e trabalhista',economica:'Situação econômico-financeira',tecnica:'Capacidade técnica',declaracao:'Declarações',cadastro:'Cadastro',outro:'Outros'};
-const EF={numero_data_ou_valor:'Número, data ou valor',sessao:'Data da sessão',valor_total:'Valor total',prazo_entrega:'Prazo de entrega',prazo_pagamento:'Prazo de pagamento',validade_proposta:'Validade da proposta',vigencia_contrato:'Vigência do contrato',vigencia_ata:'Vigência da ata',garantia_execucao:'Garantia de execução',impugnacao:'Prazo para impugnar',negacao_ou_excecao:'Negação ou exceção'};
+const EF={numero_data_ou_valor:'Número, data ou valor',sessao:'Data da sessão',valor_total:'Valor total',prazo_entrega:'Prazo de entrega',prazo_pagamento:'Prazo de pagamento',validade_proposta:'Validade da proposta',vigencia_contrato:'Vigência do contrato',vigencia_ata:'Vigência da ata',garantia_execucao:'Garantia de execução',impugnacao:'Prazo para impugnar',negacao_ou_excecao:'Negação ou exceção',obrigacao:'Obrigação'};
 const MOT={text_loss:'parte do texto pode ter se perdido',garbled_text:'texto embaralhado',scanned_no_text:'página digitalizada, sem texto',sem_texto:'página sem texto',reading_order:'ordem de leitura duvidosa',unmapped_pages:'página não conferida',lida_por_ocr:'lida por OCR',desenho:'planta ou desenho'};
 const tipos=()=>{const m=new Map;for(const e of R.exigencias){if(!m.has(e.tipo))m.set(e.tipo,{tipo:e.tipo,nome:e.nome.replace(/^Declaração: /,''),grupo:e.grupo,ex:[],rv:[]});m.get(e.tipo)[e.situacao==='exigido'?'ex':'rv'].push(e)}return[...m.values()]};
 const efeito=a=>{const k=a.replace(/^(habilitacao|fato):/,'').replace(/ /g,'_'),t=R.exigencias.find(e=>e.tipo===k)||R.nao_encontrados.find(e=>e.tipo===k);return EF[k]||(t?t.nome:k.replace(/_/g,' '))};
@@ -133,8 +133,11 @@ function talvez(){const so=tipos().filter(t=>!t.ex.length),mis=tipos().filter(t=
   return[el('p',{},'O edital fala destes documentos, mas não ficou claro se exige. Confira cada um.'),so.length?el('div',{class:'grupo'},so.map(b)):vazio('Nenhum caso em dúvida.'),mis.length>0&&el('details',{},el('summary',{},`Trechos duvidosos de ${pl(mis.length,'documento que já está','documentos que já estão')} na lista`),el('div',{class:'grupo'},mis.map(b)))]}
 function divergencias(){const a=contras(),b=R.contradicoes.filter(c=>!a.includes(c)),car=c=>bloco(c.nome,c.gravidade==='baixa'?el('span',{class:'et'},'deve ser arredondamento'):null,c.pncp!=null&&el('p',{},'No PNCP: ',el('span',{class:'valor'},valor(c.pncp))),c.valores.map(v=>fonte(v.fontes[0],el('span',{class:'valor'},valor(v.valor)))));
   return[el('p',{},'Parte destes alertas compara coisas diferentes. Leia os dois trechos antes de pedir esclarecimento.'),a.length?el('div',{class:'grupo'},a.map(car)):vazio('Nenhuma divergência importante.'),b.length>0&&el('details',{},el('summary',{},`Outros ${b.length}, com mais chance de ser engano`),el('div',{class:'grupo'},b.map(car)))]}
+// habilitação e prazos primeiro; número que mudou sem outro efeito, depois
+const pesa=m=>m.afeta.some(a=>a.startsWith('habilitacao:'))?2:m.afeta.some(a=>a.startsWith('fato:'))?1:0;
+const efeitos=m=>{const e=m.afeta.filter(a=>a.includes(':'));return[...new Set((e.length?e:m.afeta).map(efeito))].join(', ')};
 function mudancas(){return R.retificacoes.length?R.retificacoes.map(r=>[el('div',{},el('h3',{},nomeArq(r.antes)+' → '+nomeArq(r.depois)),el('p',{class:'fraco'},`${pl(r.mudancas.length,'trecho mudou','trechos mudaram')}; ${r.relevantes} com efeito provável. Confira qual versão é a mais nova.`)),
-  el('div',{class:'grupo'},r.mudancas.filter(m=>m.afeta.length).map(m=>bloco([...new Set(m.afeta.map(efeito))].join(', '),null,['antes','depois'].map(k=>m[k]?fonte(m[k],el('b',{class:k+' peq'},k==='antes'?'Antes':'Depois')):el('p',{class:'fraco peq'},k==='antes'?'Não existia antes.':'Foi retirado.')))))]):[vazio('O pacote só tem uma versão de cada documento.')]}
+  el('div',{class:'grupo'},r.mudancas.filter(m=>m.afeta.length).sort((a,b)=>pesa(b)-pesa(a)).map(m=>bloco(efeitos(m),null,['antes','depois'].map(k=>m[k]?fonte(m[k],el('b',{class:k+' peq'},k==='antes'?'Antes':'Depois')):el('p',{class:'fraco peq'},k==='antes'?'Não existia antes.':'Foi retirado.')))))]):[vazio('O pacote só tem uma versão de cada documento.')]}
 function original(){const por=new Map;for(const x of R.nao_lido_com_seguranca){const k=x.documento+'\n'+x.motivo;por.set(k,[...(por.get(k)||[]),x])}const S=R.cobertura.sem_destino;
   return[el('p',{},'O que o programa não leu com segurança ou não soube classificar. Leia estes pontos você.'),por.size?el('div',{class:'grupo'},[...por.values()].map(v=>bloco(nomeArq(v[0].documento),null,el('p',{},MOT[v[0].motivo]||v[0].motivo),v[0].pagina&&el('div',{class:'lin'},v.map(x=>el('button',{class:'lk',onclick:e=>abrir({documento:x.documento,pagina:x.pagina},e.currentTarget)},'página '+x.pagina)))))):vazio('Todas as páginas foram lidas com segurança.'),
     R.anexos_nao_encontrados.length>0&&[el('h3',{},'Anexos citados que não estão no pacote'),el('div',{class:'grupo'},R.anexos_nao_encontrados.map(a=>bloco(`Anexo ${a.anexo}: ${a.titulo}`,null,onde(a.citado_em))))],

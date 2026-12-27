@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 MB = 1_000_000
@@ -16,15 +16,20 @@ class Plano:
     analises: int  # por mês; no teste, no total
     dias: int  # quanto tempo cada análise fica guardada
     link: str = ""  # link de pagamento
+    llm: bool = False  # alertas revistos por LLM, se houver um configurado
 
 
 def _planos() -> dict[str, Plano]:
     e = os.environ.get
-    return {
+    com_llm = {p.strip() for p in e("PAPERO_LLM_PLANOS", "teste,escritorio").split(",") if p.strip()}
+    planos = {
         "teste": Plano("Teste grátis", 0, int(e("PAPERO_TESTE_ANALISES", "3")), 30),
         "individual": Plano("Individual", int(e("PAPERO_INDIVIDUAL_PRECO", "79")), int(e("PAPERO_INDIVIDUAL_ANALISES", "20")), 180, e("PAPERO_INDIVIDUAL_LINK", "")),
         "escritorio": Plano("Escritório", int(e("PAPERO_ESCRITORIO_PRECO", "249")), int(e("PAPERO_ESCRITORIO_ANALISES", "100")), 365, e("PAPERO_ESCRITORIO_LINK", "")),
     }  # fmt: skip
+    if com_llm - planos.keys():
+        raise SystemExit("PAPERO_LLM_PLANOS tem plano desconhecido: " + ", ".join(sorted(com_llm - planos.keys())))  # fmt: skip
+    return {k: replace(p, llm=k in com_llm) for k, p in planos.items()}
 
 
 @dataclass
@@ -82,6 +87,8 @@ class Config:
         ]  # fmt: skip
         if c.https and falta:
             raise SystemExit("faltam para abrir na internet: " + ", ".join(falta))
+        if c.llm and not c.modelo:
+            raise SystemExit("PAPERO_LLM está preenchido e PAPERO_LLM_MODELO não")
         if any(p.link for p in c.planos.values()) and not c.segredo_pagamento:
             raise SystemExit("há link de pagamento sem PAPERO_STRIPE_WEBHOOK: o plano pago não seria liberado")  # fmt: skip
         return c

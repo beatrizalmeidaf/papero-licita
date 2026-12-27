@@ -65,6 +65,22 @@ def analisar(c, dados=None, nome="edital.pdf"):
     raise AssertionError("não terminou")
 
 
+def test_llm_so_roda_no_plano_que_inclui(site, monkeypatch):
+    fila, pedidos = site.app_.state.fila, []
+    site.cfg.llm, site.cfg.modelo = "http://127.0.0.1:9", "m"
+    site.cfg.planos["individual"] = Plano("Individual", 79, 5, 180, llm=True)
+    roda = fila._roda
+    monkeypatch.setattr(fila, "_roda", lambda a, t: (pedidos.append(a), roda([x for x in a if x not in ("--llm", "http://127.0.0.1:9", "--modelo", "m")], t))[1])  # fmt: skip
+    entrar(site)
+    analisar(site)
+    assert not any("--llm" in a for a in pedidos)
+    site.app_.state.banco.mudar_plano("individual", email="ana@empresa.com.br")
+    analisar(site)
+    assert any("--llm" in a for a in pedidos)
+    p = site.get("/api/eu").json()["planos"]
+    assert p["individual"]["llm"] and not p["teste"]["llm"]
+
+
 def aviso(c, evento, t=None, segredo=SEGREDO):
     corpo, t = json.dumps(evento).encode(), str(int(t or time.time()))
     v1 = hmac.new(segredo.encode(), t.encode() + b"." + corpo, hashlib.sha256).hexdigest()
