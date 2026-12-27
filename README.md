@@ -35,7 +35,7 @@ Nas mesmas cláusulas, para comparar:
 | Versão anterior das regras, "exigido" | 90,0% | 87,9% |
 | Busca por palavra-chave (o Ctrl+F) | 75,7% | 72,5% |
 
-**Alertas de contradição: a parte mais fraca.** Em 45 processos de outubro que ninguém tinha lido, **10 de 21 alertas procediam (48%)**, e 4 desses 10 eram diferença de centavos ou arredondamento. Em dezembro, com outra versão das regras, foram 27 de 37 em 60 processos. As regras foram corrigidas depois de outubro (lotes, prorrogação, prazo de esclarecimento), e a versão atual ainda não tem medida cega.
+**Alertas de contradição: a parte mais fraca.** Em 55 processos de setembro que não serviram de ajuste, com as regras congeladas, **18 de 30 alertas procediam (60%), em 14 processos (1 em cada 4)**. Dois dos 18 são diferença de centavos ou arredondamento. Versões anteriores das regras: 10 de 21 em outubro e 27 de 37 em dezembro. Todo alerta é para uma pessoa conferir.
 
 Com alterações inseridas em 28 editais reais de novembro (o gabarito é a própria alteração):
 
@@ -85,7 +85,7 @@ python benchmark/ocr_latencia.py latencia dados/pncp
 
 - `divisao.json`: os lotes. `cego4` é o teste; os outros já serviram para ajuste.
 - `anotacao_habilitacao.json`: exigências anotadas em 57 editais.
-- `julgamento_alertas_dezembro.json` e `julgamento_alertas_outubro.json`: quais alertas procedem.
+- `julgamento_alertas_*.json`: quais alertas procedem.
 - `regras_congeladas.sha256`: o código medido. Mexeu nas regras, o número deixa de valer e pede editais novos.
 
 A coleta depende do que o PNCP servir no dia. Para repetir os números, guarde os PDFs.

@@ -1,0 +1,9 @@
+{
+ "criterio": "o mesmo de dezembro e outubro. Julgado por IA a partir dos trechos; precisa de revisão humana.",
+ "versao_das_regras": "a de regras_congeladas.sha256, sem ver estes processos",
+ "processos": 55, "alertas": 30, "processos_com_divergencia": 14,
+ "procedem": [1, 2, 3, 4, 5, 7, 10, 11, 12, 13, 18, 19, 20, 21, 22, 28, 29, 30],
+ "ruido": [6, 8, 9, 14, 15, 16, 17, 23, 24, 25, 26, 27],
+ "procedem_mas_sao_centavos_ou_arredondamento": [3, 20],
+ "causas_do_ruido": "sessão reaberta em ata, prorrogação da validade da proposta, prazo contado depois do fim do contrato, valor adjudicado, prazo de entrega de cada pedido"
+}
