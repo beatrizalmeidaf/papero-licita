@@ -1,0 +1,224 @@
+import io
+import json
+import zipfile
+
+import openpyxl
+import pytest
+
+from papero_licita import fatos, habilitacao, modelo_llm, pacote, relatorio, retificacao
+from papero_licita.modelo import Clausula, Documento, citacao_valida
+
+
+def doc(textos, nome="edital.pdf", tipo="edital", secao="8. DA HABILITAÇÃO"):
+    return Documento(nome, tipo, [Clausula(f"{nome}#{i}", nome, t, str(i), secao, pagina=1 + i // 5) for i, t in enumerate(textos)], paginas=3)
+
+
+BASE = [
+    "8.1. Prova de regularidade com o Fundo de Garantia do Tempo de Serviço (FGTS);",
+    "8.2. Certidão negativa de falência expedida pelo distribuidor da sede do licitante;",
+    "8.3. O pagamento será efetuado no prazo de até 30 (trinta) dias após o recebimento.",
+    "8.4. A sessão pública ocorrerá no dia 10/11/2026 às 9h.",
+]
+
+
+def test_exigencias_com_citacao_literal():
+    r = habilitacao.analisar([doc(BASE)])
+    assert {"fgts", "falencia"} <= {e.tipo for e in r.exigencias if e.situacao == "exigido"}
+    assert all(citacao_valida(e.trecho, e.clausula) for e in r.exigencias)
+    assert "balanco" in r.nao_encontrados
+
+
+def test_pagina_insegura_nunca_e_exigido():
+    d = doc(BASE)
+    d.inseguras = {1: "text_loss"}
+    for c in d.clausulas:
+        c.confiavel = False
+    r = habilitacao.analisar([d])
+    assert {e.situacao for e in r.exigencias} == {"revisar"} and r.paginas_inseguras == [("edital.pdf", 1, "text_loss")]
+
+
+def test_documento_desconhecido_vai_para_revisao():
+    r = habilitacao.analisar([doc(["f) Declaração de atendimento à logística reversa dos produtos ofertados;"])])
+    assert [(e.tipo, e.situacao) for e in r.exigencias] == [("outro_documento", "revisar")]
+
+
+def test_modelo_so_entra_com_trecho_que_existe():
+    d = doc(["8.9. Apresentar documento que a regra não conhece, relativo ao FGTS da empresa."], secao="1. OBJETO")
+    r = habilitacao.Resultado()
+    resposta = {"itens": [
+        {"id": "c0", "tipo": "fgts", "trecho": "relativo ao FGTS da empresa"},
+        {"id": "c0", "tipo": "cndt", "trecho": "certidão que não está no texto"},
+        {"id": "c7", "tipo": "cndt", "trecho": "relativo ao FGTS da empresa"},
+        {"id": "c0", "tipo": "inventado", "trecho": "relativo ao FGTS da empresa"},
+    ]}  # fmt: skip
+    fim = modelo_llm.segunda_leitura(r, [d], "", "", chamada=lambda *a: json.dumps(resposta))
+    assert fim == {"novos": 1, "rejeitados": 3, "lotes_com_falha": 0}
+    assert (r.exigencias[0].tipo, r.exigencias[0].situacao) == ("fgts", "revisar")
+
+
+def test_contradicao_entre_documentos_e_com_o_pncp():
+    tr = doc(["5.1. O pagamento será efetuado no prazo de até 15 (quinze) dias após o aceite."], "tr.pdf", "termo_referencia")
+    c = {x["fato"]: x for x in fatos.contradicoes([doc(BASE), tr], {"dataEncerramentoProposta": "2026-11-12T09:00:00"})}
+    assert [v["valor"] for v in c["prazo_pagamento"]["valores"]] == [(30, "dias"), (15, "dias")]
+    assert c["prazo_pagamento"]["entre_documentos"] and c["sessao"]["pncp"] == ["2026-11-12"]
+
+
+def test_parcelas_que_somam_o_total_nao_sao_contradicao():
+    d = doc(["Valor estimado: R$ 334.585,00 Dotação A", "Valor estimado: R$ 68.475,00 Dotação B"])
+    assert not fatos.contradicoes([d], {"valorTotalEstimado": 403060.0})
+    assert fatos.contradicoes([d], {"valorTotalEstimado": 403061.0})
+
+
+@pytest.mark.parametrize("de,para,tipo", [("30 (trinta)", "45 (quarenta e cinco)", "fato:prazo_pagamento"), ("(FGTS)", "(INSS)", None)])
+def test_retificacao(de, para, tipo):
+    novo = [t.replace(de, para) for t in BASE]
+    r = retificacao.comparar(doc(BASE), doc(novo, "v2.pdf"))
+    assert [m["mudanca"] for m in r["mudancas"]] == ["alterada"]
+    assert tipo is None or tipo in r["mudancas"][0]["afeta"]
+
+
+def test_renumerar_nao_e_mudanca():
+    novo = ["9." + t[2:] for t in BASE]
+    assert not retificacao.comparar(doc(BASE), doc(novo, "v2.pdf"))["mudancas"]
+
+
+def test_campo_de_modelo_publicado_em_branco():
+    d = doc(["1.8. O prazo é de [indicar o prazo, limitado a 5 anos] contados da assinatura."], secao="1. OBJETO")
+    assert fatos.campos_em_branco([d])[0]["campo"].startswith("[indicar o prazo")
+
+
+def test_pacote_zip_dentro_de_zip_copias_e_ilegiveis(tmp_path):
+    wb = openpyxl.Workbook()
+    wb.active.append(["Item", "Valor"])
+    wb.active.append(["Limpeza", 1200.5])
+    x = io.BytesIO()
+    wb.save(x)
+    dentro = io.BytesIO()
+    with zipfile.ZipFile(dentro, "w") as z:
+        z.writestr("custos.xlsx", x.getvalue())
+    with zipfile.ZipFile(tmp_path / "tudo.zip", "w") as z:
+        z.writestr("anexos.zip", dentro.getvalue())
+        z.writestr("copia/custos.xlsx", x.getvalue())
+        z.writestr("projeto.dwg", b"AC1027")
+        z.writestr("quebrado.pdf", b"%PDF-1.4 lixo")
+    ds = {d.nome.split("/")[-1] + ("*" if d.igual_a else ""): d for d in pacote.abrir(tmp_path, processos=1)}
+    assert ds["custos.xlsx"].clausulas[1].texto == "Limpeza | 1200.5"
+    assert ds["custos.xlsx"].clausulas[1].local == "aba Sheet, linha 2"
+    assert "custos.xlsx*" in ds and "não lido" in ds["projeto.dwg"].erro and ds["quebrado.pdf"].erro
+
+
+def test_relatorio_nunca_diz_apto_e_mostra_o_que_nao_leu():
+    ruim = Documento("anexo.pdf", "outro", erro="nenhum texto (digitalizado?): precisa de OCR")
+    md = relatorio.markdown(relatorio.montar([doc(BASE), ruim]))
+    assert "anexo.pdf" in md.split("## 2.")[0]
+    assert "empresa apta" not in md.lower() and "Não quer dizer que não seja exigido" in md
+
+
+def test_anexo_listado_so_alerta_se_o_titulo_nao_aparece():
+    d = doc(["16.1. Anexo I – Memorial Descritivo;", "16.2. Anexo II – Curva ABC de insumos;"], secao="16. DISPOSIÇÕES")
+    corpo = doc(["MEMORIAL DESCRITIVO DA OBRA"], "memorial.pdf", "outro")
+    assert [a["anexo"] for a in fatos.anexos_ausentes([d, corpo])] == [2]
+
+
+def test_documento_pouco_parecido_nao_sai_da_analise():
+    a = doc([f"{i}.1. Cláusula comum número {i} do edital do município" for i in range(30)], "a.pdf")
+    b = doc([c.texto for c in a.clausulas[:15]] + [f"{i}.1. Outra coisa bem diferente {i}, lote" for i in range(15, 30)], "b.pdf")
+    igual = doc([c.texto for c in a.clausulas], "c.pdf")
+    assert retificacao.versoes([a, b]) and retificacao.substituidas([a, b]) == set()
+    assert retificacao.substituidas([a, igual]) == {"a.pdf"}
+
+
+def test_algarismos_separados_no_pdf():
+    d = doc(["6.10. O prazo de validade da proposta não será inferior a 9 0 (noventa) dias."])
+    assert [f.valor for f in fatos.extrair([d])] == [(90, "dias")]
+
+
+def test_documentos_de_cooperativa_e_procuracao_tem_tipo():
+    d = doc(["a) a relação dos cooperados que executarão o contrato;", "b) Procuração dos representantes na licitação;", "c) Certidão negativa de débitos do INSS;"])
+    assert [e.tipo for e in habilitacao.analisar([d]).exigencias] == ["cooperativa", "procuracao", "fazenda_federal"]
+
+
+def test_regra_de_procedimento_nao_vira_exigido():
+    d = doc(["9.20. Quando a fase de habilitação anteceder a de julgamento, não caberá exclusão de licitante, salvo em razão de fatos supervenientes."])
+    assert all(e.situacao == "revisar" for e in habilitacao.analisar([d]).exigencias)
+
+
+def test_ocr_le_mas_nunca_afirma():
+    pytest.importorskip("tesserocr")
+    from PIL import Image, ImageDraw, ImageFont
+
+    im = Image.new("L", (1240, 1754), 255)
+    pincel = ImageDraw.Draw(im)
+    fonte = ImageFont.load_default(34)
+    pincel.text((100, 200), "8. DOCUMENTOS DE HABILITACAO", font=fonte, fill=0)
+    pincel.text((100, 300), "a) Prova de regularidade com o FGTS;", font=fonte, fill=0)
+    f = io.BytesIO()
+    im.save(f, "PDF", resolution=150)
+    try:
+        d = pacote._pdf("scan.pdf", f.getvalue(), True)
+    except RuntimeError as e:
+        pytest.skip(str(e))
+    d.tipo = "edital"
+    assert d.inseguras == {1: "lida_por_ocr"}
+    assert [(e.tipo, e.situacao) for e in habilitacao.analisar([d]).exigencias if e.tipo == "fgts"] == [("fgts", "revisar")]
+
+
+def _sit(textos, **k):
+    return {(e.clausula.numero, e.tipo): e.situacao for e in habilitacao.analisar([doc(textos, **k)]).exigencias}
+
+
+def test_lista_de_documentos_do_pagamento_nao_e_habilitacao():
+    r = _sit([
+        "10.2.14. Quando solicitado, o CONTRATADO",
+        "deverá entregar ao CONTRATANTE os seguintes documentos:",
+        "1. Prova de regularidade relativa à Seguridade Social.",
+        "4. Certidão de Regularidade do FGTS.",
+    ])  # fmt: skip
+    assert r and set(r.values()) == {"revisar"}
+
+
+@pytest.mark.parametrize("texto, tipo", [
+    ("10.1. Registro no Cadastro Nacional de Pessoa Jurídica – CNPJ;", "cnpj"),
+    ("b) Balanços patrimoniais dos dois últimos exercícios;", "balanco"),
+    ("9.1. Declaração de que a firma não possui em seu quadro servidor ou dirigente deste órgão;", "parentesco"),
+    ("9.2. Declaração de acessibilidade conforme disposto no art. 93 da Lei nº 8.213 de 1991.", "reserva_cargos"),
+    ("7 . 5 . Sociedade estrangeira: ato de autorização ou registro para funcionamento expedido pelo órgão;", "ato_constitutivo"),
+    ("8.9. A licitante deverá apresentar declaração de disponibilidade da estrutura operacional mínima.", "outro_documento"),
+])  # fmt: skip
+def test_formas_antes_omitidas(texto, tipo):
+    assert tipo in {t for _, t in _sit([texto])}
+
+
+@pytest.mark.parametrize("texto, tipo", [
+    ("9.9. O atendimento dos índices deverá ser atestado mediante declaração assinada por profissional habilitado da área contábil.", "atestado"),
+    ("8.1. O(s) atestado(s) deverá(ão) conter a identificação do emitente e o período de execução;", "atestado"),
+    ("6.4. O pregoeiro consultará o cadastro informativo de créditos não quitados do setor público federal (CADIN).", "fazenda_federal"),
+])  # fmt: skip
+def test_citacao_nao_vira_exigido(texto, tipo):
+    assert "exigido" not in {s for (_, t), s in _sit([texto]).items() if t == tipo}
+
+
+def test_antecedencia_e_cota_nao_sao_contradicao():
+    d = doc([
+        "5.2. O prazo de entrega dos bens é de 30 (trinta) dias, contados da nota de empenho.",
+        "5.3. Se não for possível a entrega no prazo, a empresa avisará com 10 (dez) dias de antecedência.",
+        "1.1. O valor total estimado da contratação é de R$ 300.000,00.",
+        "2.1. O item 02 está reservado à cota de ME/EPP, por ter valor estimado superior a R$ 80.000,00.",
+    ])  # fmt: skip
+    assert fatos.contradicoes([d]) == []
+
+
+def test_lotes_que_somam_o_total_e_prorrogacao_nao_sao_contradicao():
+    d = doc([
+        "2.7. Valor total estimado da contratação: R$ 600,00.",
+        "Valor Total Estimado: R$ 100,00", "Valor Total Estimado: R$ 200,00", "Valor Total Estimado: R$ 300,00",
+        "1.6. O prazo de vigência da contratação é de 12 (doze) meses.",
+        "5.1. Durante a vigência contratual, podendo o contrato ser prorrogado por até 10 anos.",
+    ])  # fmt: skip
+    assert fatos.contradicoes([d]) == []
+
+
+def test_diferenca_de_centavos_vai_para_o_fim():
+    d = doc(["9.1. O custo estimado total da contratação é de R$ 48.466,39."])
+    a = fatos.contradicoes([d], {"valorTotalEstimado": 48466.37})
+    assert [x["gravidade"] for x in a] == ["baixa"]

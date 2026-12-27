@@ -1,0 +1,125 @@
+== habilitacao, lote cego2
+  OMITIDA 2 368 ato_constitutivo | 14.15.1.7. No caso de sociedade estrangeira autorizada a funcionar no País: ato de autorização ou registro para funcionamento expedido pelo 
+  OMITIDA 2 389 falencia | 14.15.3.2.1. Na hipótese de a licitante encontrar-se em recuperação judicial ou extrajudicial, deverá demonstrar sua viabilidade econômico-f
+  OMITIDA 2 412 me_epp | 14.17.3. Declaração de observância do limite estabelecido no art. 4º, § 2º, da Lei Federal nº 14.133/2021, quando a licitante pretender usuf
+  NÃO CHEGA 2 368 | 14.15.1.7. No caso de sociedade estrangeira autorizada a funcionar no País: ato de autorização ou registro para funcionamento expedido pelo 
+  NÃO CHEGA 2 389 | 14.15.3.2.1. Na hipótese de a licitante encontrar-se em recuperação judicial ou extrajudicial, deverá demonstrar sua viabilidade econômico-f
+  NÃO CHEGA 2 400 | 14.15.4.5. A licitante deverá apresentar declaração de disponibilidade da estrutura operacional mínima indispensável à execução do contrato,
+  A MAIS  3 138 fazenda_federal | 10.7. Na assinatura do contrato ou instrumento equivalente será exigido o Cadastro Informativo de Créditos não Quitados do Setor Público Fed
+  OMITIDA 5 247 balanco | b) Balanços patrimoniais dos dois últimos exercícios, devendo apresentar índice de
+  OMITIDA 5 260 atestado | c) Comprovação de experiência mínima de 3 (três) anos na prestação de serviços
+  OMITIDA 5 264 me_epp | 8.6. Para as empresas que usufruíram dos benefícios da Lei Complementar nº 123/2006, deverá ser anexada juntamente à documentação de habilit
+  A MAIS  5 264 ato_constitutivo | 8.6. Para as empresas que usufruíram dos benefícios da Lei Complementar nº 123/2006, deverá ser anexada juntamente à documentação de habilit
+cláusula com exigência chega à pessoa (qualquer tipo): 85/88 = 0.966  IC95 (0.926, 1.0)
+recall (exigido ou revisar), por cláusula: 80/86 = 0.930  IC95 (0.886, 1.0)
+recall só exigido: 76/86 = 0.884  IC95 (0.827, 0.957)
+precisão do exigido: 76/78 = 0.974  IC95 (0.933, 1.0)
+recall por tipo de documento: 68/70 = 0.971  IC95 (0.924, 1.0)
+== habilitacao, lote cego3
+  A MAIS  0 550 balanco | 9.23.1. Capital Circulante Líquido ou Capital de Giro (Ativo Circulante - Passivo Circulante) de, no mínimo, 16,66% (dezesseis inteiros e se
+  A MAIS  0 551 balanco | 9.22.2. Patrimônio líquido de 10% (dez por cento) do valor estimado da contratação para o período de doze meses, por meio da apresentação do
+  A MAIS  0 554 atestado | 9.27. O atendimento dos índices econômicos previstos neste termo de referência deverá ser atestado mediante declaração assinada por profissi
+  A MAIS  0 554 indices | 9.27. O atendimento dos índices econômicos previstos neste termo de referência deverá ser atestado mediante declaração assinada por profissi
+  A MAIS  0 554 responsavel_tecnico | 9.27. O atendimento dos índices econômicos previstos neste termo de referência deverá ser atestado mediante declaração assinada por profissi
+  A MAIS  0 555 capital_minimo | 9.28. Declaração do fornecedor, acompanhada da relação de compromissos assumidos, conforme modelo constante do Anexo VII deste Termo de Refe
+  NÃO CHEGA 0 525 | 9.9. Consórcio de empresas: contrato de consórcio devidamente arquivado no Registro Civil das Pessoas Jurídicas ou no Registro Público de Em
+  OMITIDA 1 1034 licenca | 1.5 DOCUMENTOS DE QUALIFICAÇÃO TÉCNICA: 1.5.1 Documento comprobatório de propriedade e/ou operador das aeronaves, Certificado de Operador
+  OMITIDA 1 1050 atestado | 1.6 Comprovação de aptidão para execução de serviço similar, de complexidade tecnológica e operacional
+  OMITIDA 1 1052 atestado | 1.6.1 Apresentação de pelo menos (01) um atestado que comprove a execução de serviço de transporte
+  NÃO CHEGA 1 1034 | 1.5 DOCUMENTOS DE QUALIFICAÇÃO TÉCNICA: 1.5.1 Documento comprobatório de propriedade e/ou operador das aeronaves, Certificado de Operador
+  NÃO CHEGA 1 1048 | c) Seguro RETA (obrigatório) classes 1, 2, 3 e 4 para aeronaves;
+  NÃO CHEGA 1 1049 | d) Seguro de Casco.
+  NÃO CHEGA 1 1050 | 1.6 Comprovação de aptidão para execução de serviço similar, de complexidade tecnológica e operacional
+  NÃO CHEGA 1 1052 | 1.6.1 Apresentação de pelo menos (01) um atestado que comprove a execução de serviço de transporte
+  OMITIDA 2 274 atestado | 1.1.21.1. Comprovação de fornecimento anterior correspondente a, no mínimo, 20% da quantidade total dos materiais especificados na clausula 
+  A MAIS  2 243 cooperativa | 9.11. sociedade cooperativa: ata de fundação e estatuto social, com a ata da assembleia que o aprovou, devidamente arquivado na Junta Comerc
+  A MAIS  2 270 atestado | 9.29. O atendimento dos índices econômicos previstos neste item deverá ser atestado mediante declaração assinada por profissional habilitado
+  A MAIS  2 270 indices | 9.29. O atendimento dos índices econômicos previstos neste item deverá ser atestado mediante declaração assinada por profissional habilitado
+  A MAIS  2 270 responsavel_tecnico | 9.29. O atendimento dos índices econômicos previstos neste item deverá ser atestado mediante declaração assinada por profissional habilitado
+  A MAIS  2 272 conselho | 9.30. Comprovação de aptidão para o fornecimento de bens similares, de complexidade tecnológica e operacional equivalente ou superior à do o
+  OMITIDA 3 223 ato_constitutivo | 8.7. Filial, sucursal ou agência de sociedade simples ou empresária: inscrição do ato
+  A MAIS  3 226 cooperativa | 8.8. Sociedade cooperativa: ata de fundação e estatuto social, com a ata da assembleia que o aprovou, devidamente arquivado na Junta Comerci
+  A MAIS  3 248 conselho | 8.22.1. Comprovação de aptidão para o fornecimento de bens similares de complexidade tecnológica e operacional equivalente ou superior com o
+  NÃO CHEGA 3 223 | 8.7. Filial, sucursal ou agência de sociedade simples ou empresária: inscrição do ato
+  OMITIDA 4 293 falencia | a.1. As empresas em recuperação judicial ou extrajudicial poderão participar, desde que apresentem decisão ou certidão emitida pelo juízo co
+  A MAIS  4 284 licenca | b. Prova de Inscrição no Cadastro de Contribuintes Estadual ou Municipal (Cadastro e/ou Alvara) relativa ao domicílio ou sede do proponente;
+  A MAIS  4 298 fazenda_federal | III. As empresas que estiveram inativas no ano anterior deverão apresentar cópia do recibo de entrega e da declaração de inatividade entregu
+  NÃO CHEGA 4 293 | a.1. As empresas em recuperação judicial ou extrajudicial poderão participar, desde que apresentem decisão ou certidão emitida pelo juízo co
+  A MAIS  5 210 cooperativa | h) No caso de Sociedade cooperativa: ata de fundação e estatuto social, com a ata da assembleia que o aprovou, devidamente arquivado na Junt
+  A MAIS  5 218 balanco | b.1.1.1) para microempresas, empresas de pequeno porte e equiparadas, conforme definidas nos incisos I e II do caput e § 4° do art. 3° da Le
+  A MAIS  5 218 conselho | b.1.1.1) para microempresas, empresas de pequeno porte e equiparadas, conforme definidas nos incisos I e II do caput e § 4° do art. 3° da Le
+  A MAIS  5 219 cndt | 15.3.3. A comprovação da Regularidade Fiscal (Federal, Estadual, Distrital e Municipal) e Regularidade perante a Justiça do Trabalho, será a
+  A MAIS  5 219 fazenda_estadual | 15.3.3. A comprovação da Regularidade Fiscal (Federal, Estadual, Distrital e Municipal) e Regularidade perante a Justiça do Trabalho, será a
+  A MAIS  5 219 fazenda_municipal | 15.3.3. A comprovação da Regularidade Fiscal (Federal, Estadual, Distrital e Municipal) e Regularidade perante a Justiça do Trabalho, será a
+  A MAIS  5 227 atestado | 15.3.4.1.1. Considerando que o fornecimento dos equipamentos constitui parcela do objeto cuja subcontratação é vedada, nos termos do item 2.
+  A MAIS  5 229 atestado | 15.3.4.1.3. A apresentação de atestados em nome de empresa subcontratada constitui mera faculdade do licitante e não condição obrigatória de
+  A MAIS  5 231 atestado | 15.3.4.1.5. No caso de pessoa jurídica de direito público, o(s) atestado(s) ou certidão(ões) deverá(ão) ser assinado(s) pelo responsável do 
+  A MAIS  5 232 atestado | 15.3.4.1.6. No caso de pessoa jurídica de direito privado, o(s) atestado(s) ou certidão(ões) deverá(ão) conter dados suficientes para identi
+  NÃO CHEGA 5 211 | i) No caso de Agricultor familiar: Declaração de Aptidão ao Pronaf – DAP ou DAP-P válida, ou, ainda, outros documentos definidos pelo órgão 
+  NÃO CHEGA 5 212 | j) No caso de Produtor Rural: matrícula no Cadastro Específico do INSS – CEI, que comprove a qualificação como produtor rural pessoa física;
+  OMITIDA 6 556 cnpj | 10.10.1. Registro no Cadastro Nacional de Pessoa Jurídica – CNPJ, vigente na data da habilitação;
+  OMITIDA 6 567 falencia | 10.10.12. A empresa em recuperação judicial ou extrajudicial poderá participar, desde que demonstre o atendimento dos requisitos de habilita
+  OMITIDA 6 586 indices | III – IE (Índice de Endividamento Total), menor ou igual a 1,0, aplicando-se a seguinte fórmula:
+  OMITIDA 6 604 parentesco | 10.13.9. DECLARAÇÃO aduzindo que a firma concorrente não possui em seu quadro servidor ou dirigente deste órgão contratante e responsável pe
+  A MAIS  6 551 cooperativa | 10.9.6. No caso de cooperativa: ata de fundação e estatuto social em vigor, com a ata da assembleia que o aprovou, devidamente arquivado na 
+  A MAIS  6 571 atestado | 10.11.2.1. A comprovação da capacidade técnico-operacional será analisada individualmente em relação aos lotes para os quais a licitante apr
+  A MAIS  6 591 balanco | 10.12.2.3. O balanço patrimonial deve ser acompanhado da Certidão de Registro Profissional (CRP) emitido pelo Conselho Regional de Contabili
+  NÃO CHEGA 6 560 | 10.10.5. Quadro de Sócios e Administradores, quando necessário à verificação das condições de participação, admitida consulta a cadastro ofi
+  NÃO CHEGA 6 567 | 10.10.12. A empresa em recuperação judicial ou extrajudicial poderá participar, desde que demonstre o atendimento dos requisitos de habilita
+  NÃO CHEGA 6 574 | 10.11.5. A licitante deverá apresentar declaração de que dispõe ou disporá, até o início da execução contratual, de estrutura operacional, r
+  NÃO CHEGA 6 586 | III – IE (Índice de Endividamento Total), menor ou igual a 1,0, aplicando-se a seguinte fórmula:
+  OMITIDA 7 75 responsavel_tecnico | de que o proponente possui em seu quadro de funcionários prestador de serviços (contrato) ou vinculo na empresa (sócio), na data prevista pa
+  OMITIDA 7 106 parentesco | 2.5.4.5 que não é pessoa ligada ao Prefeito, Vice-Prefeito, Vereadores e servidores municipais por matrimônio ou parentesco, afim ou consang
+  A MAIS  7 87 responsavel_tecnico | 1.8.3 empresa, isoladamente ou em consórcio, responsável pela elaboração do projeto básico ou do projeto executivo, ou empresa da qual o aut
+  A MAIS  7 91 menor | 1.8.7 pessoa física ou jurídica que, nos 5 (cinco) anos anteriores à divulgação do edital, tenha sido condenada judicialmente, com trânsito 
+  A MAIS  7 115 atestado | 2.8.3 Apresentar, comprovante de que possui em seu quadro de funcionários prestador de serviços (contrato) ou vinculo na empresa (sócio), na
+  A MAIS  7 115 conselho | 2.8.3 Apresentar, comprovante de que possui em seu quadro de funcionários prestador de serviços (contrato) ou vinculo na empresa (sócio), na
+  A MAIS  7 116 conselho | 2.8.4 Para os profissionais que atuarem e receberem os valores por hora trabalhada como Técnico Eletricista (Item 01), é necessário, no ato 
+  NÃO CHEGA 7 75 | de que o proponente possui em seu quadro de funcionários prestador de serviços (contrato) ou vinculo na empresa (sócio), na data prevista pa
+  NÃO CHEGA 7 106 | 2.5.4.5 que não é pessoa ligada ao Prefeito, Vice-Prefeito, Vereadores e servidores municipais por matrimônio ou parentesco, afim ou consang
+  OMITIDA 8 246 identidade | RUA DR. NINA RODRIGUES, Nº 20 CENTRO, CEP: 65430-000 CNPJ: 05.648.738/0001-83 | prefeituradevargemgrande@gmail.com g) Empresa ou sociedade e
+  OMITIDA 8 246 procuracao | RUA DR. NINA RODRIGUES, Nº 20 CENTRO, CEP: 65430-000 CNPJ: 05.648.738/0001-83 | prefeituradevargemgrande@gmail.com g) Empresa ou sociedade e
+  A MAIS  8 271 atestado | c) O(s) atestado(s) deverá(ão) conter a identificação do emitente (razão social, CNPJ e endereço), o nome, cargo e contato do signatário, a 
+  NÃO CHEGA 8 273 | e) Declaração formal do licitante de que disporá, na assinatura do contrato, de equipe técnica, estrutura de suporte e canal de atendimento 
+  A MAIS  9 759 fazenda_federal | 1. Prova de regularidade relativa à Seguridade Social.
+  A MAIS  9 760 fazenda_federal | 2. Certidão conjunta relativa aos tributos federais e à Dívida Ativa da União.
+  A MAIS  9 761 fazenda_estadual | 3. Certidões que comprovem a regularidade perante a Fazenda Estadual
+  A MAIS  9 763 fgts | 4. Certidão de Regularidade do FGTS.
+  A MAIS  9 764 cndt | 5. Certidão Negativa de Débitos Trabalhistas.
+  A MAIS  9 767 menor | 1. o trabalho de pessoa menor de 16 (dezesseis) anos no objeto deste
+  A MAIS  9 769 menor | 2. a utilização do trabalho da pessoa menor de 18 (dezoito) anos em
+  A MAIS  9 809 idoneidade | Declaração de inidoneidade para licitar e contratar
+  OMITIDA 10 286 fazenda_estadual | I - Certidão Negativa de Débitos ou certidão positiva com efeito de negativa, emitida pela Secretaria de Estado de Economia do Distrito Fede
+  OMITIDA 10 312 cnpj | e) Registro no Cadastro Nacional de Pessoa Jurídica – CNPJ;
+  OMITIDA 10 318 me_epp | III - Declaração de que não ultrapassou o limite de faturamento e que cumpre os requisitos estabelecidos no Art. 3º da Lei Complementar nº 1
+  OMITIDA 10 320 reserva_cargos | V - | Declaração de acessibilidade conforme disposto no art. 93 da Lei n.º 8.213 de 1991.
+  A MAIS  10 269 fazenda_estadual | 8.2.1.1. Certidão de Regularidade Técnica, vigente e expedida pelo Conselho Regional de Farmácia do estado onde se situar a empresa vencedor
+  A MAIS  10 271 atestado | I - A exigência de atestado de capacidade técnica visa assegurar que a empresa a ser contratada possua experiência prévia compatível com o o
+  A MAIS  10 278 licenca | IV - Certi^(fi)cado de Registro do Produto, em plena validade, podendo ser cópia autenticada da publicação no Diário O^(fi)cial da União (id
+  A MAIS  10 280 licenca | b) Caso o item cotado seja um medicamento de noti^(fi)cação simpli^(fi)cada deverá ser apresentada cópia da noti^(fi)cação atualizada, em pl
+  A MAIS  10 282 licenca | 8.2.1.5. O item cotado deverá estar de acordo com todos os requisitos exigidos nas Normativas Regulamentadoras (NR) e Resoluções da Diretori
+  A MAIS  10 286 cndt | I - Certidão Negativa de Débitos ou certidão positiva com efeito de negativa, emitida pela Secretaria de Estado de Economia do Distrito Fede
+  A MAIS  10 288 fazenda_estadual | IV - Inscrição no cadastro de contribuintes estadual e/ou municipal, se houver, relativa ao domicílio ou sede do licitante, pertinente ao se
+  A MAIS  10 288 fazenda_federal | IV - Inscrição no cadastro de contribuintes estadual e/ou municipal, se houver, relativa ao domicílio ou sede do licitante, pertinente ao se
+  A MAIS  10 288 fazenda_municipal | IV - Inscrição no cadastro de contribuintes estadual e/ou municipal, se houver, relativa ao domicílio ou sede do licitante, pertinente ao se
+  A MAIS  10 288 fgts | IV - Inscrição no cadastro de contribuintes estadual e/ou municipal, se houver, relativa ao domicílio ou sede do licitante, pertinente ao se
+  A MAIS  10 288 menor | IV - Inscrição no cadastro de contribuintes estadual e/ou municipal, se houver, relativa ao domicílio ou sede do licitante, pertinente ao se
+  NÃO CHEGA 10 320 | V - | Declaração de acessibilidade conforme disposto no art. 93 da Lei n.º 8.213 de 1991.
+  NÃO CHEGA 10 321 | VI - | Declaração de que cumpre a cota de aprendizagem nos termos estabelecidos no art. 429 da CLT.
+  OMITIDA 11 353 identidade | 7.2. Pessoa física, desde que admitida sua participação na licitação: cédula de identidade (RG) ou documento equivalente que, por força de l
+  OMITIDA 11 356 ato_constitutivo | 7 . 5 . Sociedade empresária, sociedade limitada unipessoal – SLU ou sociedade identificada como empresa individual de responsabilidade
+  A MAIS  11 323 fazenda_federal | 6.4. O pregoeiro também fará consulta no Cadastro Informativo de créditos não quitados no setor público federal (CADIN), com o objetivo de v
+  A MAIS  11 361 cooperativa | 7.9. Sociedade cooperativa, desde que admitida sua participação na licitação: ata de fundação e estatuto social, com a ata da assembleia que
+  NÃO CHEGA 11 356 | 7 . 5 . Sociedade empresária, sociedade limitada unipessoal – SLU ou sociedade identificada como empresa individual de responsabilidade
+  NÃO CHEGA 11 362 | 7.10. Consórcio de empresas, desde que admitida sua participação na licitação, contrato de consórcio devidamente arquivado no Registro Civil
+cláusula com exigência chega à pessoa (qualquer tipo): 215/236 = 0.911  IC95 (0.869, 0.946)
+recall (exigido ou revisar), por cláusula: 213/233 = 0.914  IC95 (0.88, 0.949)
+recall só exigido: 204/233 = 0.876  IC95 (0.821, 0.93)
+precisão do exigido: 204/259 = 0.788  IC95 (0.701, 0.865)
+recall por tipo de documento: 156/166 = 0.940  IC95 (0.91, 0.973)
+== cego2 + cego3
+cláusula com exigência chega à pessoa (qualquer tipo): 300/324 = 0.926  IC95 (0.893, 0.957)
+recall (exigido ou revisar), por cláusula: 293/319 = 0.918  IC95 (0.891, 0.951)
+recall só exigido: 280/319 = 0.878  IC95 (0.834, 0.922)
+precisão do exigido: 280/337 = 0.831  IC95 (0.759, 0.899)
+recall por tipo de documento: 224/236 = 0.949  IC95 (0.923, 0.977)

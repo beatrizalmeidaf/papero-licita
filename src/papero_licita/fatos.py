@@ -1,0 +1,338 @@
+"""Datas, valores, prazos e percentuais lidos por regra, e o choque entre eles: edital × termo
+de referência × anexos × dados publicados no PNCP."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from itertools import combinations
+
+from .modelo import Clausula, Documento, dobrar
+
+MESES = {
+    m: i
+    for i, m in enumerate(
+        "janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro".split(),
+        1,
+    )
+}
+_DATA = r"(\d{1,2})[/.](\d{1,2})[/.](\d{4}|\d{2})|(\d{1,2})o? de ([a-z]+) de (\d{4})"
+_VALOR = r"r\$ ?(\d{1,3}(?:\.\d{3})*,\d{2,4}|\d+,\d{2}|\d{1,3}(?:\.\d{3})+)"
+_PRAZO = (
+    r"(\d{1,4}) ?(?:\([^)]{2,40}\) ?)?(dias? uteis|dias? corridos|dias?|horas?|mes(?:es)?|anos?)"
+)
+_PCT = r"(\d{1,3}(?:,\d{1,4})?) ?%"
+
+# fato: (nome, rótulo, espécie, distância máxima, vetos na cláusula)
+FATOS = {
+    "sessao": ("Data da sessão pública", r"(data (da|de) (sessao|abertura)|abertura (d[ae] se[sc]s?ao|das propostas|do certame)|sessao publica|inicio da (sessao|disputa))[^.;]{0,60}?", "data", r"recurso|prorrog|impugna"),
+    "valor_total": ("Valor total estimado", r"(valor|custo) (total |global |maximo |estimado )*(estimado|maximo|total|da contratacao|da licitacao|de referencia)[^;]{0,90}?", "valor", r"multa|\bitem\b|itens|unitario|unidade|mensal|lote|grupo|homologad|ultrapass|superior a|inferior a|sem (material|bdi)|parametro|programa de integridade"),
+    "prazo_entrega": ("Prazo de entrega", r"(prazo (maximo )?(de|para|da) ?a? ?(execucao/entrega|entrega|fornecimento)|entreg(a|ue|ues)[^.;]{0,40}no prazo)[^.;]{0,80}?", "prazo", r"substitu|recurso|proposta|amostra|document|garantia|habilita|recusad|refeit|defeito|propostas|recolhid|empregados"),
+    "prazo_pagamento": ("Prazo de pagamento", r"(pagamento[^.;]{0,60}(prazo|ate|em ate)|prazo (de|para) (o )?pagamento)[^.;]{0,60}?", "prazo", r"multa|suspens|atraso|regulariz|reten|juros|correcao|fiador|diarias|garantia|indisponibilidade|insuficiente"),
+    "validade_proposta": ("Validade da proposta", r"(validade (minima )?(da|das|de) propostas?|propostas?[^.;]{0,30}validade)[^.;]{0,60}?", "prazo", r"produto|garantia da"),
+    "vigencia_contrato": ("Vigência do contrato", r"(vigencia (d[oa] )?(presente )?(contrat\w+|contratacao)|contrato (tera|vigorara)[^.;]{0,30})[^.;]{0,60}?", "prazo", r"ata de registro|garantia|minimo de antecedencia"),
+    "vigencia_ata": ("Vigência da ata de registro de preços", r"(vigencia|validade) da ata[^.;]{0,60}?", "prazo", r"\bcontrato\b[^.;]*vigencia"),
+    "garantia_execucao": ("Garantia de execução", r"garantia (de execucao|contratual|da contratacao)[^.;]{0,120}?", "pct", r"multa|adicional|inexeq"),
+    "impugnacao": ("Prazo para impugnar", r"impugna\w*[^.;]{0,120}?(ate)[^.;]{0,20}?", "prazo", r"respo(sta|nd)|decidi"),
+}  # fmt: skip
+_ESP = {"data": _DATA, "valor": _VALOR, "prazo": _PRAZO, "pct": _PCT}
+PADROES = {k: re.compile(v[1] + "(?:" + _ESP[v[2]] + ")") for k, v in FATOS.items()}
+VETOS = {k: re.compile(v[3]) for k, v in FATOS.items()}
+# assunto da cláusula inteira que descarta o fato, mesmo longe do número
+VETO_CLAUSULA = {
+    "sessao": re.compile(r"impugna|esclareciment|dias? (uteis )?antes"),
+    "vigencia_contrato": re.compile(
+        r"transferencia (final )?de conhecimento|transicao contratual|recebimento (definitivo|provisorio)|fiscais"
+    ),
+    "vigencia_ata": re.compile(r"prestar as informacoes|solicitacao|convocac"),
+    "prazo_entrega": re.compile(r"comprovacao de que trata|mediante o preenchimento|antecedencia"),
+    "impugnacao": re.compile(r"\d horas do dia|exequi|diligencia|elementos concretos"),
+    "valor_total": re.compile(
+        r"\bcotas?\b|reservad[oa]|\bpca\b|plano de contratacoes|planejamento preliminar|80\.000,00|multa|localidade|compromisso|pesquisa de precos|mobilizacao|custo total de propriedade|por (item|lote)\b"
+    ),
+}
+# ETP, avisos e diários citam outros valores e outras licitações: ficam de fora
+FONTES = {"edital", "termo_referencia", "minuta_contrato", "minuta_arp"}
+
+
+@dataclass
+class Fato:
+    fato: str
+    valor: object
+    dito: str
+    clausula: Clausula
+    tipo_doc: str
+
+
+def _norma(especie: str, trecho: str):
+    # "9 0 (noventa)": o PDF separa os algarismos; só junta quando o extenso vem logo depois
+    trecho = re.sub(r"(?<![\d.,/])(\d) (\d)(?= ?\()", r"\1\2", trecho)
+    ms = list(re.finditer(_ESP[especie], trecho))
+    if not ms:
+        return None
+    g = ms[-1].groups()
+    if especie == "data":
+        d, m, a = (g[0], g[1], g[2]) if g[0] else (g[3], MESES.get(g[4] or ""), g[5])
+        if not m or not (1 <= int(d) <= 31 and 1 <= int(m) <= 12):
+            return None
+        a = int(a) + (2000 if int(a) < 100 else 0)
+        return f"{a:04}-{int(m):02}-{int(d):02}"
+    if especie == "valor":
+        return round(float(g[0].replace(".", "").replace(",", ".")), 2)
+    if especie == "pct":
+        return float(g[0].replace(",", "."))
+    n, u = int(g[0]), g[1]
+    if u.startswith("ano"):
+        return (12 * n, "meses")
+    if u.startswith("mes"):
+        return (n, "meses")
+    if u.startswith("hora"):
+        return (n, "horas")
+    return (n, "dias úteis" if "util" in u or "uteis" in u else "dias")
+
+
+def extrair(docs: list[Documento]) -> list[Fato]:
+    out = []
+    for d in docs:
+        if d.igual_a or d.tipo not in FONTES:
+            continue
+        for c in d.clausulas:
+            t = dobrar(c.texto)
+            for k, p in PADROES.items():
+                m = p.search(t)
+                if k in VETO_CLAUSULA and VETO_CLAUSULA[k].search(t):
+                    continue
+                # condição própria de um lote ou item, e prazo de prorrogação, não são o fato geral
+                if (
+                    m
+                    and FATOS[k][2] == "prazo"
+                    and (
+                        re.search(r"\blotes? \d|\bitens \d{1,3}(?![\d.]*\d)", t)
+                        or "prorrog" in m.group(0)
+                    )
+                ):
+                    continue
+                if not m or VETOS[k].search(t[max(0, m.start() - 60) : m.end() + 30]):
+                    continue
+                v = _norma(FATOS[k][2], m.group(0))
+                if k == "prazo_entrega" and isinstance(v, tuple) and v[1] == "meses" and "ata" in t:
+                    continue  # duração da ata, não prazo de cada entrega
+                if v is not None:
+                    out.append(Fato(k, v, m.group(0)[-160:], c, d.tipo))
+    return out
+
+
+def _igual(a, b) -> bool:
+    if isinstance(a, float) and isinstance(b, float):
+        return abs(a - b) < 0.005
+    if isinstance(a, tuple) and isinstance(b, tuple) and {a[1], b[1]} == {"dias", "meses"}:
+        dias = lambda x: x[0] * (30 if x[1] == "meses" else 1)
+        return abs(dias(a) - dias(b)) <= max(5, dias(a) * 0.02)
+    return a == b
+
+
+def _sem_parcelas(valores: list) -> list:
+    """Tira os valores que, somados, dão o maior deles: são os lotes do total."""
+    if len(valores) < 3:
+        return valores
+    maior = max(v for v, _ in valores)
+    partes = [x for x in valores if x[0] != maior][:10]
+    for n in range(len(partes), 1, -1):
+        for c in combinations(partes, n):
+            if abs(sum(v for v, _ in c) - maior) < 0.02:
+                return [x for x in valores if x not in c]
+    return valores
+
+
+def _gravidade(valores: list, difere) -> str:
+    """Diferença de valor abaixo de 0,1% costuma ser arredondamento: fica, mas no fim da lista."""
+    vs = [v for v, _ in valores if isinstance(v, float)] + (
+        [difere] if isinstance(difere, float) else []
+    )
+    return "baixa" if len(vs) > 1 and max(vs) - min(vs) <= 0.001 * max(vs) else "alta"
+
+
+def _da_pncp(meta: dict | None) -> dict:
+    """O que a contratação publicada diz, nos mesmos termos."""
+    c = (meta or {}).get("contratacao", meta or {})
+    out = {}
+    if c.get("valorTotalEstimado"):
+        out["valor_total"] = float(c["valorTotalEstimado"])
+    datas = [
+        str(c[k])[:10] for k in ("dataEncerramentoProposta", "dataAberturaProposta") if c.get(k)
+    ]
+    if datas:
+        out["sessao"] = datas
+    return out
+
+
+def contradicoes(docs: list[Documento], pncp: dict | None = None) -> list[dict]:
+    """Só a versão mais nova de cada documento entra: o que mudou entre versões é assunto de
+    `retificacao`. Um mesmo fato com valores diferentes. É sempre para revisar: pode ser contradição, ou
+    dois itens/lotes com condições próprias."""
+    from .retificacao import versoes
+
+    velhas = {a.nome for a, _ in versoes(docs)}
+    docs = [d for d in docs if d.nome not in velhas]
+    grupos: dict[str, list[Fato]] = {}
+    for f in extrair(docs):
+        grupos.setdefault(f.fato, []).append(f)
+    oficial = _da_pncp(pncp)
+    out = []
+    for k, fs in grupos.items():
+        valores: list[tuple[object, list[Fato]]] = []
+        for f in fs:
+            for v, lista in valores:
+                if _igual(v, f.valor):
+                    lista.append(f)
+                    break
+            else:
+                valores.append((f.valor, [f]))
+        difere = None
+        if k in oficial:
+            pub = oficial[k]
+            if not any(
+                v in pub if isinstance(pub, list) else abs(v - pub) < 0.005 for v, _ in valores
+            ):
+                difere = pub
+            # parcelas (por dotação, por lote) que somam o total publicado não se contradizem
+            if (
+                k == "valor_total"
+                and len(valores) > 1
+                and abs(sum(v for v, _ in valores) - pub) < 0.005
+            ):
+                continue
+        if k == "valor_total":
+            valores = _sem_parcelas(valores)
+        if len(valores) < 2 and difere is None:
+            continue
+        out.append(
+            {
+                "fato": k, "nome": FATOS[k][0], "situacao": "revisar",
+                "valores": [
+                    {"valor": v, "fontes": [f.clausula.citar(f.clausula.texto[:300]) for f in fl[:4]]}
+                    for v, fl in valores
+                ],
+                "pncp": difere,
+                "gravidade": _gravidade(valores, difere),
+                "entre_documentos": len({f.clausula.doc for f in fs}) > 1 and len(valores) > 1,
+            }
+        )  # fmt: skip
+    return sorted(out, key=lambda a: a["gravidade"] == "baixa")
+
+
+MODELO = re.compile(
+    r"\[(?:indicar|inserir|preencher|descrever|informar|citar|especificar)[^\]]{0,120}\]|\((?:descri[cç][aã]o do objeto|indicar [^)]{3,60})\)",
+    re.IGNORECASE,
+)
+
+
+def campos_em_branco(docs: list[Documento]) -> list[dict]:
+    """Instrução de modelo que foi publicada sem preencher ("[indicar o prazo]") no edital ou
+    no termo de referência. Minutas têm lacunas de propósito e ficam de fora."""
+    return [
+        {"campo": m.group(0), "situacao": "revisar", "fonte": c.citar(c.texto[:300])}
+        for d in docs
+        if d.tipo in ("edital", "termo_referencia") and not d.igual_a
+        for c in d.clausulas
+        if (m := MODELO.search(c.texto))
+        and not re.search(r"minuta|modelo|declara|\bata\b|contrato", dobrar(c.secao))
+        # opção não marcada de formulário e qualificação das partes, que se preenche na assinatura
+        and not re.search(
+            r"[☐□]|(?i:especificar:|x{3}|n{4}|neste ato representad|domic[ií]lio na|contrato n)",
+            c.texto,
+        )
+    ]
+
+
+# "16.11.3. Anexo III – Minuta de Ata de Registro de Preços": número e título, numa lista
+ANEXO = re.compile(
+    r"\banexo ([ivxl]{1,6}|\d{1,2}) ?[-–—:.)] ?([a-z][^;]{5,90}?)(?=;|\(|\.(?: |$)| anexo |$)"
+)
+TIPO_DO_TITULO = {
+    "termo de referencia": "termo_referencia", "projeto basico": "termo_referencia", "estudo tecnico": "etp",
+    "contrato": "minuta_contrato", "registro de precos": "minuta_arp",
+}  # fmt: skip
+VAZIAS = {
+    "de",
+    "da",
+    "do",
+    "das",
+    "dos",
+    "e",
+    "a",
+    "o",
+    "para",
+    "modelo",
+    "minuta",
+    "copia",
+    "com",
+    "em",
+    "no",
+    "na",
+}
+
+
+def anexos_ausentes(docs: list[Documento]) -> list[dict]:
+    """Anexos que o edital lista, com número e título, e cujo título não abre nenhum trecho
+    nem dá nome a nenhum arquivo do pacote. Citação sem título não gera alerta."""
+    romano = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8, "ix": 9, "x": 10,
+              "xi": 11, "xii": 12, "xiii": 13, "xiv": 14, "xv": 15, "xvi": 16, "xvii": 17, "xviii": 18}  # fmt: skip
+    palavras = lambda t: [w for w in re.findall(r"[a-z]{2,}", t) if w not in VAZIAS]
+    listados: dict[int, tuple[str, Clausula]] = {}
+    aberturas: list[tuple[str, int, set[str]]] = []
+    titulos: list[
+        tuple[str, int, int]
+    ] = []  # "ANEXO IV" no começo de um trecho, ou no nome do arquivo
+    for d in docs:
+        nome = dobrar(d.nome).replace("_", " ").replace("-", " ")
+        aberturas.append((d.nome, 0, set(palavras(nome))))
+        titulos += [
+            (d.nome, 0, int(n) if n.isdigit() else romano.get(n, 0))
+            for n in re.findall(r"\banexo ([ivxl]{1,6}|\d{1,2})\b", nome)
+        ]
+        for c in d.clausulas:
+            t = dobrar(c.texto)
+            aberturas.append((d.nome, c.pagina, set(palavras(t[:140]))))
+            if m := re.search(
+                r"^\W*anexo ([ivxl]{1,6}|\d{1,2})\b(?! (?:d[aeo]|deste|desta)\b)|(?<!no )(?<!do )(?<!conforme )(?<!\()\banexo ([ivxl]{1,6}|\d{1,2})$",
+                t,
+            ):
+                n = m.group(1) or m.group(2)
+                titulos.append((d.nome, c.pagina, int(n) if n.isdigit() else romano.get(n, 0)))
+            if re.match(r"\W*termo de referencia\b", t):
+                titulos += [
+                    (d.nome, c.pagina, k)
+                    for k, (nome_k, _) in listados.items()
+                    if nome_k.startswith("termo de referencia")
+                ]
+            if (
+                c.confiavel
+                and d.tipo == "edital"
+                and not d.igual_a
+                and "instrucao normativa" not in t
+            ):
+                for n, titulo in ANEXO.findall(t):
+                    k = int(n) if n.isdigit() else romano.get(n)
+                    if k and palavras(titulo):
+                        listados.setdefault(k, (titulo.strip(), c))
+    tipos = {d.tipo for d in docs}
+    # página com um anexo só é o próprio anexo (título); a lista traz dois ou mais
+    paginas = [(c.doc, c.pagina) for _, c in listados.values()]
+    listas = {p for p in paginas if paginas.count(p) > 1}
+    listados = {k: v for k, v in listados.items() if (v[1].doc, v[1].pagina) in listas}
+    out = []
+    for k, (titulo, c) in sorted(listados.items()):
+        chave = set(palavras(titulo)[:3])
+        if any(
+            x in titulo.replace("termo referencia", "termo de referencia") and y in tipos
+            for x, y in TIPO_DO_TITULO.items()
+        ):
+            continue
+        # a própria lista (e a página seguinte, se ela continua) não conta como presença
+        if any(n == k and (doc, pg) not in listas for doc, pg, n in titulos):
+            continue
+        if any(chave <= w for doc, pg, w in aberturas if (doc, pg) not in listas):
+            continue
+        out.append({"anexo": k, "titulo": titulo, "situacao": "revisar", "citado_em": c.citar()})
+    return out

@@ -1,0 +1,39 @@
+  A MAIS  0 165 ato_constitutivo | 11.2 Para fins de habilitação jurídica, o Pregoeiro verificará a compatibilidade entre o objeto do certame e as atividades previstas como “o
+  A MAIS  2 346 fazenda_federal | 1. As empresas que se utilizam do Sistema Público de Escrituração Digital – SPED, deverão comprovar a Escrituração Contábil Digital – ECD po
+  A MAIS  2 349 balanco | a) Comprovação de Patrimônio Líquido no valor mínimo de 10% (dez por cento) do valor da proposta do licitante vencedor, devidamente registra
+  NÃO CHEGA 2 344 | Due Diligence e deverá apresentar o Questionário de Due Diligence respondido, conforme modelo previsto no Anexo VII, sob pena de inabilitaçã
+  OMITIDA 5 392 indices | b.5) Comprobatório da boa situação financeira, comprovada através da aferição dos índices: Liquidez Geral (LG), Liquidez Corrente (LC) e Sol
+  OMITIDA 5 410 balanco | ^● As sociedades regidas pela Lei nº 6.404/76 (sociedades anônimas), deverão apresentar o Balanço
+  A MAIS  5 386 fazenda_federal | e) Certidão Negativa de Débitos Trabalhistas – CNDT, instituída pela Lei Federal nº 12.440/11, podendo ser retirada através do site:www.tst.
+  NÃO CHEGA 5 405 | ^● Empresas OPTANTES pelo regime de tributação do Simples Nacional devem apresentar o Compro-
+  NÃO CHEGA 5 410 | ^● As sociedades regidas pela Lei nº 6.404/76 (sociedades anônimas), deverão apresentar o Balanço
+  OMITIDA 6 253 fazenda_municipal | sede da licitante, ou outra equivalente e municipal, na forma da lei;
+  NÃO CHEGA 6 253 | sede da licitante, ou outra equivalente e municipal, na forma da lei;
+  OMITIDA 7 265 ato_constitutivo | c) Microempreendedor Individual - MEI: Certificado da Condição de Microempreendedor Individual
+  A MAIS  7 322 atestado | atestados, apresentando, quando solicitado pela Administração, cópia do contrato que deu suporte à contratação, endereço atual do Contratant
+  NÃO CHEGA 7 265 | c) Microempreendedor Individual - MEI: Certificado da Condição de Microempreendedor Individual
+  OMITIDA 9 200 licenca | 8.4.1. Apresentação de Termo de Autorização do Serviço Móvel Pessoal celebrado entre a operadora de telefonia e a Agência Nacional de Teleco
+  A MAIS  9 195 falencia | 8.3.1.2. O mero despacho de processamento do pedido de recuperação judicial, com base no art. 52 da Lei nº 11.101/2005, não demonstra que a 
+  A MAIS  9 197 falencia | 8.3.1.3. A empresa em recuperação judicial com plano de recuperação acolhido, como qualquer Proponente, deve demonstrar os demais requisitos
+  NÃO CHEGA 9 200 | 8.4.1. Apresentação de Termo de Autorização do Serviço Móvel Pessoal celebrado entre a operadora de telefonia e a Agência Nacional de Teleco
+  OMITIDA 10 194 ato_constitutivo | c) Documentos de eleição ou designação dos atuais administradores, tratando-se de sociedades empresárias ou cooperativas;
+  OMITIDA 10 198 licenca | f.1) Tratando-se o objeto pretendido, de item integrante da PRT SVS/MS 344/1998 - Regulamento Técnico sobre substâncias e medicamentos sujei
+  OMITIDA 10 224 balanco | b.2.3) Para as empresas obrigadas a adotar, ou que optaram por utilizar, a Escrituração Contábil Digital (ECD) deverão apresentar a impressã
+  OMITIDA 10 239 idoneidade | c) Declaração de que a licitante não possui sanções vigentes previstas no inciso III do art. 156 da Lei Federal nº 14.133/21, no âmbito da A
+  OMITIDA 10 241 me_epp | d) | Em se tratando de ME | e EPP, declaração de observância e
+  A MAIS  10 221 balanco | b.2) Serão considerados o Balanço Patrimonial e Demonstrações Contábeis assim apresentados:
+  NÃO CHEGA 10 194 | c) Documentos de eleição ou designação dos atuais administradores, tratando-se de sociedades empresárias ou cooperativas;
+  NÃO CHEGA 10 198 | f.1) Tratando-se o objeto pretendido, de item integrante da PRT SVS/MS 344/1998 - Regulamento Técnico sobre substâncias e medicamentos sujei
+  NÃO CHEGA 10 224 | b.2.3) Para as empresas obrigadas a adotar, ou que optaram por utilizar, a Escrituração Contábil Digital (ECD) deverão apresentar a impressã
+  NÃO CHEGA 10 239 | c) Declaração de que a licitante não possui sanções vigentes previstas no inciso III do art. 156 da Lei Federal nº 14.133/21, no âmbito da A
+  NÃO CHEGA 10 241 | d) | Em se tratando de ME | e EPP, declaração de observância e
+  OMITIDA 11 246 ato_constitutivo | 8.6.3. Microempreendedor Individual - MEI: Certificado da Condição de
+  OMITIDA 11 249 ato_constitutivo | 8.6.4. Sociedade empresária, sociedade limitada unipessoal – SLU ou sociedade
+  OMITIDA 11 251 ato_constitutivo | 8.6.5. Sociedade empresária estrangeira: portaria de autorização de funcionamento no
+  NÃO CHEGA 11 246 | 8.6.3. Microempreendedor Individual - MEI: Certificado da Condição de
+  A MAIS  13 1048 reserva_cargos | l. Cumprir durante todo o período de execução do contrato a reserva de cargos para pessoa com deficiência, reabilitado da Previdência Social
+cláusula com exigência chega à pessoa (qualquer tipo): 235/247 = 0.951  IC95 (0.917, 0.982)
+recall (exigido ou revisar), por cláusula: 238/251 = 0.948  IC95 (0.908, 0.984)
+recall só exigido: 229/251 = 0.912  IC95 (0.864, 0.962)
+precisão do exigido: 229/238 = 0.962  IC95 (0.938, 0.984)
+recall por tipo de documento: 167/171 = 0.977  IC95 (0.959, 0.994)

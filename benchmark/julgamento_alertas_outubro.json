@@ -1,0 +1,8 @@
+{
+ "criterio": "o mesmo de dezembro: os documentos do processo, ou o documento e o PNCP, dizem mesmo valores diferentes para o mesmo fato. Julgado por IA; precisa de revisão humana.",
+ "versao_das_regras": "a anterior à correção de lotes, prorrogação e prazo de esclarecimento",
+ "processos": 45, "alertas": 21,
+ "procedem": [1, 2, 3, 6, 10, 12, 15, 16, 18, 21],
+ "ruido": [4, 5, 7, 8, 9, 11, 13, 14, 17, 19, 20],
+ "procedem_mas_sao_centavos_ou_arredondamento": [10, 16, 18, 21]
+}
