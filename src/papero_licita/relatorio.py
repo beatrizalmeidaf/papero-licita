@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import textwrap
 
 from . import fatos, retificacao
 from .habilitacao import TIPOS, Resultado, analisar
@@ -21,7 +22,7 @@ def contratacao(pncp: dict | None) -> dict:
     if not c:
         return {}
     return {
-        "objeto": " ".join(str(c.get("objetoCompra") or "").split())[:300],
+        "objeto": textwrap.shorten(str(c.get("objetoCompra") or ""), 300, placeholder="…"),
         "orgao": (c.get("orgaoEntidade") or {}).get("razaoSocial") or "",
         "local": "/".join(filter(None, ((c.get("unidadeOrgao") or {}).get(k) for k in ("municipioNome", "ufSigla")))),
         "numero": c.get("numeroCompra") or "", "modalidade": c.get("modalidadeNome") or "",

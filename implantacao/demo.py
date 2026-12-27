@@ -13,7 +13,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from papero_licita.relatorio import markdown
+from papero_licita.relatorio_pdf import pdf
 from papero_licita.web.config import _planos
 from papero_licita.web.fila import resumir, titulo
 
@@ -76,7 +76,7 @@ def main(pacote: str, destino: str, base: str = "/papero-licita") -> None:
     analise = {"id": "exemplo", "nome": titulo(rel), "criado": 0, "estado": "pronta", "erro": "", "resumo": resumir(rel), "marcas": {}}  # fmt: skip
     for n, x in (("eu", eu), ("analise", analise), ("relatorio", rel)):
         (ex / f"{n}.json").write_text(json.dumps(x, ensure_ascii=False), encoding="utf-8")
-    (ex / "relatorio.md").write_text(markdown(rel), encoding="utf-8")
+    (ex / "relatorio.pdf").write_bytes(pdf(rel))
 
     js = (TELAS / "app.js").read_text(encoding="utf-8")
     js = js.replace("location.pathname", "caminho()")

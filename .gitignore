@@ -8,3 +8,4 @@ __pycache__/
 dist/
 dados_web/
 implantacao/.env
+implantacao/teste/tmp/

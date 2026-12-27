@@ -65,6 +65,20 @@ def analisar(c, dados=None, nome="edital.pdf"):
     raise AssertionError("não terminou")
 
 
+def test_relatorio_vai_so_para_o_email_da_conta(site, monkeypatch):
+    enviados = []
+    monkeypatch.setattr(correio, "_enviar", lambda cfg, email, m, resumo: enviados.append((email, m)))
+    entrar(site)
+    _, a = analisar(site)
+    site.app_.state.banco.estado(a["id"], "pronta", nome="Compra\nBcc: x@y.z", resumo={})
+    r = site.post(f"/api/analises/{a['id']}/email", json={"email": "outro@empresa.com.br"})
+    assert r.json() == {"email": "ana@empresa.com.br"}
+    email, m = enviados[0]
+    assert email == "ana@empresa.com.br" and m["Bcc"] is None
+    anexo = next(m.iter_attachments())
+    assert anexo.get_content_type() == "application/pdf" and anexo.get_content()[:5] == b"%PDF-"
+
+
 def test_llm_so_roda_no_plano_que_inclui(site, monkeypatch):
     fila, pedidos = site.app_.state.fila, []
     site.cfg.llm, site.cfg.modelo = "http://127.0.0.1:9", "m"
@@ -123,8 +137,12 @@ def test_analise_completa_so_para_o_dono_e_limite_do_teste(site):
     site.put(f"/api/analises/{a['id']}/marcas", json={"fgts": True, "inventado": True})
     assert site.get(f"/api/analises/{a['id']}").json()["marcas"] == {"fgts": True}
 
+    r = site.get(f"/api/analises/{a['id']}/relatorio.pdf")
+    assert r.status_code == 200 and r.content[:5] == b"%PDF-"
+
     entrar(site, "bia@outra.com.br")
-    for rota in ("", "/relatorio", "/relatorio.md", "/pdf?nome=x", "/folha?nome=x&p=1"):
+    assert site.post(f"/api/analises/{a['id']}/email").status_code == 404
+    for rota in ("", "/relatorio", "/relatorio.pdf", "/pdf?nome=x", "/folha?nome=x&p=1"):
         assert site.get(f"/api/analises/{a['id']}{rota}").status_code == 404
     assert site.delete(f"/api/analises/{a['id']}").status_code == 404
 

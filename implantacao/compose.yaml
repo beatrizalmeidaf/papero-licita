@@ -2,7 +2,7 @@ services:
   app:
     build: ..
     restart: unless-stopped
-    env_file: .env
+    env_file: ${PAPERO_ENV:-.env}
     environment:
       # só o Caddy, nesta rede interna, chega ao app: o IP que ele informa é o da pessoa
       FORWARDED_ALLOW_IPS: "*"

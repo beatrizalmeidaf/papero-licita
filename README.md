@@ -80,7 +80,7 @@ git clone https://github.com/beatrizalmeidaf/papero-licita && cd papero-licita
 pip install -e ".[web]"
 
 papero-licita interface                              # no navegador, só neste computador
-papero-licita auditar PASTA_OU_ZIP -o relatorio.md   # no terminal; também .json
+papero-licita auditar PASTA_OU_ZIP -o relatorio.pdf  # no terminal; também .md e .json
 papero-licita auditar PASTA --llm URL --modelo NOME   # com revisão por IA
 ```
 

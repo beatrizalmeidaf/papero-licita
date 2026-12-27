@@ -19,7 +19,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("auditar", help="audita o pacote completo de uma licitação")
     a.add_argument("pacote", type=Path)
-    a.add_argument("-o", "--saida", type=Path, default=Path("relatorio.md"), help=".md ou .json")
+    a.add_argument("-o", "--saida", type=Path, default=Path("relatorio.md"), help=".pdf, .md ou .json")
     a.add_argument(
         "--pncp", type=Path, help="JSON da contratação no PNCP (padrão: processo.json do pacote)"
     )
@@ -63,12 +63,13 @@ def main(argv: list[str] | None = None) -> int:
     rel = montar(docs, pncp, r)
     if n.llm:
         print("filtro de alertas:", filtrar_alertas(rel["contradicoes"], n.llm, n.modelo))
-    n.saida.write_text(
-        json.dumps(rel, ensure_ascii=False, indent=1, default=str)
-        if n.saida.suffix == ".json"
-        else markdown(rel),
-        encoding="utf-8",
-    )
+    texto = json.dumps(rel, ensure_ascii=False, indent=1, default=str)
+    if n.saida.suffix == ".pdf":
+        from .relatorio_pdf import pdf
+
+        n.saida.write_bytes(pdf(json.loads(texto)))
+    else:
+        n.saida.write_text(texto if n.saida.suffix == ".json" else markdown(rel), encoding="utf-8")
     print(
         f"{n.saida}: {len(docs)} arquivos, {sum(e['situacao'] == 'exigido' for e in rel['exigencias'])} exigências, "
         f"{len(rel['contradicoes'])} possíveis contradições, {len(rel['retificacoes'])} comparações de versão, "

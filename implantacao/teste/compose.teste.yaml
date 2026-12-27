@@ -1,0 +1,15 @@
+# Servidor de e-mail falso, com TLS, para testar sem mandar nada a ninguém.
+services:
+  app:
+    environment:
+      SSL_CERT_FILE: /certo/correio.pem
+    volumes: ["./teste/tmp/correio.pem:/certo/correio.pem:ro"]
+    depends_on: [correio]
+  correio:
+    image: axllent/mailpit:latest
+    environment:
+      MP_SMTP_TLS_CERT: /certo/correio.pem
+      MP_SMTP_TLS_KEY: /certo/correio.key
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+    volumes: ["./teste/tmp:/certo:ro"]
+    ports: ["127.0.0.1:8025:8025"]

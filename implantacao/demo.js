@@ -6,7 +6,7 @@ const comBase=u=>u.startsWith('/')&&!u.startsWith(BASE+'/')?BASE+u:u;
 const caminho=()=>location.pathname.slice(BASE.length).replace(/\/$/,'')||'/';
 function destino(u){
   if(!u.startsWith('/'))return u;
-  if(u.startsWith('/api/analises/exemplo/relatorio.md'))return BASE+'/exemplo/relatorio.md';
+  if(u.startsWith('/api/analises/exemplo/relatorio.pdf'))return BASE+'/exemplo/relatorio.pdf';
   if(u.startsWith('/api/analises/exemplo/pdf'))return PNCP;
   if(u.startsWith('/api/analises/exemplo/folha')){const q=new URLSearchParams(u.split('?')[1]),c=q.get('caixa');return`${BASE}/exemplo/folhas/${DOCS.indexOf(q.get('nome'))}-${q.get('p')}.webp${c?'#'+c:''}`}
   return comBase(u)}

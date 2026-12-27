@@ -12,11 +12,11 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from .. import pncp
-from ..relatorio import markdown
+from ..relatorio_pdf import pdf as montar_pdf
 from . import correio
 from .banco import Banco, SemSaldo, email_valido
 from .config import Config
@@ -307,10 +307,25 @@ def criar_app(cfg: Config) -> FastAPI:
     def relatorio(a: dict = Depends(visivel)):
         return FileResponse(_relatorio(a), media_type="application/json")
 
-    @app.get("/api/analises/{i}/relatorio.md")
-    def relatorio_md(a: dict = Depends(visivel)):
-        texto = markdown(json.loads(_relatorio(a).read_text(encoding="utf-8")))
-        return PlainTextResponse(texto, media_type="text/markdown", headers={"Content-Disposition": 'attachment; filename="auditoria.md"'})  # fmt: skip
+    def _pdf_pronto(a: dict) -> bytes:
+        return montar_pdf(json.loads(_relatorio(a).read_text(encoding="utf-8")), json.loads(a["marcas"]))
+
+    @app.get("/api/analises/{i}/relatorio.pdf")
+    def relatorio_pdf(req: Request, a: dict = Depends(visivel)):
+        freia("relatorio:" + req.client.host, 30, 600)
+        return Response(_pdf_pronto(a), media_type="application/pdf", headers={"Content-Disposition": 'attachment; filename="relatorio.pdf"'})  # fmt: skip
+
+    @app.post("/api/analises/{i}/email")
+    def relatorio_por_email(a: dict = Depends(minha), u: dict = Depends(pessoa)):
+        # só para o e-mail da conta, que o código de entrada já confirmou
+        if cfg.local:
+            raise HTTPException(400, "não há e-mail neste modo")
+        freia(f"envio:{u['id']}", 10, 3600)
+        try:
+            correio.enviar_relatorio(cfg, u["email"], a["nome"], _pdf_pronto(a))
+        except OSError as e:
+            raise HTTPException(502, "não consegui enviar o e-mail; tente de novo") from e
+        return {"email": u["email"]}
 
     def _pdf(a: dict, nome: str) -> str:
         _relatorio(a)
