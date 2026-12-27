@@ -59,8 +59,8 @@ progress{accent-color:var(--ac);height:.5rem;width:7rem}
 .abas button:focus-visible{outline-offset:-3px}
 .divide{display:grid;gap:1.5rem;align-items:start}.divide.aberta{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}
 .grupo{background:var(--sup);border:1px solid var(--linha);border-radius:10px;overflow:hidden}
-.doc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.2rem .85rem;padding:.9rem 1.1rem;border-top:1px solid var(--linha)}.doc:first-child{border:0}.doc.sem{grid-template-columns:minmax(0,1fr)}
-.doc>input{width:1.35rem;height:1.35rem;margin:.1rem 0 0;accent-color:var(--ac);cursor:pointer}.doc>label{font-weight:600;cursor:pointer}.doc>.corpo{grid-column:-2/-1;display:grid;gap:.5rem;min-width:0}.doc.feito>label{color:var(--fraco);text-decoration:line-through}
+.doc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.2rem .85rem;padding:.9rem 1.1rem;border-top:1px solid var(--linha)}.doc:first-child{border:0}.doc.sem{grid-template-columns:minmax(0,1fr)}
+.tenho{display:flex;align-items:center;gap:.45rem;font-size:.9rem;cursor:pointer;border:1px solid var(--linha);border-radius:999px;padding:.25rem .75rem .25rem .55rem;white-space:nowrap;align-self:start}.tenho:hover{border-color:var(--ac)}.tenho input{width:1.1rem;height:1.1rem;margin:0;accent-color:var(--ac);cursor:pointer}.doc>.nome{min-width:0}.doc>.corpo{grid-column:1/-1;display:grid;gap:.5rem;min-width:0}.doc.feito .tenho{background:var(--ac-f);border-color:var(--ac);font-weight:600}.doc.feito>.nome{color:var(--fraco)}
 .fonte{display:grid;gap:.1rem;overflow-wrap:anywhere}.fonte .cita{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.fonte.vendo{box-shadow:-4px 0 0 var(--marca);padding-left:.6rem}
 .valor{font-weight:600;font-variant-numeric:tabular-nums}
 #ver{position:sticky;top:4.2rem;height:calc(100vh - 5rem);display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);background:var(--sup);border:1px solid var(--linha);border-radius:10px;overflow:hidden;min-width:0}

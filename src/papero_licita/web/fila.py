@@ -13,7 +13,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .. import pncp
+from .. import ocr, pncp
 from .banco import Banco
 from .config import Config
 
@@ -79,6 +79,8 @@ class Fila:
             if baixar and not pncp.baixar(a["endereco"], pacote, self.cfg.max_pacote):
                 raise ValueError("essa contratação não tem arquivos publicados")
             args = ["papero_licita.cli", "auditar", str(pacote), "-o", str(saida)]
+            if self.cfg.ocr_paginas and ocr.disponivel():
+                args += ["--ocr", str(self.cfg.ocr_paginas)]
             if self.cfg.llm and self.banco.com_llm(a):
                 args += ["--llm", self.cfg.llm, "--modelo", self.cfg.modelo]
             r = self._roda(args, self.cfg.tempo_maximo)
@@ -89,7 +91,7 @@ class Fila:
                 raise ValueError("não consegui ler este pacote")
             rel = json.loads(saida.read_text(encoding="utf-8"))
             if not any(d["clausulas"] for d in rel["documentos"]):
-                raise ValueError("nenhum arquivo tinha texto legível; se for digitalizado, é preciso OCR")  # fmt: skip
+                raise ValueError("nenhum arquivo tinha texto legível")  # fmt: skip
             self.banco.estado(i, "pronta", nome=titulo(rel), resumo=resumir(rel))
         except subprocess.TimeoutExpired:
             self.banco.estado(i, "falhou", "o pacote passou do tempo limite de leitura")
@@ -117,6 +119,17 @@ class Fila:
             if r.returncode:
                 return None
         return png
+
+    def marcado(self, i: str) -> Path | None:
+        pasta = self.pasta(i)
+        achou = lambda: next((p for p in (pasta / "marcado.pdf", pasta / "marcado.zip") if p.exists()), None)
+        if not achou():
+            with self.folhas:
+                try:
+                    self._roda(["papero_licita.web.folha", "marcar", str(pasta / "pdf"), str(pasta / "relatorio.json"), str(pasta)], 90)  # fmt: skip
+                except subprocess.TimeoutExpired:
+                    return None
+        return achou()
 
     def remover(self, i: str) -> None:
         self.banco.apagar(i)

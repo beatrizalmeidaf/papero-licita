@@ -23,7 +23,8 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument(
         "--pncp", type=Path, help="JSON da contratação no PNCP (padrão: processo.json do pacote)"
     )
-    a.add_argument("--ocr", action="store_true", help="OCR das páginas digitalizadas (Tesseract)")
+    a.add_argument("--ocr", nargs="?", type=int, const=400, default=0, metavar="PÁGINAS",
+                   help="OCR das páginas digitalizadas (Tesseract), até este número (padrão: 400)")  # fmt: skip
     a.add_argument(
         "--llm",
         metavar="URL",

@@ -5,13 +5,14 @@ const comBase=u=>u.startsWith('/')&&!u.startsWith(BASE+'/')?BASE+u:u;
 const caminho=()=>location.pathname.slice(BASE.length).replace(/\/$/,'')||'/';
 function destino(u){
   if(!u.startsWith('/'))return u;
-  const m=u.match(/^\/api\/analises\/([\w-]+)\/(relatorio\.pdf|pdf|folha)/),e=m&&EXEMPLOS[m[1]];
+  const m=u.match(/^\/api\/analises\/([\w-]+)\/(relatorio\.pdf|marcado|pdf|folha)/),e=m&&EXEMPLOS[m[1]];
   if(e&&m[2]==='relatorio.pdf')return`${BASE}/dados/${m[1]}/relatorio.pdf`;
+  if(e&&m[2]==='marcado')return`${BASE}/dados/${m[1]}/${e.marcado}`;
   if(e&&m[2]==='pdf')return e.pncp;
   if(e){const q=new URLSearchParams(u.split('?')[1]),c=q.get('caixa');return`${BASE}/dados/${m[1]}/folhas/${e.docs.indexOf(q.get('nome'))}-${q.get('p')}.webp${c?'#'+c:''}`}
   return comBase(u)}
 const poe=Element.prototype.setAttribute;
-Element.prototype.setAttribute=function(k,v){return poe.call(this,k,['href','src','srcset'].includes(k)?destino(String(v)):v)};
+Element.prototype.setAttribute=function(k,v){if(k==='download'&&!v&&this.getAttribute(k))return;if(k==='href'&&/\/marcado$/.test(v))poe.call(this,'download',destino(String(v)).split('/').pop().replace('marcado','edital-marcado'));return poe.call(this,k,['href','src','srcset'].includes(k)?destino(String(v)):v)};
 Object.defineProperty(HTMLAnchorElement.prototype,'href',{configurable:true,get(){return new URL(this.getAttribute('href'),location.href).href},set(v){this.setAttribute('href',v)}});
 const empurra=history.pushState.bind(history);history.pushState=(a,b,u)=>empurra(a,b,comBase(u));
 const busca=window.fetch.bind(window);

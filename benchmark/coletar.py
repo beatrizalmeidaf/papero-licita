@@ -2,7 +2,8 @@
 
 python coletar.py DESTINO --de 20261101 --ate 20261130 --n 60 [--modalidade 6]
 
-Modalidades do PNCP: 4 concorrência eletrônica, 5 concorrência presencial, 6 pregão eletrônico,
+Modalidades do PNCP: 1 leilão eletrônico, 2 diálogo competitivo, 3 concurso, 9 inexigibilidade,
+10 manifestação de interesse, 11 pré-qualificação, 13 leilão presencial, 4 concorrência eletrônica, 5 concorrência presencial, 6 pregão eletrônico,
 7 pregão presencial, 8 dispensa (só com aviso, em que há disputa), 12 credenciamento.
 """
 import argparse, json, re, time
@@ -13,6 +14,7 @@ import requests
 C = "https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao"
 A = "https://pncp.gov.br/api/pncp/v1/orgaos/{}/compras/{}/{}/arquivos"
 MAX = 40_000_000
+INSTRUMENTO = {8: (2,), 2: (1, 2, 3, 4), 9: (1, 2, 3, 4), 10: (1, 2, 3, 4)}  # 1 edital, 2 aviso, 3 ato que autoriza a contratação direta
 
 def get(url, **k):
     for i in range(3):
@@ -59,7 +61,7 @@ if __name__ == "__main__":
         por, sel = {}, []
         for c in cs:  # no máximo 1 por órgão, alternando as esferas
             o = c["orgaoEntidade"]
-            if o["cnpj"] in por or c["tipoInstrumentoConvocatorioCodigo"] != (2 if a.modalidade == 8 else 1): continue
+            if o["cnpj"] in por or c["tipoInstrumentoConvocatorioCodigo"] not in INSTRUMENTO.get(a.modalidade, (1,)): continue
             por[o["cnpj"]] = 1; sel.append(c)
         esf = {}
         for c in sel: esf.setdefault(c["orgaoEntidade"]["esferaId"], []).append(c)

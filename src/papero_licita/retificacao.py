@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
+from dataclasses import replace
 from difflib import SequenceMatcher
 
-from .fatos import FATOS, VETOS
+from .fatos import FATOS, VETOS, extrair
 from .fatos import PADROES as FATO
-from .habilitacao import FORTE
+from .habilitacao import FORTE, analisar
 from .habilitacao import PADROES as HAB
 from .modelo import Clausula, Documento, dobrar
 
@@ -59,8 +60,49 @@ def _afeta(texto_antes: str, texto_depois: str) -> list[str]:
     return sorted(set(out))
 
 
+def _de_imagem(d: Documento) -> bool:
+    return sum(bool(c.ocr) for c in d.clausulas) > 0.2 * len(d.clausulas)
+
+
+def _so_fatos(antes: Documento, depois: Documento) -> dict:
+    """Uma das versões é digitalizada. Letra trocada pelo OCR faria cada cláusula parecer alterada:
+    aqui só se comparam os valores, prazos e datas e os tipos de documento exigidos."""
+    lados, cita = [], []
+    for d in (antes, depois):
+        achado: dict[str, dict] = {}
+        for f in extrair([replace(d, igual_a="")]):
+            achado.setdefault("fato:" + f.fato, {}).setdefault(str(f.valor), (f.clausula, f.janela(300)))
+        ex = analisar([d]).exigencias
+        cita.append({"habilitacao:" + e.tipo for e in ex})
+        for e in ex:
+            if e.situacao == "exigido" and e.tipo not in ("outro_documento", "sicaf"):
+                achado.setdefault("habilitacao:" + e.tipo, {}).setdefault("", (e.clausula, e.trecho))
+        lados.append(achado)
+    out, iguais = [], 0
+    for k in dict.fromkeys([*lados[0], *lados[1]]):
+        a, b = (x.get(k, {}) for x in lados)
+        iguais += len(a.keys() & b.keys())
+        if k in cita[0] and k in cita[1]:
+            continue  # nos dois; num deles sem clareza
+        sai, entra = ([v for n, v in x.items() if n not in y] for x, y in ((a, b), (b, a)))
+        # o mesmo valor está nos dois e um deles o repete com outro: não há como dizer que mudou
+        if a.keys() & b.keys() and not (sai and entra):
+            continue
+        for n in range(max(len(sai), len(entra))):
+            x, y = (v[n] if n < len(v) else None for v in (sai, entra))
+            out.append({"mudanca": "alterada" if x and y else "removida" if x else "incluida",
+                        "antes": x and x[0].citar(x[1]), "depois": y and y[0].citar(y[1]), "afeta": [k],
+                        "_ab": (x and x[0].id, y and y[0].id)})  # fmt: skip
+    return {
+        "antes": antes.nome, "depois": depois.nome, "iguais": iguais, "parcial": False, "mudancas": out,
+        "relevantes": len(out), "inseguras": sorted({*antes.inseguras, *depois.inseguras}), "por_imagem": True,
+    }  # fmt: skip
+
+
 def comparar(antes: Documento, depois: Documento) -> dict:
     """Pareia as cláusulas iguais (fora a numeração), depois as parecidas; o resto entrou ou saiu."""
+    if _de_imagem(antes) or _de_imagem(depois):
+        return _so_fatos(antes, depois)
     A = [c for c in antes.clausulas if _chave(c)]
     B = [c for c in depois.clausulas if _chave(c)]
     ka, kb = [_chave(c) for c in A], [_chave(c) for c in B]

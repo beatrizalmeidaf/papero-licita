@@ -46,10 +46,11 @@ def exemplo(pacote: Path, id_: str, ex: Path) -> dict:
     py = [sys.executable, "-m"]
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
-        subprocess.run([*py, "papero_licita.cli", "auditar", str(pacote), "-o", str(tmp / "r.json")], check=True)
+        subprocess.run([*py, "papero_licita.cli", "auditar", str(pacote), "-o", str(tmp / "r.json"), "--ocr"], check=True)
         subprocess.run([*py, "papero_licita.web.folha", "separar", str(pacote), str(tmp / "pdf")], check=True)
         rel = json.loads((tmp / "r.json").read_text(encoding="utf-8"))
         indice = json.loads((tmp / "pdf" / "indice.json").read_text(encoding="utf-8"))
+        subprocess.run([*py, "papero_licita.web.folha", "marcar", str(tmp / "pdf"), str(tmp / "r.json"), str(ex)], check=True)
         docs = sorted({f[0] for f in fontes(rel) if f[0] in indice})
         paginas = {d["nome"]: d["paginas"] for d in rel["documentos"]}
 
@@ -69,7 +70,7 @@ def exemplo(pacote: Path, id_: str, ex: Path) -> dict:
         (ex / f"{n}.json").write_text(json.dumps(x, ensure_ascii=False), encoding="utf-8")
     (ex / "relatorio.pdf").write_bytes(pdf(rel))
     pncp = f"https://pncp.gov.br/app/editais/{proc['orgaoEntidade']['cnpj']}/{proc['anoCompra']}/{proc['sequencialCompra']}"
-    return {"id": id_, "nome": titulo(rel), **resumir(rel), "docs": docs, "pncp": pncp}
+    return {"id": id_, "nome": titulo(rel), **resumir(rel), "docs": docs, "pncp": pncp, "marcado": next(ex.glob("marcado.*")).name}
 
 
 def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
@@ -80,7 +81,7 @@ def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
     with ThreadPoolExecutor(3) as varios:
         exemplos = list(varios.map(lambda x: exemplo(Path(x[1]), x[0], saida / "dados" / x[0]), zip(ids, pacotes)))
     eu = {
-        "local": False, "contato": "", "responsavel": "", "exemplos": exemplos, "llm": True, "max_mb": 200, "portal": False, "usuario": None,
+        "local": False, "contato": "", "responsavel": "", "exemplos": exemplos, "llm": True, "ocr": 400, "max_mb": 200, "portal": False, "usuario": None,
         "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "aberto": False, "llm": p.llm} for k, p in _planos().items()},
     }  # fmt: skip
     (saida / "dados" / "eu.json").write_text(json.dumps(eu, ensure_ascii=False), encoding="utf-8")
@@ -103,7 +104,7 @@ def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
     css += ".risco{position:absolute;background:#ffe65c;mix-blend-mode:multiply}\n"
     (saida / "app.css").write_text(css, encoding="utf-8")
     pag = (TELAS / "index.html").read_text(encoding="utf-8")
-    dados = html.escape(json.dumps({e["id"]: {"docs": e["docs"], "pncp": e["pncp"]} for e in exemplos}, ensure_ascii=False))
+    dados = html.escape(json.dumps({e["id"]: {k: e[k] for k in ("docs", "pncp", "marcado")} for e in exemplos}, ensure_ascii=False))
     pag = trocar(pag, '<html lang="pt-BR">', f'<html lang="pt-BR" data-base="{base}" data-exemplos="{dados}">')  # fmt: skip
     for a in ("icone.svg", "app.css", "app.js"):
         pag = trocar(pag, f'"/{a}"', f'"{base}/{a}"')

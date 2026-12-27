@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://beatrizalmeidaf.github.io/papero-licita/exemplos/"><b>▶ Ver 6 licitações analisadas</b></a>
+  <a href="https://beatrizalmeidaf.github.io/papero-licita/exemplos/"><b>▶ Ver 7 licitações analisadas</b></a>
   &nbsp;·&nbsp;
   <a href="https://beatrizalmeidaf.github.io/papero-licita/comparativo/"><b>Comparativo</b></a>
   &nbsp;·&nbsp;
@@ -35,10 +35,12 @@
 
 | | |
 |---|---|
-| **Documentos exigidos** | Lista de habilitação para ir marcando: jurídica, fiscal, econômica, técnica e declarações. |
+| **Documentos exigidos** | O que a empresa precisa apresentar: jurídico, fiscal, econômico, técnico e declarações. Você marca o que já tem e vê o que falta. |
+| **Regras da disputa** | Quem pode participar, visita, garantia, prazos de recurso, pagamento e multas. |
 | **O que mudou** | Saiu retificação? Prazo, data, valor e exigência que entrou, saiu ou mudou, lado a lado. |
 | **Valores que não batem** | Valor total, sessão, prazos e vigência comparados entre edital, anexos, minuta e PNCP. |
-| **Ler no original** | Páginas digitalizadas ou duvidosas, anexos que faltam e campos em branco. Nada some sem aviso. |
+| **Ler no original** | Páginas lidas de imagem ou duvidosas, anexos que faltam e campos em branco. Nada some sem aviso. |
+| **Para baixar** | Relatório em PDF, com o trecho embaixo de cada documento e caixas que dá para marcar. O próprio edital, com os trechos destacados. Planilha. |
 
 <p align="center">
   <a href="https://beatrizalmeidaf.github.io/papero-licita/a/exemplo-2/">
@@ -62,11 +64,11 @@ Listar os documentos com a página, outras ferramentas também fazem. Em cinco d
 
 O cruzamento entre edital, anexos e contrato também é raro: na [concorrência do exemplo](https://beatrizalmeidaf.github.io/papero-licita/a/exemplo/), o valor estimado é R$ 28.116.397,65 na página 2 e R$ 28.489.261,25 na página 18.
 
-O que ele **não** faz: procurar licitações, dar lances e, no site, ler página digitalizada. A tabela completa, com as fontes, está no [comparativo](https://beatrizalmeidaf.github.io/papero-licita/comparativo/). Não testamos os outros produtos; a comparação é do que cada um anuncia.
+O que ele **não** faz: procurar licitações e dar lances. A tabela completa, com as fontes, está no [comparativo](https://beatrizalmeidaf.github.io/papero-licita/comparativo/). Não testamos os outros produtos; a comparação é do que cada um anuncia.
 
 ## Onde foi testado
 
-Leu 496 licitações reais, de todos os estados. Metade fica pronta em até 3 s e 93% em até 10 s, num núcleo de processador.
+Leu 496 licitações reais, de todos os estados. Sem página escaneada, metade fica pronta em até 3 s, num núcleo de processador. Com a leitura das escaneadas ligada, metade fica pronta em até 5 s e 90% em até 42 s.
 
 | Modalidade | Tempo mediano |
 |---|---|
@@ -76,7 +78,11 @@ Leu 496 licitações reais, de todos os estados. Metade fica pronta em até 3 s 
 | Pregão eletrônico | 3,3 s |
 | Concorrência presencial · eletrônica | 4,6 s · 5,6 s |
 
-No teste cego fora do pregão eletrônico (10 editais), encontrou 170 de 186 exigências (91%), com 95% de acerto. Inexigibilidade, leilão, concurso e diálogo competitivo **não foram testados**.
+No teste cego fora do pregão eletrônico (10 editais), encontrou 170 de 186 exigências (91%), com 95% de acerto.
+
+**Página escaneada.** Transformamos 219 páginas de 51 editais em digitalizações ruins. O programa achou 94% dos documentos exigidos, contra 96% no texto digital, com o mesmo acerto (95%). Valor ou prazo lido de imagem vem marcado para conferir.
+
+**Leilão, concurso, diálogo competitivo, pré-qualificação e inexigibilidade** abrem e geram relatório, mas o erro neles **não foi medido**. Leilão e concurso quase não pedem habilitação: ali o que mais serve são as regras da disputa. Inexigibilidade costuma ser publicada sem edital.
 
 ## Versões
 
@@ -87,7 +93,7 @@ No teste cego fora do pregão eletrônico (10 editais), encontrou 170 de 186 exi
 | Alertas de divergência que procedem | 73% (16 de 22) | **83% (15 de 18)** |
 | Alerta que a IA recusa | – | vai para o fim da lista, marcado |
 | Para onde vai o texto do edital | nenhum serviço de fora | só os trechos dos alertas, para o modelo escolhido |
-| Tempo por licitação | mediana de 3 s | mais 1 a 4 s por alerta, com modelo local |
+| Tempo por licitação | mediana de 3 a 5 s | mais 1 a 4 s por alerta, com modelo local |
 
 A IA melhora os **alertas**, e só eles. Na lista de documentos as regras já ganham do modelo testado, e usá-lo como segunda leitura achou 3 exigências a mais em 251, com 25 itens errados. Os números da IA são do Qwen3-14B, em poucos casos; no teste, ele rebaixou um alerta verdadeiro.
 
@@ -111,7 +117,7 @@ papero-licita auditar PASTA_OU_ZIP -o relatorio.pdf  # no terminal; também .md 
 papero-licita auditar PASTA --llm URL --modelo NOME   # com revisão por IA
 ```
 
-Lê PDF, DOCX, XLSX e ZIP. Página digitalizada precisa de OCR no terminal: `--ocr`, com `pip install -e ".[ocr]"`. Exemplo de saída: [relatorio_exemplo.md](exemplos/relatorio_exemplo.md).
+Lê PDF, Word, Excel, LibreOffice e RTF, soltos ou em ZIP, RAR ou 7Z. RAR e 7Z pedem a biblioteca `libarchive` no sistema. Para ler página escaneada, instale com `.[web,ocr]` e o português do Tesseract (`tesseract-ocr-por`), e use `--ocr` no terminal. No site e no Docker já vem ligado. Exemplo de saída: [relatorio_exemplo.md](exemplos/relatorio_exemplo.md).
 
 Para abrir o site com conta, teste grátis e cobrança, siga [Como lançar](docs/COMO-LANCAR.md).
 

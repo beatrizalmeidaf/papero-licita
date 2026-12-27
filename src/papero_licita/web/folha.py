@@ -2,6 +2,7 @@
 páginas. O PDF vem de fora, e um arquivo ruim não pode derrubar o servidor.
 
 python -m papero_licita.web.folha separar PACOTE DESTINO
+python -m papero_licita.web.folha marcar PDFS RELATORIO.json DESTINO
 python -m papero_licita.web.folha imagem PDF PAGINA SAIDA.png [x0,y0,x1,y1]
 """
 
@@ -36,6 +37,30 @@ def separar(pacote: Path, destino: Path) -> dict[str, str]:
     return indice
 
 
+def marcar(pdfs: Path, relatorio: Path, destino: Path) -> Path | None:
+    """Os originais com os trechos marcados: um PDF, ou um ZIP se houver marcas em vários."""
+    import zipfile
+
+    from ..marcado import marcar as pinta
+    from ..marcado import marcas
+
+    indice = json.loads((pdfs / "indice.json").read_text(encoding="utf-8"))
+    m = marcas(json.loads(relatorio.read_text(encoding="utf-8")))
+    prontos = [(n, pinta((pdfs / indice[n]).read_bytes(), m[n])) for n in indice if n in m]
+    if not prontos:
+        return None
+    saida = destino / ("marcado.pdf" if len(prontos) == 1 else "marcado.zip")
+    temporaria = destino / f"marcado.{os.getpid()}.tmp"
+    if len(prontos) == 1:
+        temporaria.write_bytes(prontos[0][1])
+    else:
+        with zipfile.ZipFile(temporaria, "w", zipfile.ZIP_DEFLATED) as z:
+            for k, (n, b) in enumerate(prontos, 1):
+                z.writestr(f"{k:02} {Path(n).stem[-80:]} (marcado).pdf", b)
+    temporaria.replace(saida)
+    return saida
+
+
 def imagem(pdf: Path, pagina: int, saida: Path, caixa: list[float] | None = None) -> None:
     """A página em PNG, com o trecho destacado quando a posição dele é conhecida."""
     import pypdfium2 as pdfium
@@ -62,5 +87,7 @@ if __name__ == "__main__":
     que, *a = sys.argv[1:]
     if que == "separar":
         separar(Path(a[0]), Path(a[1]))
+    elif que == "marcar":
+        marcar(Path(a[0]), Path(a[1]), Path(a[2]))
     else:
         imagem(Path(a[0]), int(a[1]), Path(a[2]), [float(v) for v in a[3].split(",")] if len(a) > 3 else None)  # fmt: skip

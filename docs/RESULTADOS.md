@@ -38,11 +38,11 @@ O teste acima é só de pregão eletrônico. Em dezembro de 2026 coletamos 118 c
 | Tipos de documento identificados por edital | 123 de 130 |
 | Busca por palavra-chave: recall · precisão | 142 de 186 (76,3%) · 76,3% |
 
-São dois editais por modalidade: serve para ver que não desaba, não para comparar modalidades. A janela anotada foi escolhida onde há lista de documentos, então este número não mede o edital em que o programa não acha a lista. **Inexigibilidade, leilão, concurso e diálogo competitivo não foram testados.**
+São dois editais por modalidade: serve para ver que não desaba, não para comparar modalidades. A janela anotada foi escolhida onde há lista de documentos, então este número não mede o edital em que o programa não acha a lista. **Inexigibilidade, leilão, concurso, diálogo competitivo e pré-qualificação não têm erro medido.** Abrimos 78 contratações dessas e de outras modalidades: diálogo competitivo e pré-qualificação geram lista de documentos; leilão e concurso pedem pouca habilitação; inexigibilidade quase sempre vem sem edital. A aba "Regras da disputa" foi feita para elas e **também não tem erro medido**.
 
 A coleta mostrou uma falha que o teste não pegava: edital que começa com "Aviso de…", comum em dispensa, era tratado como mero aviso, e o relatório saía sem documentos. Corrigido, 14 contratações passaram a ter de 10 a 23 tipos cada. A correção é na classificação dos arquivos; o resultado do `cego4` não mudou.
 
-**Sem lista de documentos: 42 de 492 contratações.** A maioria é digitalizada (o site não faz OCR), vem em `.rar`, `.7z` ou `.doc`, ou não traz habilitação nos arquivos publicados. Algumas são legíveis e o programa não achou a lista.
+**Sem lista de documentos: 16 de 483 contratações.** Eram 52 antes de o programa ler página escaneada, `.doc`, `.rar`, `.7z` e `.xls`. Com isso, 62 contratações ganharam tipos de documento e nenhuma perdeu. As 16 que restam são quase todas atas, revogações e pacotes publicados sem o edital.
 
 ### Alertas
 
@@ -86,7 +86,20 @@ Com alterações inseridas em 28 editais reais de novembro (o gabarito é a pró
 | Retificações detectadas | 334 de 335, nenhum alarme falso |
 | Contradições detectadas | 86 de 94 (91,5%), nos 7 fatos testados |
 
-Leitura de página digitalizada (52 páginas de novembro convertidas em imagem com ruído, inclinação de 0,4° e JPEG 60): 99,5% das palavras e 109 de 109 tipos de documento, sempre como "revisar". Digitalização real costuma ser pior.
+### Página escaneada
+
+219 páginas de 51 editais anotados viraram imagem com ruído, inclinação de 0,4° e JPEG 60. Tipos de documento por edital, só "exigido":
+
+| | Encontrados | Certos |
+|---|---|---|
+| Texto digital | 502 de 523 (96,0%) | 502 de 531 (94,5%) |
+| Imagem com OCR | **491 de 523 (93,9%)** | **491 de 517 (95,0%)** |
+
+A confiança mínima do OCR para responder "exigido" (80 de 100) foi escolhida nestes mesmos editais, então o número é um pouco otimista. Abaixo dela, o trecho sai como "revisar". Digitalização real pode ser pior que a simulada.
+
+Em 71 editais, de 272 valores e datas lidos no texto digital, 6 se perderam na versão em imagem; não vimos dígito trocado. Mesmo assim, alerta que depende de valor lido de imagem vai sempre para "a conferir".
+
+Na retificação, se uma das versões é escaneada, o programa compara só valores, datas e tipos de documento. Comparar o texto inteiro dava cerca de 63 mudanças falsas por edital; assim, 30 de 37 não tiveram nenhuma e as outras tiveram 1 ou 2.
 
 **Latência**, do arquivo ao relatório, um núcleo de CPU por contratação e 40 em paralelo na mesma máquina, em 492 contratações (48.058 páginas):
 
@@ -107,7 +120,9 @@ Leitura de página digitalizada (52 páginas de novembro convertidas em imagem c
 | Concorrência presencial | 4,6 s |
 | Concorrência eletrônica | 5,6 s |
 
-Ficaram fora da tabela quatro pacotes gigantes, de 664 a 3.371 páginas: 48 a 80 s com quatro processos. O tempo não inclui baixar os arquivos do PNCP. Com OCR, mais 1,2 s por página digitalizada.
+Ficaram fora da tabela quatro pacotes gigantes, de 664 a 3.371 páginas: 48 a 80 s com quatro processos. O tempo não inclui baixar os arquivos do PNCP. As tabelas são sem OCR.
+
+Com OCR, cada página escaneada soma cerca de 1,1 s de processador. Na coleção inteira, um núcleo por contratação e 64 em paralelo: mediana de 4,5 s, 75% em até 10 s, 90% em até 42 s e 95% em até 88 s.
 
 **Ressalvas**
 
@@ -123,7 +138,7 @@ Ficaram fora da tabela quatro pacotes gigantes, de 664 a 3.371 páginas: 48 a 80
 
 ## Como o erro é contido
 
-1. **Página insegura não vira resposta.** Se a conferência do papero acusa perda de texto, digitalização sem OCR ou ordem duvidosa, a página é listada e o que vier dela sai como "revisar". Arquivo que não abre também é listado.
+1. **Página insegura não vira resposta.** Se a conferência do papero acusa perda de texto, digitalização ou ordem duvidosa, a página é listada e o que vier dela sai como "revisar". A exceção é o parágrafo que o OCR leu com confiança: pode sair como "exigido", com o aviso de que veio de imagem. Arquivo que não abre também é listado.
 2. **Citação conferida por código.** Trecho que não existe na cláusula indicada é rejeitado, venha da regra ou do LLM.
 3. **Cobertura.** Toda cláusula com "deverá", "sob pena de" etc. recebe um destino; as sem destino são impressas.
 4. **Conferência independente.** Valor e data de sessão são comparados com o PNCP.
@@ -131,7 +146,7 @@ Ficaram fora da tabela quatro pacotes gigantes, de 664 a 3.371 páginas: 48 a 80
 
 Página de planta de engenharia (muitos objetos de desenho e pouco texto) tem só o texto corrido lido e sai como insegura; antes, uma delas travava a leitura por mais de 10 minutos.
 
-Limites conhecidos: três assinaturas impressas umas sobre as outras (um termo de referência do TJGO) fazem o papero marcar a página como insegura com o texto íntegro. `.rar` não é lido. A ordem das versões é a do PNCP, a não ser que a data ou a palavra "retificado" no nome do arquivo diga o contrário; confira qual é a mais nova.
+Limites conhecidos: três assinaturas impressas umas sobre as outras (um termo de referência do TJGO) fazem o papero marcar a página como insegura com o texto íntegro. A ordem das versões é a do PNCP, a não ser que a data ou a palavra "retificado" no nome do arquivo diga o contrário; confira qual é a mais nova.
 
 ## Benchmark
 
@@ -145,14 +160,14 @@ python benchmark/avaliar.py CACHE_MOD modalidades   # o lote das outras modalida
 python benchmark/avaliar.py CACHE_DEZ comparar      # contra busca por palavra e LLM
 python benchmark/filtro_alertas.py medir ENTRADA RESPOSTAS ROTULOS   # filtro dos alertas
 python benchmark/avaliar.py CACHE retificacao       # ou contradicao
-python benchmark/ocr_latencia.py ocr dados/pncp CACHE
+python benchmark/ocr_latencia.py ocr CACHE dados/pncp dados/pncp_dez   # e as outras pastas
 python benchmark/ocr_latencia.py latencia dados/pncp
 ```
 
 - `divisao.json`: os lotes. `cego4` é o teste; os outros já serviram para ajuste.
 - `anotacao_habilitacao.json`: exigências anotadas em 67 editais.
 - `julgamento_alertas_*.json`: quais alertas procedem.
-- `regras_congeladas.sha256`: o código medido. Mexeu nas regras, o número deixa de valer e pede editais novos. O `modelo_llm.py` mudou depois disso só na chamada HTTP (repete sem `temperature` quando o modelo a recusa); as regras e as perguntas são as mesmas.
+- `regras_congeladas.sha256`: o código medido. Mexeu nas regras, o número deixa de valer e pede editais novos. O `modelo_llm.py` mudou depois disso só na chamada HTTP (repete sem `temperature` quando o modelo a recusa); as regras e as perguntas são as mesmas. Com a leitura de escaneados mudaram também `pacote.py`, `modelo.py`, `ocr.py` e `retificacao.py`; `habilitacao.py` e `fatos.py` são os mesmos do teste cego, e a nova versão repetiu todos os números das duas primeiras tabelas, das retificações e das contradições.
 
 A coleta depende do que o PNCP servir no dia. Para repetir os números, guarde os PDFs.
 

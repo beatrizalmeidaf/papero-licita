@@ -11,7 +11,7 @@ from .relatorio import _valor
 FONTES = Path(__file__).with_name("fontes")
 LOGO = Path(__file__).with_name("web") / "telas" / "logo-claro.svg"
 TINTA, FRACO, VERDE, LINHA, FUNDO = (15, 22, 38), (86, 99, 93), (11, 107, 74), (214, 221, 216), (240, 245, 242)
-VERMELHO = (161, 44, 34)
+VERMELHO, MARCA = (161, 44, 34), (255, 208, 46)
 GRUPOS = {
     "juridica": "Habilitação jurídica", "fiscal": "Regularidade fiscal e trabalhista",
     "economica": "Situação econômico-financeira", "tecnica": "Capacidade técnica",
@@ -27,8 +27,11 @@ MOTIVOS = {
     "text_loss": "parte do texto pode ter se perdido", "garbled_text": "texto embaralhado",
     "scanned_no_text": "página digitalizada, sem texto", "sem_texto": "página sem texto",
     "reading_order": "ordem de leitura duvidosa", "unmapped_pages": "página não conferida",
-    "lida_por_ocr": "lida por OCR", "desenho": "planta ou desenho",
+    "lida_por_ocr": "digitalizada e lida pelo programa; confira números e nomes", "desenho": "planta ou desenho",
 }  # fmt: skip
+
+
+POR_IMAGEM = "Uma das versões é digitalizada: só comparei valores, prazos, datas e documentos exigidos."
 
 
 def _data(t: str) -> str:
@@ -48,7 +51,7 @@ def _arquivo(n: str) -> str:
 
 
 def _onde(f: dict) -> str:
-    return f"{_arquivo(f['documento'])}, " + (f["local"] or f"página {f['pagina']}") + (f", item {f['item']}" if f["item"] else "")  # fmt: skip
+    return f"{_arquivo(f['documento'])}, " + (f["local"] or f"página {f['pagina']}") + (f", item {f['item']}" if f["item"] else "") + (" (lido de imagem)" if f.get("imagem") else "")  # fmt: skip
 
 
 def _efeito(m: dict) -> str:
@@ -64,6 +67,54 @@ def _nome(n: str) -> str:
 
 def _pl(n: int, um: str, varios: str) -> str:
     return f"{n} {um if n == 1 else varios}"
+
+
+def _marcaveis(dados: bytes, caixas: list[tuple[int, float, float, str, bool]]) -> bytes:
+    """Troca os quadrados por caixas de formulário, que se marcam e se salvam no leitor de PDF.
+    `caixas`: página, x e y em mm a partir do alto, nome do documento e se já vem marcada."""
+    import io
+
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import ArrayObject, BooleanObject, DecodedStreamObject, DictionaryObject, FloatObject, NameObject, NumberObject, TextStringObject  # fmt: skip
+
+    N, D = NameObject, DictionaryObject
+    w = PdfWriter(clone_from=PdfReader(io.BytesIO(dados)))
+    mm, lado = 72 / 25.4, 4.2 * 72 / 25.4
+    zapf = w._add_object(D({N("/Type"): N("/Font"), N("/Subtype"): N("/Type1"), N("/BaseFont"): N("/ZapfDingbats")}))
+
+    def desenho(marcada: bool):
+        s = DecodedStreamObject()
+        cor = "0.04 0.42 0.29" if marcada else "0.34 0.39 0.36"
+        o = f"1 1 1 rg {cor} RG 0.9 w 0.6 0.6 {lado - 1.2:.2f} {lado - 1.2:.2f} re B"
+        if marcada:
+            o += f" 1.7 w {lado * 0.22:.2f} {lado * 0.5:.2f} m {lado * 0.42:.2f} {lado * 0.27:.2f} l {lado * 0.78:.2f} {lado * 0.75:.2f} l S"
+        s.set_data(o.encode())
+        s.update({N("/Type"): N("/XObject"), N("/Subtype"): N("/Form"),
+                  N("/BBox"): ArrayObject(map(FloatObject, (0, 0, lado, lado))), N("/Resources"): D()})  # fmt: skip
+        return w._add_object(s)
+
+    sim, nao = desenho(True), desenho(False)
+    campos = ArrayObject()
+    for n, (pagina, x, y, nome, marcada) in enumerate(caixas):
+        pg = w.pages[pagina - 1]
+        x0, y1 = x * mm, float(pg.mediabox.height) - y * mm
+        estado = N("/Sim" if marcada else "/Off")
+        ref = w._add_object(D({
+            N("/Type"): N("/Annot"), N("/Subtype"): N("/Widget"), N("/FT"): N("/Btn"), N("/F"): NumberObject(4),
+            N("/T"): TextStringObject(f"doc{n + 1}"), N("/TU"): TextStringObject(nome), N("/V"): estado, N("/AS"): estado,
+            N("/Rect"): ArrayObject(FloatObject(round(v, 2)) for v in (x0, y1 - lado, x0 + lado, y1)),
+            N("/AP"): D({N("/N"): D({N("/Sim"): sim, N("/Off"): nao})}),
+            N("/MK"): D({N("/CA"): TextStringObject("4")}), N("/DA"): TextStringObject("/ZaDb 0 Tf 0 g"), N("/P"): pg.indirect_reference,
+        }))  # fmt: skip
+        pg.setdefault(N("/Annots"), ArrayObject()).append(ref)
+        campos.append(ref)
+    w._root_object[N("/AcroForm")] = w._add_object(D({
+        N("/Fields"): campos, N("/NeedAppearances"): BooleanObject(False), N("/DA"): TextStringObject("/ZaDb 0 Tf 0 g"),
+        N("/DR"): D({N("/Font"): D({N("/ZaDb"): zapf})}),
+    }))  # fmt: skip
+    out = io.BytesIO()
+    w.write(out)
+    return out.getvalue()
 
 
 def pdf(rel: dict, marcas: dict | None = None) -> bytes:
@@ -125,6 +176,35 @@ def pdf(rel: dict, marcas: dict | None = None) -> bytes:
         t(f["trecho"], recuo=recuo, n=n)
         t(_onde(f), 7.8, VERDE, recuo=recuo, antes=0.4)
 
+    def trecho(f, recuo=0.0, n=420):
+        """O trecho do original num quadro, com a tarja do marca-texto."""
+        p.ln(1)
+        y = p.get_y()
+        larg = 174 - recuo
+        texto = "".join(c if ord(c) in p.fonts["inter"].cmap else " " for c in " ".join(f["trecho"].split()))
+        texto = texto[:n].rstrip() + "…" if len(texto) > n else texto
+        p.set_font("inter", size=9.2)
+        linhas = p.multi_cell(larg - 8, 4.7, texto, align="L", dry_run=True, output="LINES")
+        alt = 4.7 * len(linhas) + 8
+        if y + alt > p.h - 20:
+            p.add_page()
+            y = p.get_y()
+        p.set_fill_color(*FUNDO)
+        p.rect(18 + recuo, y, larg, alt, "F")
+        p.set_fill_color(*MARCA)
+        p.rect(18 + recuo, y, 1.3, alt, "F")
+        p.set_y(y + 1.6)
+        p.set_text_color(*TINTA)
+        p.set_x(18 + recuo + 4)
+        p.multi_cell(larg - 8, 4.7, texto, align="L", new_x="LMARGIN", new_y="NEXT")
+        t(_onde(f), 7.8, VERDE, recuo=recuo + 4, antes=0.3)
+        p.set_y(y + alt)
+
+    caixas = []
+
+    def caixa(nome, k):
+        caixas.append((p.page_no(), 18, p.get_y() + 0.1, nome, k in marcas))
+
     def risco():
         p.ln(2)
         p.set_draw_color(*LINHA)
@@ -178,8 +258,8 @@ def pdf(rel: dict, marcas: dict | None = None) -> bytes:
         d["ex" if e["situacao"] == "exigido" else "rv"].append(e)
     exigidos = {k: d for k, d in tipos.items() if d["ex"]}
 
-    sep = f"{sum(k in marcas for k in exigidos)} de {len(exigidos)} já separados. " if marcas else ""
-    secao("Documentos exigidos", f"{sep}{_pl(len(exigidos), 'documento', 'documentos')}, com o primeiro trecho em que aparece.")
+    sep = f"{sum(k in marcas for k in exigidos)} de {len(exigidos)} em mãos. " if marcas else ""
+    secao("Documentos exigidos", f"{sep}{_pl(len(exigidos), 'documento', 'documentos')}, com o trecho em que cada um é pedido. Marque a caixa quando já tiver o documento em mãos.")
     if not exigidos:
         t("Nenhum documento foi identificado. Leia o edital.")
     for g in [*GRUPOS, *sorted({d["grupo"] for d in exigidos.values()} - GRUPOS.keys())]:
@@ -191,20 +271,31 @@ def pdf(rel: dict, marcas: dict | None = None) -> bytes:
         p.ln(1.5)
         for k, d in do_grupo.items():
             cabe(12 + alto(d["ex"][0]["fonte"]))
-            y = p.get_y()
-            p.set_draw_color(*FRACO)
-            p.rect(18, y + 0.4, 3.6, 3.6)
-            if k in marcas:
-                p.set_draw_color(*VERDE)
-                p.set_line_width(0.6)
-                p.polyline([(18.7, y + 2.2), (19.6, y + 3.2), (21.1, y + 1.2)])
-                p.set_line_width(0.2)
-            t(d["nome"], 9.8, forte=True, recuo=6)
-            fonte(d["ex"][0]["fonte"], 6)
-            if len(d["ex"]) > 1:
-                outros = dict.fromkeys(_onde(e["fonte"]).split(", ", 1)[1] for e in d["ex"][1:])
-                t("Também em: " + "; ".join(list(outros)[:8]) + ("…" if len(outros) > 8 else ""), 7.8, FRACO, recuo=6, antes=0.4)
-            p.ln(3)
+            caixa(d["nome"], k)
+            t(d["nome"], 10, forte=True, recuo=6.5)
+            vistos = {}
+            for e in d["ex"]:  # trechos repetidos entre edital e anexo aparecem uma vez
+                vistos.setdefault(" ".join(e["fonte"]["trecho"].split())[:120], e["fonte"])
+            mostra = list(vistos.values())[:3]
+            for f in mostra:
+                trecho(f, 6.5, 420 if f is mostra[0] else 220)
+            if resto := [e["fonte"] for e in d["ex"] if e["fonte"] not in mostra]:
+                outros = dict.fromkeys(_onde(f).split(", ", 1)[1] for f in resto)
+                t("Também em: " + "; ".join(list(outros)[:8]) + ("…" if len(outros) > 8 else ""), 7.8, FRACO, recuo=6.5, antes=1)
+            p.ln(4)
+
+    if rel.get("regras"):
+        secao("Regras da disputa", "Onde o edital trata de cada assunto. Leia o trecho: o programa não o interpreta.")
+        grupo = ""
+        for x in rel["regras"]:
+            cabe(22)
+            if x["grupo"] != grupo:
+                grupo = x["grupo"]
+                t(grupo, 10.5, VERDE, True, antes=2)
+                p.ln(1.5)
+            t(x["nome"], 10, forte=True)
+            trecho(x["fontes"][0], n=360)
+            p.ln(3.5)
 
     com = [(r, [m for m in r["mudancas"] if m["afeta"]]) for r in rel["retificacoes"]]
     secao("O que mudou entre versões")
@@ -213,6 +304,8 @@ def pdf(rel: dict, marcas: dict | None = None) -> bytes:
     for r, ms in com:
         t(f"{_arquivo(r['antes'])} → {_arquivo(r['depois'])}", 10, forte=True)
         t(f"{_pl(len(r['mudancas']), 'trecho mudou', 'trechos mudaram')}; {len(ms)} com efeito provável. Confira qual versão é a mais nova.", 8.5, FRACO)
+        if r.get("por_imagem"):
+            t(POR_IMAGEM, 8.5, FRACO)
         p.ln(2)
         for m in sorted(ms, key=lambda m: -max(2 * a.startswith("habilitacao:") + a.startswith("fato:") for a in m["afeta"])):
             cabe(14 + alto(m["antes"], m["depois"]))
@@ -244,12 +337,13 @@ def pdf(rel: dict, marcas: dict | None = None) -> bytes:
     secao("Talvez exigidos", "O programa não teve certeza. Leia estes trechos.")
     if not talvez:
         t("Nenhum.")
-    for d in talvez.values():
+    for k, d in talvez.items():
         cabe(12 + alto(d["rv"][0]["fonte"]))
-        t(d["nome"], 9.8, forte=True)
-        t(d["rv"][0]["motivo"], 8.5, FRACO)
-        fonte(d["rv"][0]["fonte"])
-        p.ln(3)
+        caixa(d["nome"], k)
+        t(d["nome"], 10, forte=True, recuo=6.5)
+        t(d["rv"][0]["motivo"], 8.5, FRACO, recuo=6.5)
+        trecho(d["rv"][0]["fonte"], 6.5)
+        p.ln(4)
     if rel["nao_encontrados"]:
         t("Não encontrados no edital, o que não quer dizer que não sejam exigidos: " + "; ".join(x["nome"] for x in rel["nao_encontrados"]) + ".", 8.5, FRACO, antes=1)  # fmt: skip
 
@@ -274,4 +368,5 @@ def pdf(rel: dict, marcas: dict | None = None) -> bytes:
             fonte(x, n=220)
             p.ln(1.6)
     t(rel["aviso"], 8.5, FRACO, antes=6)
-    return bytes(p.output())
+    dados = bytes(p.output())
+    return _marcaveis(dados, caixas) if caixas else dados

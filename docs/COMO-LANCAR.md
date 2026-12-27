@@ -30,7 +30,7 @@ Mande a [demonstração](https://beatrizalmeidaf.github.io/papero-licita/) para 
 1. O que ele deixou passar?
 2. O que ele apontou à toa?
 3. Quanto tempo você gastaria nisso?
-4. Pagaria R$ 79 por mês por 20 análises? E R$ 249 por 100?
+4. Pagaria R$ 49 por mês por 20 análises? E R$ 149 por 100?
 
 O argumento mais forte é a retificação: ler só o que mudou.
 
@@ -111,7 +111,7 @@ docker compose exec app python -c "import sqlite3; sqlite3.connect('/dados/paper
 
 **Exemplos do site.** `PAPERO_EXEMPLOS` recebe endereços do PNCP separados por espaço. O servidor analisa cada um ao subir e eles aparecem sem login. Mantenha a concorrência do Espírito Santo em primeiro: o destaque da página inicial aponta para ela.
 
-**Limites.** É um processo só: não suba duas cópias sobre os mesmos dados. Pacote com milhares de páginas leva mais de um minuto. Página digitalizada não passa por OCR no site, e concorrentes anunciam que leem: **é a próxima melhoria a fazer** antes de vender.
+**Limites.** É um processo só: não suba duas cópias sobre os mesmos dados. Pacote com milhares de páginas leva mais de um minuto. Página escaneada soma cerca de 1 s de processador cada; `PAPERO_OCR_PAGINAS` limita quantas são lidas por licitação (400 de fábrica; 0 desliga).
 
 **O que já foi testado.** `implantacao/teste/rodar.sh` sobe tudo em Docker com um servidor de e-mail falso e faz o caminho do cliente: HTTPS, código por e-mail, análise, PDF e relatório por e-mail. Roda no GitHub a cada mudança na `main`. Falta testar com o seu serviço de e-mail e o seu domínio: chegar à caixa de entrada depende deles.
 
@@ -130,8 +130,10 @@ Quem pagar por Pix ou boleto fora do Stripe: `docker compose exec app papero-lic
 | Plano | Preço | Análises | IA |
 |---|---|---|---|
 | Teste | grátis | 3 no total | sim |
-| Individual | R$ 79 por mês | 20 | não |
-| Escritório | R$ 249 por mês | 100 | sim |
+| Individual | R$ 49 por mês | 20 | não |
+| Escritório | R$ 149 por mês | 100 | sim |
+
+O Individual fica na faixa de quem já vende isso: [Adjudica](https://adjudica.com.br/analise-do-edital) a partir de R$ 49,90. Com esses preços, o servidor de € 86 se paga com cerca de 11 assinantes do Individual, ou 4 do Escritório, sem contar imposto, taxa do cartão e o seu tempo.
 
 Para as primeiras 5 a 10 consultorias, ofereça metade do preço por três meses em troca de retorno. Se muita gente disser que participa de poucas licitações, teste também uma análise avulsa por cerca de R$ 15; o site ainda não vende avulso.
 

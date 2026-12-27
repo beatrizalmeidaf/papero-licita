@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import textwrap
 
-from . import fatos, retificacao
+from . import fatos, regras, retificacao
 from .habilitacao import TIPOS, Resultado, analisar
 from .modelo import Documento
 
@@ -54,6 +54,10 @@ def montar(
     for c in comp:
         for m in c["mudancas"]:
             m.pop("_ab", None)
+    alertas = fatos.contradicoes(docs, pncp)
+    for c in alertas:  # número lido de imagem pode ser erro de leitura: não vai para os principais
+        if any(f.get("imagem") for v in c["valores"] for f in v["fontes"]):
+            c["nivel"] = "conferir"
     return {
         "aviso": AVISO,
         "contratacao": contratacao(pncp),
@@ -64,7 +68,8 @@ def montar(
             for d in docs
         ],
         "nao_lido_com_seguranca": [{"documento": n, "pagina": p or None, "motivo": m} for n, p, m in r.paginas_inseguras],
-        "contradicoes": fatos.contradicoes(docs, pncp),
+        "contradicoes": alertas,
+        "regras": regras.achar(atuais, contratacao(pncp).get("modalidade", "")),
         "anexos_nao_encontrados": fatos.anexos_ausentes(atuais),
         "campos_em_branco": fatos.campos_em_branco(atuais),
         "retificacoes": comp,
@@ -198,4 +203,7 @@ def markdown(rel: dict) -> str:
     o += ["", "## 8. Obrigações sem classificação", "",
           f"{len(c['sem_destino'])} de {c['clausulas_com_obrigacao']} cláusulas com obrigação não entraram em nenhum tema. Leia:", ""]  # fmt: skip
     o += [f"- {_onde(x)}: {_linha(x['trecho'], 200)}" for x in c["sem_destino"]]
+    if rel.get("regras"):
+        o += ["", "## 9. Regras da disputa", "", "Onde o edital trata de cada assunto; o trecho não foi interpretado.", ""]
+        o += [f"- **{x['nome']}** ({_onde(x['fontes'][0])}): {_linha(x['fontes'][0]['trecho'])}" for x in rel["regras"]]
     return "\n".join(o) + "\n"

@@ -15,7 +15,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import pncp
+from .. import ocr, pncp
 from ..relatorio_pdf import pdf as montar_pdf
 from . import correio
 from .banco import Banco, SemSaldo, email_valido
@@ -65,6 +65,7 @@ def criar_app(cfg: Config) -> FastAPI:
     banco = Banco(cfg.dados / "papero.db", cfg.segredo, cfg.planos)
     fila = Fila(cfg, banco)
     freio = Freio()
+    com_ocr = cfg.ocr_paginas if ocr.disponivel() else 0
     exemplos = {EXEMPLO + (f"-{n}" if n > 1 else ""): u for n, u in enumerate(cfg.exemplos, 1)}
 
     @asynccontextmanager
@@ -137,7 +138,7 @@ def criar_app(cfg: Config) -> FastAPI:
         return {
             "local": cfg.local,
             "contato": cfg.contato, "responsavel": cfg.responsavel, "exemplos": [{"id": a["id"], "nome": a["nome"], **json.loads(a["resumo"])} for a in prontos],
-            "llm": bool(cfg.llm), "max_mb": cfg.max_pacote // 1_000_000, "portal": bool(cfg.portal),
+            "llm": bool(cfg.llm), "ocr": com_ocr, "max_mb": cfg.max_pacote // 1_000_000, "portal": bool(cfg.portal),
             "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "aberto": bool(p.link), "llm": bool(cfg.llm and p.llm)} for k, p in cfg.planos.items()},
             "usuario": {"email": u["email"], "assinante": bool(u["assinatura"]), **banco.uso(u)} if u else None,
         }  # fmt: skip
@@ -316,6 +317,17 @@ def criar_app(cfg: Config) -> FastAPI:
     def relatorio_pdf(req: Request, a: dict = Depends(visivel)):
         freia("relatorio:" + req.client.host, 30, 600)
         return Response(_pdf_pronto(a), media_type="application/pdf", headers={"Content-Disposition": 'attachment; filename="relatorio.pdf"'})  # fmt: skip
+
+    @app.get("/api/analises/{i}/marcado")
+    def marcado(req: Request, a: dict = Depends(visivel)):
+        """Os documentos originais com os trechos destacados."""
+        freia("marcado:" + req.client.host, 20, 600)
+        _relatorio(a)
+        p = fila.marcado(a["id"])
+        if not p:
+            raise HTTPException(404, "este pacote não tem PDF para marcar")
+        nome = "edital-marcado.pdf" if p.suffix == ".pdf" else "documentos-marcados.zip"
+        return FileResponse(p, media_type="application/pdf" if p.suffix == ".pdf" else "application/zip", filename=nome)
 
     @app.post("/api/analises/{i}/email")
     def relatorio_por_email(a: dict = Depends(minha), u: dict = Depends(pessoa)):

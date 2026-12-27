@@ -9,7 +9,8 @@ description = "Auditor de editais: pacote completo, contradições, retificaçõ
 readme = "README.md"
 license-files = ["LICENSE.md"]
 requires-python = ">=3.10"
-dependencies = ["papero-extract>=3.8.0", "openpyxl>=3.1", "pypdfium2>=4.30", "requests>=2.31", "fpdf2>=2.8"]
+dependencies = ["papero-extract>=3.8.0", "openpyxl>=3.1", "pypdfium2>=4.30", "requests>=2.31", "fpdf2>=2.8",
+  "pypdf>=5", "olefile>=0.46", "xlrd>=2", "striprtf>=0.0.26", "libarchive-c>=5"]
 
 [project.optional-dependencies]
 ocr = ["tesserocr>=2.7"]

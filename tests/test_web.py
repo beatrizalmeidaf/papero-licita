@@ -191,6 +191,22 @@ def test_reinicio_retoma_a_fila_e_prazo_apaga(site):
     assert b.vencidas() == [a["id"]]
 
 
+def test_relatorio_tem_caixas_e_original_vem_marcado(site):
+    from pypdf import PdfReader
+
+    entrar(site)
+    _, a = analisar(site)
+    site.put(f"/api/analises/{a['id']}/marcas", json={"fgts": True})
+    campos = PdfReader(io.BytesIO(site.get(f"/api/analises/{a['id']}/relatorio.pdf").content)).get_fields()
+    assert [(c["/TU"], c["/V"]) for c in campos.values()] == [("Regularidade do FGTS (CRF)", "/Sim")]
+    r = site.get(f"/api/analises/{a['id']}/marcado")
+    assert r.status_code == 200 and "edital-marcado.pdf" in r.headers["content-disposition"]
+    (nota,) = [x.get_object() for x in PdfReader(io.BytesIO(r.content)).pages[0]["/Annots"]]
+    assert nota["/Subtype"] == "/Highlight" and "FGTS" in nota["/Contents"]
+    site.cookies.clear()
+    assert site.get(f"/api/analises/{a['id']}/marcado").status_code == 404
+
+
 def test_internet_exige_configuracao(monkeypatch, tmp_path):
     monkeypatch.setenv("PAPERO_URL", "https://licita.teste")
     monkeypatch.setenv("PAPERO_DADOS", str(tmp_path))

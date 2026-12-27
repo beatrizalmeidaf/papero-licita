@@ -1,4 +1,5 @@
-"""Abre o pacote inteiro de uma licitação: pasta, ZIP (com ZIP dentro), PDF, DOCX e XLSX.
+"""Abre o pacote inteiro de uma licitação: pasta, ZIP, RAR e 7z (um dentro do outro), PDF, Word,
+Excel, ODT, ODS e RTF. O conteúdo decide o formato; a extensão do nome muitas vezes está errada.
 Nada some em silêncio: o que não pôde ser lido entra na lista com o motivo."""
 
 from __future__ import annotations
@@ -7,14 +8,16 @@ import hashlib
 import io
 import re
 import zipfile
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
 
+from . import formatos
 from .modelo import Clausula, Documento, dobrar
 
 MAX_ARQUIVOS, MAX_BYTES, MAX_NIVEL = 500, 400_000_000, 4
 MAX_OBJETOS = 30_000
+CONFIA = 80  # confiança do OCR a partir da qual o parágrafo vale como texto; ver RESULTADOS.md
 
 
 def _desenho(lado: float, objetos: int, letras: int) -> bool:
@@ -84,8 +87,21 @@ def _acha_edital(docs: list[Documento]) -> None:
             return
 
 
+def _abrir(dados: bytes, limite: int):
+    if dados[:4] != b"PK\x03\x04":
+        yield from formatos.abrir_compactado(dados, limite)
+        return
+    z = zipfile.ZipFile(io.BytesIO(dados))
+    for i in z.infolist():
+        if i.is_dir():
+            continue
+        cabe = i.file_size <= limite
+        limite -= i.file_size if cabe else 0
+        yield i.filename, z.read(i) if cabe else None
+
+
 def listar(origem: Path) -> tuple[list[tuple[str, bytes]], list[Documento]]:
-    """(nome, bytes) de cada arquivo, abrindo ZIPs; e os que não dá para abrir."""
+    """(nome, bytes) de cada arquivo, abrindo os compactados; e os que não dá para abrir."""
     achados: list[tuple[str, bytes]] = []
     ruins: list[Documento] = []
     total = 0
@@ -96,30 +112,26 @@ def listar(origem: Path) -> tuple[list[tuple[str, bytes]], list[Documento]]:
         if total > MAX_BYTES or len(achados) >= MAX_ARQUIVOS:
             ruins.append(Documento(nome, "outro", erro="pacote acima do limite; não lido"))
             return
-        office = nome.lower().endswith((".docx", ".xlsx", ".xlsm", ".pptx", ".odt", ".ods"))
-        if dados[:4] == b"PK\x03\x04" and not office:
+        if (dados[:4] == b"PK\x03\x04" and not formatos.do_zip(dados)) or formatos.compactado(dados):
             if nivel >= MAX_NIVEL:
-                ruins.append(Documento(nome, "outro", erro="ZIP aninhado demais; não lido"))
+                ruins.append(Documento(nome, "outro", erro="compactado aninhado demais; não lido"))
                 return
             try:
-                z = zipfile.ZipFile(io.BytesIO(dados))
-                for i in z.infolist():
-                    if i.is_dir():
+                for dentro, conteudo in _abrir(dados, MAX_BYTES - total):
+                    if formatos.LIXO.search(dentro):
                         continue
-                    if i.file_size > MAX_BYTES - total:
-                        ruins.append(
-                            Documento(f"{nome}/{i.filename}", "outro", erro="grande demais")
-                        )
-                        continue
-                    entra(f"{nome}/{i.filename}", z.read(i), nivel + 1)
-            except (zipfile.BadZipFile, RuntimeError, NotImplementedError) as e:
-                ruins.append(Documento(nome, "outro", erro=f"ZIP não abre: {e}"))
+                    if conteudo is None:
+                        ruins.append(Documento(f"{nome}/{dentro}", "outro", erro="grande demais"))
+                    else:
+                        entra(f"{nome}/{dentro}", conteudo, nivel + 1)
+            except Exception as e:  # compactado quebrado, com senha ou de versão desconhecida
+                ruins.append(Documento(nome, "outro", erro=f"não abre: {str(e)[:120]}"))
             return
         achados.append((nome, dados))
 
     arquivos = [origem] if origem.is_file() else sorted(p for p in origem.rglob("*") if p.is_file())
     for p in arquivos:
-        if p.name != "processo.json":
+        if p.name != "processo.json" and not formatos.LIXO.search(p.name):
             entra(p.name if origem.is_file() else str(p.relative_to(origem)), p.read_bytes(), 0)
     return achados, ruins
 
@@ -142,7 +154,7 @@ def _plantas(nome: str, dados: bytes) -> tuple[int, dict[int, list[str]]]:
     return len(pdf), out
 
 
-def _pdf(nome: str, dados: bytes, ocr: bool) -> Documento:
+def _pdf(nome: str, dados: bytes) -> Documento:
     from papero_extract import extract
     from papero_extract.fidelity import assess, reference_text
 
@@ -151,7 +163,7 @@ def _pdf(nome: str, dados: bytes, ocr: bool) -> Documento:
         doc = Documento(nome, "", paginas=total)
         resto = [p for p in range(1, total + 1) if p not in plantas]
         if resto:
-            doc = _pdf_paginas(nome, dados, ocr, extract, assess, reference_text, resto)
+            doc = _pdf_paginas(nome, dados, extract, assess, reference_text, resto)
             doc.paginas = total
         for p, linhas in plantas.items():
             doc.inseguras[p] = "desenho"
@@ -162,10 +174,10 @@ def _pdf(nome: str, dados: bytes, ocr: bool) -> Documento:
             ]
         doc.clausulas.sort(key=lambda c: c.pagina or 0)
         return doc
-    return _pdf_paginas(nome, dados, ocr, extract, assess, reference_text)
+    return _pdf_paginas(nome, dados, extract, assess, reference_text)
 
 
-def _pdf_paginas(nome, dados, ocr, extract, assess, reference_text, paginas=None) -> Documento:
+def _pdf_paginas(nome, dados, extract, assess, reference_text, paginas=None) -> Documento:
     d = extract(dados, tika=False, pages=",".join(map(str, paginas)) if paginas else None)
     doc = Documento(nome, "", paginas=d.page_count)
     for i in assess(d, reference_text(dados)).issues:
@@ -200,36 +212,71 @@ def _pdf_paginas(nome, dados, ocr, extract, assess, reference_text, paginas=None
                         confiavel=not {pg.number, *cont} & set(doc.inseguras), continua=cont,
                     )
                 )  # fmt: skip
-    vazias = (
-        [p for p, m in doc.inseguras.items() if m in ("scanned_no_text", "sem_texto")]
-        if ocr
-        else []
-    )
-    if vazias:
-        from .ocr import ler_paginas
-
-        for p, linhas in ler_paginas(dados, sorted(vazias)):
-            if not linhas:
-                continue
-            doc.inseguras[p] = "lida_por_ocr"
-            for k, texto in enumerate(linhas):
-                m = NUMERO.match(texto)
-                if m:
-                    numero = m.group(1).rstrip(".")
-                if (
-                    len(texto) < 140
-                    and not texto.endswith((";", ","))
-                    and (texto.isupper() or (m and "." not in numero))
-                ):
-                    secao = texto
-                # texto de OCR nunca é "exigido": a pessoa confere na imagem
-                doc.clausulas.append(
-                    Clausula(
-                        f"{nome}#ocr{p}.{k}", nome, texto, numero, secao, p, None, confiavel=False
-                    )
-                )
-        doc.clausulas.sort(key=lambda c: c.pagina or 0)
     return doc
+
+
+COMUNS = frozenset("a as ao aos com da das de do dos e em na nas nao no nos o os ou para pela pelo por que se sera seu sua um uma".split())  # fmt: skip
+
+
+def _portugues(texto: str) -> int:
+    """Quantas palavras corriqueiras o texto tem: some quando a fonte do PDF está quebrada."""
+    return sum(w in COMUNS for w in re.findall(r"[^\W\d_]+", dobrar(texto)))
+
+
+def sem_texto(d: Documento) -> list[int]:
+    return sorted(p for p, m in d.inseguras.items() if m in ("scanned_no_text", "sem_texto"))
+
+
+def _mal_lidas(d: Documento) -> list[int]:
+    """Páginas que têm texto, mas que o OCR deve ler melhor: letra trocada ou repetida pela fonte,
+    página inteira num bloco só, ou documento em que mais da metade das páginas perdeu texto."""
+    perdeu = [p for p, m in d.inseguras.items() if m == "text_loss"]
+    ruins = {p for p, m in d.inseguras.items() if m == "garbled_text"}
+    if len(perdeu) > max(2, d.paginas / 2):
+        ruins.update(perdeu)
+    paginas: dict[int, list[str]] = {}
+    for c in d.clausulas:
+        if c.pagina and " | " not in c.texto:
+            paginas.setdefault(c.pagina, []).append(c.texto)
+    for p, ts in paginas.items():
+        texto = " ".join(ts)
+        palavras = len(re.findall(r"[^\W\d_]+", texto))
+        if palavras >= 80 and _portugues(texto) < 0.12 * palavras:
+            ruins.add(p)
+        elif len(ts) <= 2 and len(texto) > 1500:
+            ruins.add(p)
+    return sorted(ruins - set(sem_texto(d)) - {p for p, m in d.inseguras.items() if m == "desenho"})
+
+
+def _por_ocr(doc: Documento, lidas: list[tuple[int, list]]) -> None:
+    """Junta ao documento o que o OCR leu. Parágrafo lido com confiança vale como texto; a página
+    continua na lista das que pedem conferência."""
+    secao = numero = ""
+    for p, trechos in sorted(lidas):
+        if not trechos:
+            continue
+        antes = [c for c in doc.clausulas if c.pagina == p]
+        if antes:  # a página tinha texto: só troca se o OCR achou pelo menos o mesmo português
+            novo = _portugues(" ".join(x for x, _, _ in trechos))
+            if novo < 20 or novo < 0.9 * _portugues(" ".join(c.texto for c in antes)):
+                continue
+            doc.clausulas = [c for c in doc.clausulas if c.pagina != p]
+        doc.inseguras[p] = "lida_por_ocr"
+        for k, (texto, caixa, conf) in enumerate(trechos):
+            m = NUMERO.match(texto)
+            if m:
+                numero = m.group(1).rstrip(".")
+            curto = len(texto) < 140 and not texto.endswith((";", ","))
+            if curto and (texto.isupper() or (m and "." not in numero)):
+                secao = texto
+            doc.clausulas.append(
+                Clausula(f"{doc.nome}#ocr{p}.{k}", doc.nome, texto, numero, secao, p, caixa,
+                         confiavel=conf >= CONFIA, ocr=max(conf, 1))
+            )  # fmt: skip
+    doc.clausulas.sort(key=lambda c: c.pagina or 0)
+    if doc.clausulas:
+        doc.erro = ""
+        _tipifica(doc)
 
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -270,6 +317,31 @@ def _docx(nome: str, dados: bytes) -> Documento:
     return doc
 
 
+def _linhas(nome: str, textos: list[str]) -> Documento:
+    """DOC, ODT e RTF: um parágrafo por linha."""
+    doc = Documento(nome, "")
+    secao = numero = ""
+    for n, texto in enumerate((" ".join(t.split()) for t in textos), 1):
+        if not texto:
+            continue
+        m = NUMERO.match(texto)
+        if m:
+            numero = m.group(1).rstrip(".")
+        if len(texto) < 140 and (texto.isupper() or (m and "." not in numero)):
+            secao = texto
+        doc.clausulas.append(Clausula(f"{nome}#{n}", nome, texto, numero, secao, local=f"parágrafo {n}"))
+    return doc
+
+
+def _xls(nome: str, dados: bytes) -> Documento:
+    doc = Documento(nome, "planilha")
+    for aba, k, linha in formatos.xls(dados):
+        t = " | ".join(str(v).strip() for v in linha if v not in (None, ""))
+        if t and k <= 20000:
+            doc.clausulas.append(Clausula(f"{nome}#{aba}!{k}", nome, t, secao=aba, local=f"aba {aba}, linha {k}"))
+    return doc
+
+
 def _xlsx(nome: str, dados: bytes) -> Documento:
     import openpyxl
 
@@ -288,29 +360,68 @@ def _xlsx(nome: str, dados: bytes) -> Documento:
     return doc
 
 
-def ler(nome: str, dados: bytes, ocr: bool = False) -> Documento:
+def _tipifica(doc: Documento) -> None:
+    inicio = " ".join(c.texto for c in doc.clausulas[:12])[:1500]
+    doc.tipo = doc.tipo or tipo_de(doc.nome, inicio)
+
+
+def ler(nome: str, dados: bytes) -> Documento:
     try:
-        baixo = nome.lower()
+        fim, dentro = Path(nome).suffix.lower(), formatos.do_zip(dados) if dados[:2] == b"PK" else ""
         if b"%PDF" in dados[:1024]:
-            doc = _pdf(nome, dados, ocr)
-        elif baixo.endswith(".docx"):
+            doc = _pdf(nome, dados)
+        elif dentro == "docx":
             doc = _docx(nome, dados)
-        elif baixo.endswith((".xlsx", ".xlsm")):
+        elif dentro == "xlsx":
             doc = _xlsx(nome, dados)
+        elif dentro in ("odt", "ods"):
+            doc = _linhas(nome, formatos.odf(dados))
+        elif dados[:5] == b"{\\rtf":
+            doc = _linhas(nome, formatos.rtf(dados))
+        elif dados[:8] == formatos.OLE and fim == ".xls":
+            doc = _xls(nome, dados)
+        elif dados[:8] == formatos.OLE and fim in (".doc", ".dot", ""):
+            doc = _linhas(nome, formatos.doc(dados))
         else:
-            return Documento(
-                nome, "outro", erro="formato não lido: " + (Path(nome).suffix or "sem extensão")
-            )
+            return Documento(nome, "outro", erro="formato não lido: " + (dentro or fim or "sem extensão"))
     except Exception as e:  # um anexo quebrado não derruba o pacote
         return Documento(nome, "outro", erro=f"falhou ao ler: {type(e).__name__}: {str(e)[:120]}")
-    inicio = " ".join(c.texto for c in doc.clausulas[:12])[:1500]
-    doc.tipo = doc.tipo or tipo_de(nome, inicio)
-    if not doc.clausulas and not doc.erro:
+    if doc.clausulas:
+        _tipifica(doc)
+    elif not doc.erro:
+        doc.tipo = doc.tipo or tipo_de(nome, "")
         doc.erro = "nenhum texto (digitalizado?): precisa de OCR"
     return doc
 
 
-def abrir(origem: str | Path, ocr: bool = False, processos: int = 4) -> list[Documento]:
+def _ocr(dados: bytes, paginas: list[int]) -> list:
+    from .ocr import ler_paginas
+
+    return ler_paginas(dados, paginas)
+
+
+def _completa_ocr(docs: list[Documento], bytes_de: dict[str, bytes], maximo: int, ex) -> None:
+    """Lê por OCR as páginas sem texto ou mal lidas, repartidas entre os processos. Passou do máximo, o edital
+    tem preferência e o que sobra continua na lista de páginas não lidas."""
+    ordem = ("edital", "aviso", "termo_referencia")
+    falta = [(d, sem_texto(d)) for d in docs] + [(d, _mal_lidas(d)) for d in docs]
+    falta.sort(key=lambda x: ordem.index(x[0].tipo) if x[0].tipo in ordem else 9)
+    partes = []
+    for d, ps in falta:
+        ps = ps[: max(maximo, 0)]
+        maximo -= len(ps)
+        partes += [(d, ps[i : i + 6]) for i in range(0, len(ps), 6)]
+    lidas: dict[int, tuple[Documento, list]] = {}
+    for (d, _), r in zip(partes, ex.map(_ocr, [bytes_de[d.nome] for d, _ in partes], [ps for _, ps in partes])):
+        lidas.setdefault(id(d), (d, []))[1].extend(r)
+    for d, r in lidas.values():
+        if not d.clausulas:
+            d.tipo = ""  # sem texto, só o nome do arquivo tinha decidido
+        _por_ocr(d, r)
+
+
+def abrir(origem: str | Path, ocr: int = 0, processos: int = 4) -> list[Documento]:
+    """`ocr`: quantas páginas digitalizadas ler no máximo; 0 não lê nenhuma."""
     achados, ruins = listar(Path(origem))
     vistos: dict[str, str] = {}
     fila, docs = [], []
@@ -321,11 +432,17 @@ def abrir(origem: str | Path, ocr: bool = False, processos: int = 4) -> list[Doc
         else:
             vistos[h] = nome
             fila.append((nome, dados))
-    if processos > 1 and len(fila) > 1:
-        with ProcessPoolExecutor(min(processos, len(fila))) as ex:
-            docs += ex.map(ler, *zip(*fila, strict=True), [ocr] * len(fila))
+    if processos > 1 and (len(fila) > 1 or ocr):
+        with ProcessPoolExecutor(processos) as ex:
+            lidos = list(ex.map(ler, *zip(*fila, strict=True))) if fila else []
+            if ocr:
+                _completa_ocr(lidos, dict(fila), ocr, ex)
     else:
-        docs += [ler(n, d, ocr) for n, d in fila]
+        lidos = [ler(n, d) for n, d in fila]
+        if ocr:
+            with ThreadPoolExecutor(1) as ex:
+                _completa_ocr(lidos, dict(fila), ocr, ex)
+    docs += lidos
     _acha_edital(docs)
     ordem = {n: i for i, (n, _) in enumerate(achados)}
     return sorted(docs, key=lambda d: ordem.get(d.nome, 1e9)) + ruins

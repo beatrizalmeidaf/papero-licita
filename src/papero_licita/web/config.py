@@ -24,8 +24,8 @@ def _planos() -> dict[str, Plano]:
     com_llm = {p.strip() for p in e("PAPERO_LLM_PLANOS", "teste,escritorio").split(",") if p.strip()}
     planos = {
         "teste": Plano("Teste grátis", 0, int(e("PAPERO_TESTE_ANALISES", "3")), 30),
-        "individual": Plano("Individual", int(e("PAPERO_INDIVIDUAL_PRECO", "79")), int(e("PAPERO_INDIVIDUAL_ANALISES", "20")), 180, e("PAPERO_INDIVIDUAL_LINK", "")),
-        "escritorio": Plano("Escritório", int(e("PAPERO_ESCRITORIO_PRECO", "249")), int(e("PAPERO_ESCRITORIO_ANALISES", "100")), 365, e("PAPERO_ESCRITORIO_LINK", "")),
+        "individual": Plano("Individual", int(e("PAPERO_INDIVIDUAL_PRECO", "49")), int(e("PAPERO_INDIVIDUAL_ANALISES", "20")), 180, e("PAPERO_INDIVIDUAL_LINK", "")),
+        "escritorio": Plano("Escritório", int(e("PAPERO_ESCRITORIO_PRECO", "149")), int(e("PAPERO_ESCRITORIO_ANALISES", "100")), 365, e("PAPERO_ESCRITORIO_LINK", "")),
     }  # fmt: skip
     if com_llm - planos.keys():
         raise SystemExit("PAPERO_LLM_PLANOS tem plano desconhecido: " + ", ".join(sorted(com_llm - planos.keys())))  # fmt: skip
@@ -49,6 +49,7 @@ class Config:
     modelo: str = ""
     simultaneas: int = 2
     memoria_mb: int = 4000
+    ocr_paginas: int = 400  # páginas digitalizadas lidas por análise, no máximo; 0 desliga
     tempo_maximo: int = 600
     max_pacote: int = 200 * MB
     planos: dict[str, Plano] = field(default_factory=_planos)
@@ -75,6 +76,7 @@ class Config:
             modelo=e("PAPERO_LLM_MODELO", ""),
             simultaneas=int(e("PAPERO_SIMULTANEAS", "2")),
             memoria_mb=int(e("PAPERO_MEMORIA_MB", "4000")),
+            ocr_paginas=int(e("PAPERO_OCR_PAGINAS", "400")),
         )
         falta = [
             n

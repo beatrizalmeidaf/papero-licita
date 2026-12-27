@@ -26,6 +26,7 @@ class Clausula:
     local: str = ""  # planilhas: aba e linha
     confiavel: bool = True
     continua: list[int] = field(default_factory=list)
+    ocr: float = 0  # confiança da leitura, de 0 a 100, quando o texto veio de imagem
 
     def onde(self) -> str:
         p = self.local or f"p. {self.pagina}" + "".join(f"–{x}" for x in self.continua[-1:])
@@ -35,6 +36,7 @@ class Clausula:
         return {
             "id": self.id, "documento": self.doc, "pagina": self.pagina, "local": self.local,
             "item": self.numero, "bbox": self.bbox, "trecho": trecho or self.texto[:400],
+            **({"imagem": True} if self.ocr else {}),
         }  # fmt: skip
 
 

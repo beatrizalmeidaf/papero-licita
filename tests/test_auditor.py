@@ -143,7 +143,7 @@ def test_regra_de_procedimento_nao_vira_exigido():
     assert all(e.situacao == "revisar" for e in habilitacao.analisar([d]).exigencias)
 
 
-def test_ocr_le_mas_nunca_afirma():
+def test_ocr_le_com_posicao_e_avisa_que_veio_de_imagem(tmp_path):
     pytest.importorskip("tesserocr")
     from PIL import Image, ImageDraw, ImageFont
 
@@ -154,13 +154,18 @@ def test_ocr_le_mas_nunca_afirma():
     pincel.text((100, 300), "a) Prova de regularidade com o FGTS;", font=fonte, fill=0)
     f = io.BytesIO()
     im.save(f, "PDF", resolution=150)
-    try:
-        d = pacote._pdf("scan.pdf", f.getvalue(), True)
-    except RuntimeError as e:
-        pytest.skip(str(e))
-    d.tipo = "edital"
-    assert d.inseguras == {1: "lida_por_ocr"}
-    assert [(e.tipo, e.situacao) for e in habilitacao.analisar([d]).exigencias if e.tipo == "fgts"] == [("fgts", "revisar")]
+    from papero_licita import ocr
+
+    if not ocr.disponivel():
+        pytest.skip("sem o modelo de português")
+    p = tmp_path / "edital scan.pdf"
+    p.write_bytes(f.getvalue())
+    assert "OCR" in pacote.abrir(p, processos=1)[0].erro
+    (d,) = pacote.abrir(p, ocr=5, processos=1)
+    assert d.inseguras == {1: "lida_por_ocr"} and d.tipo == "edital" and not d.erro
+    (e,) = [e for e in habilitacao.analisar([d]).exigencias if e.tipo == "fgts"]
+    fonte = e.to_dict()["fonte"]
+    assert e.situacao == "exigido" and fonte["imagem"] and 130 < fonte["bbox"][1] < 160  # 300 px a 150 dpi = 144 pt
 
 
 def _sit(textos, **k):
@@ -349,3 +354,63 @@ def test_aviso_que_e_o_edital_da_dispensa():
 def test_planta_nao_se_confunde_com_pagina_de_texto():
     assert pacote._desenho(2384, 5300, 5000) and pacote._desenho(842, 5079, 1145)
     assert not pacote._desenho(842, 9363, 9641) and not pacote._desenho(842, 5333, 2384)
+
+
+def test_ocr_so_troca_pagina_que_tinha_texto_se_ler_melhor():
+    bom = "O licitante deverá apresentar a prova de regularidade com a Fazenda para o fim de habilitação, na forma da lei e do edital. " * 3
+    quebrado = "CCCooonnnssstttaaatttaaadddaaa eeexxxiiissstttêêênnnccciiiaaa " * 60
+    for texto, lido, fica in ((quebrado, bom, bom), (bom, "xx yy zz", bom)):
+        d = Documento("e.pdf", "edital", [Clausula("e#1", "e.pdf", texto.strip(), pagina=1)], paginas=1)
+        pacote._por_ocr(d, [(1, [(lido.strip(), None, 95.0)])])
+        assert [c.texto for c in d.clausulas] == [fica.strip()]
+    assert pacote._mal_lidas(Documento("e.pdf", "edital", [Clausula("e#1", "e.pdf", quebrado, pagina=1)], paginas=1)) == [1]
+
+
+def test_versao_digitalizada_so_compara_o_que_a_leitura_garante():
+    def d(nome, prazo, ocr, ruido):
+        ts = ["8. DOCUMENTOS DE HABILITAÇÃO", "8.1. Prova de regularidade com o FGTS;", f"9.1. O pagamento será efetuado no prazo de até {prazo} dias, contados da nota fiscal.", ruido]
+        return Documento(nome, "edital", [Clausula(f"{nome}#{i}", nome, t, secao="8. DOCUMENTOS DE HABILITAÇÃO", pagina=1, ocr=ocr) for i, t in enumerate(ts)], paginas=1)
+
+    r = retificacao.comparar(d("a", 30, 0, "Objeto: aquisição de cadeiras."), d("b", 10, 95, "0bjeto: aquislção de cadelras."))
+    assert r["por_imagem"] and [m["afeta"] for m in r["mudancas"]] == [["fato:prazo_pagamento"]]
+
+
+def test_conteudo_decide_o_formato():
+    import openpyxl
+
+    f = io.BytesIO()
+    w = openpyxl.Workbook()
+    w.active.append(["Item", "Cadeira"])
+    w.save(f)
+    d = pacote.ler("planilha.pdf", f.getvalue())  # extensão errada, comum no PNCP
+    assert d.tipo == "planilha" and "Cadeira" in d.clausulas[0].texto
+    assert pacote.ler("a.rtf", rb"{\rtf1\ansi 8.1. Prova de regularidade com o FGTS;\par}").clausulas[0].numero == "8.1"
+    x = b"""<o:d xmlns:o="o" xmlns:t="t"><t:p>8.1. Prova</t:p><t:table-row><t:c><t:p>A</t:p></t:c><t:c><t:p>B</t:p></t:c></t:table-row></o:d>"""
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, "w") as arq:
+        arq.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+        arq.writestr("content.xml", x)
+    assert [c.texto for c in pacote.ler("a.odt", z.getvalue()).clausulas] == ["8.1. Prova", "A | B"]
+
+
+def test_abre_7z_e_ignora_lixo_do_sistema(tmp_path):
+    pytest.importorskip("libarchive", exc_type=(ImportError, OSError, AttributeError))
+    import libarchive
+
+    p = tmp_path / "pacote.7z"
+    with libarchive.file_writer(str(p), "7zip") as arq:
+        arq.add_file_from_memory("Edital/edital.rtf", 6, b"{\\rtf1")
+        arq.add_file_from_memory("__MACOSX/._edital.rtf", 3, b"abc")
+    achados, ruins = pacote.listar(p)
+    assert [n for n, _ in achados] == ["pacote.7z/Edital/edital.rtf"] and not ruins
+
+
+def test_regras_de_leilao_so_aparecem_em_leilao():
+    from papero_licita import regras
+
+    ts = ["2.3. Poderão participar do leilão pessoas físicas maiores de 18 anos e pessoas jurídicas.",
+          "2.4. Não poderão participar do leilão os servidores do órgão e seus parentes.",
+          "5.1. A comissão do leiloeiro será de 5% (cinco por cento) sobre o valor da arrematação."]
+    r = {x["assunto"]: x["fontes"][0]["trecho"][:3] for x in regras.achar([doc(ts)], "Leilão - Eletrônico")}
+    assert r["pode"] == "2.3" and r["nao_pode"] == "2.4" and r["comissao"] == "5.1"
+    assert "comissao" not in {x["assunto"] for x in regras.achar([doc(ts)], "Pregão - Eletrônico")}
