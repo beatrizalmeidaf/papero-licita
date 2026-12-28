@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from datetime import date, timedelta
 
-from .assunto import parecenca
+from .assunto import parecenca, raizes
 from .modelo import Clausula, Documento, dobrar
 
 # --- medidas que aparecem em atestado e em edital
@@ -27,6 +27,7 @@ ASSUNTO = re.compile(r"atestad|aptidao|capacidade tecnic|capacitacao tecnic|expe
 _FORA = re.compile(r"vistoria|visita|atestad\w* medic|saude ocupacional|atestar? (?:a|o|as|os) (?:nota|fatura|recebimento)|fiscal d[oe] contrato|multa|sancao|penalidade")
 _MIN = re.compile(r"minim[oa]s?|(?:pelo|ao) menos|equivalente (?:a|ao)|correspondente(?:s)? a|nao inferior|igual ou superior|quantitativos? (?:de|exigid)|parcelas? de maior relevancia|caracteristicas")
 _LEI = re.compile(r"limitad[ao]s? a|limite (?:de|estabelecido|maximo)|(?:sera|e) admitida a exigencia|(?:de|em) ate \d+ ?%|ate o limite|vedad\w+ limitac|maximo (?:de )?\d")
+_TROCADA = re.compile(r"[„‡ÙÌıÒ√]")
 _ITEM = re.compile(r"[•●▪·\-–*]|[a-z]\)|[ivx]+ ?[-–)]|\d{1,2} ?[-–)]")
 _NAO_SOMA = re.compile(r"(?:nao (?:sera|serao|se)[^.;]{0,30}(?:admit|permit|aceit)\w*|vedad[oa])[^.;]{0,60}(?:somatorio|soma |somar)|(?:somatorio|soma)[^.;]{0,40}(?:nao (?:sera|serao)|vedad)|um unico atestado")
 _SOMA = re.compile(r"somatorio|soma d[oea]s?|serao somad|um ou mais atestados")
@@ -86,7 +87,7 @@ def _blocos(d: Documento):
 def exigido(docs: list[Documento]) -> dict | None:
     """Quantidade, percentual, tempo e forma que o edital cobra do atestado, cada um com a fonte."""
     out: dict = {"quantidades": [], "percentuais": [], "tempo": [], "soma": None, "conselho": None}
-    vistos, falou = set(), False
+    vistos, falou, ditas = set(), False, []
     for d in sorted((d for d in docs if d.tipo in DOCS and not d.igual_a and not d.erro), key=lambda d: DOCS.index(d.tipo)):
         for c, t, pessoa, ancora, listado in _blocos(d):
             falou |= ancora and "atestad" in t
@@ -101,9 +102,17 @@ def exigido(docs: list[Documento]) -> dict | None:
                         continue
                     if re.search(r"considerando|percentual|adotad|justific", t) and any(q["quanto"] == n and q["unidade"] == u for q in out["quantidades"]):
                         continue  # a conta que explica a exigência já listada
-                    if (k := (round(n, 2), u, "".join(re.findall("[a-z]{5,}", t))[:60])) not in vistos:
+                    # a mesma exigência em dois arquivos, com a letra trocada num deles ("mÌnima", "proporÁ„o")
+                    palavras = set(re.findall("[a-z]{4,}", t))
+                    torta = bool(_TROCADA.search(c.texto))
+                    if x := next((x for x in ditas if x[0]["quanto"] == n and x[0]["unidade"] == u and torta != x[2] and len(palavras & x[1]) >= 0.4 * min(len(palavras), len(x[1]))), None):
+                        if x[2]:  # fica o texto legível
+                            x[0]["fonte"], x[2] = c.citar(_janela(c, m)), False
+                        continue
+                    if (k := (round(n, 2), u, (z := "".join(re.findall("[a-z]{5,}", t)))[:60], z[-25:])) not in vistos:
                         vistos.add(k)
                         out["quantidades"].append({"quanto": n, "unidade": u, "fonte": c.citar(_janela(c, m))})
+                        ditas.append([out["quantidades"][-1], palavras, torta])
             for m in re.finditer(r"(?P<n>\d{1,3}(?:,\d+)?) ?%", t):
                 volta = t[max(0, m.start() - 200) : m.end() + 120]
                 if lei or pessoa or len(t) > 1500 or not re.search(r"quantitativ|quantidade|objeto|parcela|volume|itens|item|total|estimad|numero de|postos", volta) or not _MIN.search(volta):
@@ -223,6 +232,7 @@ def meses_cobertos(periodos: list[tuple[date, date]]) -> int:
 
 
 PARECE, TALVEZ = 0.4, 0.28
+RARA = 5.5  # peso de palavra que está em menos de 0,4% dos contratos, como "portaria"
 
 
 def cruzar(exige: dict | None, objeto: str, meus: list[dict], hoje: date, peso=lambda k: 1.0, pede: list[str] = ()) -> dict:
@@ -230,6 +240,9 @@ def cruzar(exige: dict | None, objeto: str, meus: list[dict], hoje: date, peso=l
     lista = []
     for a in meus:
         nota, comum = max((parecenca(x, a["objeto"], peso) for x in (objeto, *pede)), key=lambda x: x[0])
+        # o assunto do atestado aparece no edital, mas perdido entre muitas outras palavras: vale mostrar como dúvida
+        if nota < TALVEZ and (k := next((k for k in list(raizes(a["objeto"]))[:2] if peso(k) >= RARA and any(k in raizes(x) for x in (objeto, *pede))), None)):
+            nota, comum = TALVEZ, [raizes(a["objeto"])[k]]
         if nota >= TALVEZ:
             lista.append({"id": a["id"], "nota": round(nota, 2), "nivel": "parece" if nota >= PARECE else "talvez", "comum": comum[:6]})
     lista.sort(key=lambda x: -x["nota"])

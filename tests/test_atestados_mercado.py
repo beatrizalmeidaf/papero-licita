@@ -70,6 +70,21 @@ def test_cruza_soma_so_o_mesmo_assunto_e_nao_conta_periodo_junto_duas_vezes():
     assert [(c["tem"], c["situacao"]) for c in A.cruzar(pede, "limpeza e conservação predial", meus, HOJE)["contas"]][:3] == [(6000, "falta"), (0, "sem_dado"), (24, "falta")]
 
 
+def test_assunto_raro_perdido_num_objeto_longo_vira_talvez():
+    o = "Serviços de controle, operação e fiscalização de portarias e edifícios, com catracas eletrônicas, estações de cadastramento e cobertura dos postos nos prédios da capital"
+    r = A.cruzar(None, o, [meu("a", "Portaria e recepção nos campi")], HOJE, lambda k: 6.0)
+    assert [(x["id"], x["nivel"]) for x in r["lista"]] == [("a", "talvez")]
+    assert not A.cruzar(None, o, [meu("a", "Fornecimento de merenda escolar")], HOJE, lambda k: 6.0)["lista"]
+
+
+def test_mesma_exigencia_em_dois_arquivos_aparece_uma_vez():
+    t = "Atestado de capacidade técnica que comprove no mínimo 35 postos de trabalho em serviços de controle de portaria"
+    r = A.exigido(edital(t.replace("mínimo", "mÌnimo").replace("técnica", "tÈcnica"), t))
+    assert quantias(r) == [(35, "postos")] and "mínimo" in r["quantidades"][0]["fonte"]["trecho"]
+    outra = t.replace("serviços de controle de portaria", "serviços de recepção")
+    assert len(A.exigido(edital(t, outra))["quantidades"]) == 2  # mesmo número, outro serviço
+
+
 def test_parecenca_ignora_a_formula_do_edital():
     a = "Registro de preços para futura e eventual contratação de empresa especializada na prestação de serviços de vigilância armada, para atender as necessidades da Secretaria"
     assert "vigilancia" in nucleo(a) and "necessidades" not in nucleo(a)

@@ -323,6 +323,7 @@ def criar_app(cfg: Config) -> FastAPI:
             do_que = (rel.get("contratacao") or {}).get("objeto") or str(((rel.get("fatos") or {}).get("objeto") or {}).get("valor") or a["nome"])
             cruz = empresa.atestados.cruzar(rel.get("atestado"), do_que, ats, empresa.hoje(), vigia.indice.peso() if vigia.indice else lambda k: 1.0, pede)
             nomes = {x["id"]: x for x in ats}
+            cruz["outros"] = [{k: x[k] for k in ("id", "orgao", "objeto", "inicio", "fim", "quantidades", "arquivo")} for x in ats if x["id"] not in {y["id"] for y in cruz["lista"]}][:200]
             cruz["lista"] = [{**x, **{k: nomes[x["id"]][k] for k in ("orgao", "objeto", "inicio", "fim", "quantidades", "arquivo")}} for x in cruz["lista"]]
         cruzado = empresa.gestao.cruzar(x["tipos"], ps, empresa.gestao.dia(x["sessao"]), empresa.hoje()) if ps else {}
         if cruz and any(a["nivel"] == "parece" for a in cruz["lista"]) and "atestado" in x["tipos"]:
