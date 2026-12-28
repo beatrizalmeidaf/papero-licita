@@ -78,13 +78,14 @@ def exemplo(pacote: Path, id_: str, ex: Path) -> dict:
 # o que é inventado no painel de exemplo: certidões, decisões e a data de cada licitação
 PAPEIS = [("fgts", "", 3), ("cndt", "", 20), ("fazenda_federal", "", 101), ("fazenda_estadual", "", 12), ("fazenda_municipal", "", 47), ("falencia", "", -6), ("cnpj", "", None), ("ato_constitutivo", "", None), ("atestado", "limpeza predial", None)]
 MESA = [("vamos", "Ana", 9), ("", "", 5), ("vamos", "Leo", 16), ("talvez", "Ana", 22), ("", "", 28), ("nao", "", 12), ("vamos", "Leo", 37)]
-AVISO = "Painel de exemplo. Os contratos são reais, publicados no PNCP, mas de empresas diferentes, reunidos aqui numa empresa inventada. As certidões, os responsáveis e as datas das licitações também são inventados."
+AVISO = "Painel de exemplo. Os contratos são reais, publicados no PNCP, mas de empresas diferentes, reunidos aqui numa empresa inventada. No radar, os nomes dos fornecedores foram omitidos. As certidões, os responsáveis e as datas das licitações também são inventados."
 
 
 def painel(saida: Path, exemplos: list[dict], dia: date) -> dict:
     """As respostas do painel, dadas pelo próprio servidor a uma conta de exemplo."""
     from fastapi.testclient import TestClient
 
+    from papero_licita.contratos import CAMPOS, Indice
     from papero_licita.web import empresa
     from papero_licita.web.app import criar_app
     from papero_licita.web.config import Config
@@ -95,7 +96,12 @@ def painel(saida: Path, exemplos: list[dict], dia: date) -> dict:
     empresa.Vigia.comecar = lambda self: None
     d = lambda n: (dia + timedelta(days=n)).isoformat()
     with tempfile.TemporaryDirectory() as t:
-        app = criar_app(Config(Path(t), local=True, contratos="nao"))
+        do_radar = json.loads((AQUI / "radar_exemplo.json").read_text(encoding="utf-8"))
+        indice = Indice(Path(t) / "contratos.db")
+        with indice.abre() as b:
+            b.executemany(f"insert into contratos values({','.join('?' * len(CAMPOS))})", [[x["contrato"][k] for k in CAMPOS] for x in do_radar["contratos"]])
+            b.executemany("insert into termos values(?,?,?)", [(x["contrato"]["controle"], json.dumps(x["termos"]), time.time()) for x in do_radar["contratos"]])
+        app = criar_app(Config(Path(t), local=True, contratos=str(indice.arquivo)))
         with TestClient(app, base_url="http://127.0.0.1", headers={"X-Papero": "1"}) as c:
             g, banco = app.state.gestao, app.state.vigia.banco
             conta = banco.usuario_local()["id"]
@@ -136,13 +142,21 @@ def painel(saida: Path, exemplos: list[dict], dia: date) -> dict:
             guarda("empresas", ver("empresas"))
             guarda("painel", ver(f"painel/{e}"))
             guarda("contratos", ver(f"empresas/{e}/contratos"))
+            g.campos("empresas", e, radar=json.dumps(do_radar["busca"], ensure_ascii=False))
+            guarda("radar", {**ver(f"empresas/{e}/radar"), "conferindo": False})
+            for i in ids.values():
+                if ver(f"contratos/{i}")["s"]["reajuste"]:
+                    padrao = ver(f"contratos/{i}/reajuste")
+                    guarda("r-" + i, padrao)
+                    for x in padrao["indices"]:
+                        guarda(f"r-{i}-{x}", {**ver(f"contratos/{i}/reajuste?indice={x}"), "de_onde": padrao["de_onde"]})
             guarda("papeis", ver(f"empresas/{e}/papeis"))
             guarda("licitacoes", {**ver(f"empresas/{e}/licitacoes"), "equipe": ["Ana", "Leo"]})
             for i in ids.values():
                 guarda("c-" + i, {**ver(f"contratos/{i}"), "leitura": "1"})
             for a, i in nomes.items():
                 p = saida.parent / i / "analise.json"
-                p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), **{k: v for k, v in ver(f"analises/{a}").items() if k in ("mesa", "cruzado")}}, ensure_ascii=False), encoding="utf-8")
+                p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), **{k: v for k, v in ver(f"analises/{a}").items() if k in ("mesa", "cruzado", "limite_pedido", "sessao")}}, ensure_ascii=False), encoding="utf-8")
     usuario = {"email": "ana@exemplo.com.br", "dono": "ana@exemplo.com.br", "membro": False, "assinante": False, "plano": "empresa", "usadas": len(exemplos), "total": 400}
     return {"hoje": dia.isoformat(), "demo": {"aviso": AVISO, "usuario": usuario}, "contratos": list(ids.values())}
 
@@ -177,6 +191,10 @@ def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
     js = trocar(js, "ex,cp,pn", "nv('/hoje','Painel de exemplo'),ex,cp,pn")
     js = trocar(js, "function entrar(){", "function entrar(){return entrarDemo()}function entrarSite(){")
     js = trocar(js, "lk('/privacidade','Privacidade'),lk('/termos','Termos de uso')", "el('span',{},'Demonstração, sem cadastro e sem envio de arquivos'),el('a',{href:REPO},'Código no GitHub')")  # fmt: skip
+    # aberta pelo painel, a licitação usa a data inventada dele
+    js = trocar(js, "itens=[];document.title=A.nome", "itens=[],DP=EU.usuario&&A.sessao;if(DP){F.sessao=null;c.encerramento=DP}document.title=A.nome")
+    js = trocar(js, "    el('section',{class:'casos'},[['Sem planilha", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,muted:true,width:1280,height:800,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração do painel em vídeo, sem som'}),el('figcaption',{class:'fraco peq'},'O painel de exemplo em um minuto, sem som, com legendas.')),
+    el('section',{class:'casos'},[['Sem planilha""")
     # sem cadastro nem envio, a chamada é ver os exemplos
     js = trocar(js, "el('a',{class:'bt p',href:'/entrar'},`Testar com ${t} editais grátis`),X.length>0&&el('a',{class:'bt',href:'/exemplos'},'Ver licitações analisadas')", "el('a',{class:'bt p',href:'/hoje'},'Abrir o painel de exemplo'),el('a',{class:'bt',href:'/exemplos'},`Ver ${X.length} licitações analisadas`)")  # fmt: skip
     js = trocar(js, "'Não pede cartão. Você entra com um código enviado por e-mail.'", "'Demonstração. O envio de arquivos ainda não está aberto.'")  # fmt: skip
@@ -193,6 +211,7 @@ def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
     for f in TELAS.glob("*.svg"):
         shutil.copy(f, saida / f.name)
     css = (TELAS / "app.css").read_text(encoding="utf-8")
+    css += ".filme{display:grid;gap:.6rem}.filme video{width:100%;height:auto;border:1px solid var(--linha);border-radius:12px;background:var(--sup)}\n"
     css += ".risco{position:absolute;background:#ffe65c;mix-blend-mode:multiply}\n"
     (saida / "app.css").write_text(css, encoding="utf-8")
     pag = (TELAS / "index.html").read_text(encoding="utf-8")
@@ -202,9 +221,11 @@ def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
         pag = trocar(pag, f'"/{a}"', f'"{base}/{a}"')
     pag = trocar(pag, f'<script src="{base}/empresa.js">', f'<script src="{base}/demo.js"></script>\n<script src="{base}/empresa.js">')  # fmt: skip
     pag = trocar(pag, '<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">')
-    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "exemplos", "comparativo", "entrar", "hoje", "licitacoes", "contratos", "documentos", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
+    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "exemplos", "comparativo", "entrar", "hoje", "licitacoes", "radar", "contratos", "documentos", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
         (saida / r).parent.mkdir(parents=True, exist_ok=True)
         (saida / r).write_text(pag, encoding="utf-8")
+    for f in (AQUI.parent / "docs" / "video").glob("video.*"):
+        shutil.copy(f, saida / f.name)
     (saida / ".nojekyll").touch()
     print(sum(1 for _ in saida.rglob("*.webp")), "páginas,", sum(f.stat().st_size for f in saida.rglob("*") if f.is_file()) // 1000, "kB em", saida)
 

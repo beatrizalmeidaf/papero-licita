@@ -30,6 +30,7 @@ CAMPOS = ("controle", "cnpj", "nome", "orgao_cnpj", "orgao", "unidade", "municip
 ESQUEMA = f"""
 create table if not exists contratos({", ".join(CAMPOS).replace("controle", "controle text primary key", 1)}) without rowid;
 create index if not exists por_fornecedor on contratos(substr(cnpj,1,8));
+create index if not exists por_fim on contratos(fim);
 create table if not exists termos(controle text primary key, termos text not null, quando real not null) without rowid;
 create table if not exists dias(modo text, dia text, total integer, lidos integer, quando real, primary key(modo, dia));
 """
@@ -131,6 +132,21 @@ class Indice:
         with self._trava, self.abre() as b:
             b.execute("insert or replace into termos values(?,?,?)", (controle, json.dumps(ts, ensure_ascii=False), agora))
         return ts, agora
+
+    def termos_guardados(self, controles: list[str], validade: float) -> dict[str, list[dict]]:
+        """Os aditivos já consultados, sem ir ao PNCP."""
+        out, desde = {}, time.time() - validade
+        with self.abre() as b:
+            for k in range(0, len(controles), 500):
+                parte = controles[k : k + 500]
+                for r in b.execute(f"select controle, termos from termos where quando>? and controle in ({','.join('?' * len(parte))})", (desde, *parte)):
+                    out[r["controle"]] = json.loads(r["termos"])
+        return out
+
+    def um(self, controle: str) -> dict | None:
+        with self.abre() as b:
+            r = b.execute("select * from contratos where controle=?", (controle,)).fetchone()
+        return dict(r) if r else None
 
     def cobertura(self) -> dict:
         with self.abre() as b:

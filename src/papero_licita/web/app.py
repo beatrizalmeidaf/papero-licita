@@ -307,12 +307,13 @@ def criar_app(cfg: Config) -> FastAPI:
         if a["usuario"] is None or a["endereco"].startswith("contrato:"):
             return {}
         x = next((x for x in gestao.licitacoes(a["usuario"]) if x["id"] == a["id"]), None)
+        prazo = {"limite_pedido": x["limite_pedido"], "sessao": x["sessao"]} if x else {}
         emps = gestao.empresas(a["usuario"])
         emp = (x or {}).get("empresa") or (emps[0]["id"] if len(emps) == 1 else None)
         if not x or not emp:
-            return {}
+            return prazo
         ps = gestao.papeis(emp)
-        return {"mesa": {k: x[k] for k in ("decisao", "responsavel", "nota", "acompanha", "conferida", "pncp")},
+        return {**prazo, "mesa": {k: x[k] for k in ("decisao", "responsavel", "nota", "acompanha", "conferida", "pncp")},
                 "cruzado": empresa.gestao.cruzar(x["tipos"], ps, empresa.gestao.dia(x["sessao"]), empresa.hoje()) if ps else {}}  # fmt: skip
 
     @app.delete("/api/analises/{i}")

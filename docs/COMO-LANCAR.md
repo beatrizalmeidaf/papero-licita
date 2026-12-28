@@ -86,7 +86,7 @@ Para ligar, preencha no `.env` `PAPERO_LLM`, `PAPERO_LLM_MODELO`, `PAPERO_LLM_CH
 
 ## 4. Servidor, domínio e e-mail
 
-**Servidor.** Linux com Docker, 4 núcleos e 12 GB de memória ou mais, para duas análises ao mesmo tempo. Com 8 GB, use `PAPERO_SIMULTANEAS=1`. Uma máquina de 4 núcleos dedicados e 16 GB na Hetzner estava em torno de € 86 por mês ([comparação](https://www.bitdoze.com/hetzner-cloud-cost-optimized-plans/)); as de núcleo compartilhado custam menos e servem para começar. Não use servidor da universidade: é compartilhado e não foi feito para vender serviço.
+**Servidor.** Linux com Docker, 4 núcleos e 12 GB de memória ou mais, para duas análises ao mesmo tempo. Com 8 GB, use `PAPERO_SIMULTANEAS=1`. Uma máquina de 4 núcleos dedicados e 16 GB na Hetzner estava em torno de € 86 por mês ([comparação](https://www.bitdoze.com/hetzner-cloud-cost-optimized-plans/)); as de núcleo compartilhado custam menos e servem para começar. Não use servidor da universidade: é compartilhado e não foi feito para vender serviço. Para testar nele só com você, veja [Testar antes, sem abrir para a internet](#testar-antes-sem-abrir-para-a-internet).
 
 **Domínio.** Registre no [Registro.br](https://registro.br) (cerca de R$ 40 por ano) e aponte um registro `A` para o IP do servidor.
 
@@ -107,6 +107,8 @@ Confira antes de divulgar:
 - [ ] o código chega no Gmail e no Outlook, fora do spam;
 - [ ] uma análise por ZIP e outra por endereço do PNCP terminam;
 - [ ] um CNPJ conhecido traz os contratos, com as mesmas datas da página do PNCP;
+- [ ] a conta do reajuste de um contrato bate com a [Calculadora do Cidadão](https://www3.bcb.gov.br/CALCIDADAO/publico/corrigirPorIndice.do?method=corrigirPorIndice), do Banco Central (o servidor precisa alcançar `api.bcb.gov.br`);
+- [ ] o radar de um CNPJ conhecido traz contratos do ramo dele;
 - [ ] o resumo por e-mail chega e o link da agenda abre no Google Agenda;
 - [ ] a página abre no celular;
 - [ ] "Apagar minha conta" funciona;
@@ -133,6 +135,21 @@ docker compose exec app python -c "import sqlite3; sqlite3.connect('/dados/paper
 **Limites.** É um processo só: não suba duas cópias sobre os mesmos dados. Pacote com milhares de páginas leva mais de um minuto. Página escaneada soma cerca de 1 s de processador cada; `PAPERO_OCR_PAGINAS` limita quantas são lidas por licitação (400 de fábrica; 0 desliga).
 
 **O que já foi testado.** `implantacao/teste/rodar.sh` sobe tudo em Docker com um servidor de e-mail falso e faz o caminho do cliente: HTTPS, código por e-mail, análise, PDF, relatório por e-mail e painel, com contrato, certidão e agenda. Nele a busca de contratos no PNCP fica desligada. Roda no GitHub a cada mudança na `main`. Falta testar com o seu serviço de e-mail e o seu domínio: chegar à caixa de entrada depende deles.
+
+### Testar antes, sem abrir para a internet
+
+Serve para usar o sistema completo, com os seus dados, em qualquer Linux a que você tenha acesso por SSH. Só responde dentro da máquina.
+
+```bash
+# no servidor
+mkdir -m 700 -p ~/papero-dados
+PAPERO_DADOS=~/papero-dados PAPERO_CONTRATOS_DESDE=2026-10-01 papero-licita servidor --porta 8790
+
+# no seu computador; depois abra http://127.0.0.1:8790
+ssh -L 8790:127.0.0.1:8790 USUARIO@SERVIDOR
+```
+
+Sem SMTP, o código de entrada aparece no terminal do servidor. Use `servidor`, não `interface`: a `interface` não pede login, e outras pessoas da mesma máquina conseguiriam abri-la. O site fecha junto com o terminal. Se já houver um índice de contratos, aponte `PAPERO_CONTRATOS` para o arquivo.
 
 ## 5. Cobrança (Stripe)
 
@@ -173,5 +190,7 @@ Enquanto o ganho da IA não estiver confirmado com mais casos, não a use como m
 ```bash
 python implantacao/demo.py pagina PACOTE [PACOTE ...]   # pastas baixadas do PNCP, com processo.json
 ```
+
+O vídeo sai de `implantacao/video.py`, com a demonstração aberta num endereço local. Grave de novo quando as telas mudarem.
 
 O conteúdo de `pagina` vai para a branch `gh-pages`. Ela é só de leitura: não recebe arquivos nem cria conta.

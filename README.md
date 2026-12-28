@@ -37,19 +37,18 @@
 
 <p align="center">
   <a href="https://beatrizalmeidaf.github.io/papero-licita/hoje/">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/painel-escuro.png">
-      <img src="docs/imagens/painel-claro.png" alt="Tela Hoje: lista do que precisa de atenção, por data, com certidões, sessões e contratos" width="900">
-    </picture>
+    <img src="docs/video/painel.gif" alt="Demonstração: a tela Hoje, os contratos, a conta do reajuste com o ofício, o radar, as licitações e o trecho do edital marcado na página" width="880">
   </a>
   <br>
-  <sub>Empresa inventada, com 20 contratos reais de fornecedores diferentes.</sub>
+  <sub>Empresa inventada, com 20 contratos reais de fornecedores diferentes. Clique para abrir o painel ou <a href="docs/video/video.mp4">veja o vídeo</a> (46 s, sem som).</sub>
 </p>
 
 | | |
 |---|---|
 | **Hoje** | Uma lista por data: certidão que vence, sessão, contrato que acaba, reajuste a conferir. Também por e-mail e na sua agenda. |
 | **Contratos** | Vêm do PNCP pelo CNPJ, com filiais e aditivos. Do contrato assinado, o programa lê índice, data-base, garantia e pagamento, com a página. |
+| **Reajuste** | Percentual e valor pelo IPCA, INPC, IGP-M, IGP-DI ou IPCA-E, com índices do Banco Central, e o ofício ao órgão já escrito. |
+| **Radar** | Contratos do seu ramo, hoje com outras empresas, que acabam nos próximos 8 meses. Dá tempo de se preparar antes do edital. |
 | **Licitações** | Até 60 endereços de uma vez, numa tabela: prazo, valor, documentos, visita, amostra. Cada uma com decisão e responsável. |
 | **Mudança no PNCP** | As licitações em aberto são conferidas de 4 em 4 horas, e de hora em hora perto da sessão. Se o órgão mudar algo, o programa relê e avisa. |
 | **Documentos** | Envie a certidão e ele lê o tipo e a validade. Cada edital mostra o que está em dia, o que vence antes da sessão e o que falta cadastrar. |
@@ -67,6 +66,7 @@ O painel só conhece o que o órgão publicou no PNCP, no período já carregado
 | **Regras da disputa** | Quem pode participar, visita, garantia, prazos de recurso, pagamento e multas. |
 | **O que mudou** | Saiu retificação? Prazo, data, valor e exigência que entrou, saiu ou mudou, lado a lado. |
 | **Valores que não batem** | Valor total, sessão, prazos e vigência comparados entre edital, anexos, minuta e PNCP. |
+| **Perguntar ao órgão** | Pedido de esclarecimento montado com o que não bate, a página de cada trecho e o último dia para enviar. |
 | **Ler no original** | Páginas lidas de imagem ou duvidosas, anexos que faltam e campos em branco. Nada some sem aviso. |
 | **Para baixar** | Relatório em PDF, com o trecho embaixo de cada documento e caixas que dá para marcar. O próprio edital, com os trechos destacados. Planilha. |
 
@@ -85,9 +85,10 @@ O Papero Licita **não diz se a empresa está habilitada** e não substitui a le
 
 ## O que ele tem de diferente
 
-Listar os documentos com a página, outras ferramentas também fazem. Em cinco delas, consultadas em 27/12/2026, não encontramos:
+Listar os documentos com a página, outras ferramentas também fazem. Em cinco delas, consultadas em 27 e 28/12/2026, não encontramos:
 
 - **Comparação entre as versões do edital.** Na retificação, você lê só o que mudou.
+- **Conta do reajuste do contrato**, pelo índice oficial, com o ofício ao órgão pronto.
 - **Erro medido e publicado** da análise de edital, com o método e as falhas conhecidas.
 
 O cruzamento entre edital, anexos e contrato também é raro: na [concorrência do exemplo](https://beatrizalmeidaf.github.io/papero-licita/a/exemplo/), o valor estimado é R$ 28.116.397,65 na página 2 e R$ 28.489.261,25 na página 18.

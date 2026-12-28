@@ -191,7 +191,7 @@ def _nivel(dias: int, urgente: int, atento: int) -> str:
     return "urgente" if dias <= urgente else "atento" if dias <= atento else "previsto"
 
 
-def agenda(contratos: list[dict], papeis: list[dict], licitacoes: list[dict], hoje: date) -> list[dict]:
+def agenda(contratos: list[dict], papeis: list[dict], licitacoes: list[dict], hoje: date, radar: list[dict] | None = None) -> list[dict]:
     """O que precisa de alguém, do mais urgente ao menos. Cada item tem uma `chave` que muda se a data
     mudar: o que a pessoa marcou como resolvido volta a aparecer se o fato for outro."""
     out: list[dict] = []
@@ -237,6 +237,12 @@ def agenda(contratos: list[dict], papeis: list[dict], licitacoes: list[dict], ho
         elif s["estado"] == "sem_data":
             por("conferir", c["id"], None, "previsto", f"Contrato com {quem} está sem data de fim", "O PNCP não traz a data. Informe para receber os avisos.", link)
 
+    for c in radar or []:  # contratos de outras empresas que a pessoa marcou
+        falta = (dia(c["fim"]) - hoje).days
+        if 0 <= falta <= 180:
+            por("radar", c["controle"], dia(c["fim"]), "atento" if falta <= 90 else "previsto", f"Pode sair licitação: contrato de {c['orgao']} acaba em {br(dia(c['fim']))}",
+                encurtar(c.get("objeto") or "", 160) + " Veja se o órgão já publicou edital ou prorrogou.", "/radar", _faixa(falta, (30, 90, 180)))  # fmt: skip
+
     melhor: dict[str, dict] = {}
     for p in papeis:  # do mesmo tipo e nome, vale o que vence por último
         k = p["tipo"] + "|" + (p.get("nome") or "" if p["tipo"] not in DIRETOS else "")
@@ -258,6 +264,10 @@ def agenda(contratos: list[dict], papeis: list[dict], licitacoes: list[dict], ho
             "; ".join(filter(None, efeito)).capitalize() + "." if any(efeito) else "Renove e atualize a data.", "/documentos" + (f"#{p['empresa']}" if p.get("empresa") else ""), _faixa(falta, (-1, 7, 15, 30)))  # fmt: skip
 
     for x in licitacoes:
+        lim = dia(x.get("limite_pedido"))
+        if lim and lim >= hoje and x.get("decisao") in ("vamos", "talvez") and (n := (x.get("resumo") or {}).get("divergencias")) and (lim - hoje).days <= 10:
+            por("pedido", x["id"], lim, _nivel((lim - hoje).days, 2, 10), f"Último dia para perguntar ao órgão: {encurtar(x['nome'], 90)}",
+                f"{'Um valor não bate' if n == 1 else f'{n} valores não batem'} neste edital. O pedido de esclarecimento já está montado, com as páginas. Confira o prazo no edital: feriado local muda a conta.", f"/a/{x['id']}", _faixa((lim - hoje).days, (2, 10)))  # fmt: skip
         d = dia(x.get("sessao"))
         if x.get("decisao") == "nao" or not d or d < hoje:
             continue

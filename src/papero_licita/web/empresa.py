@@ -18,7 +18,7 @@ from pathlib import Path
 import requests
 from fastapi import Body, Depends, HTTPException, Request, Response
 
-from .. import gestao, ocr, pncp
+from .. import gestao, ocr, pncp, radar, reajuste
 from ..contratos import CAMPOS, Indice, cnpj_valido, coletar
 from ..habilitacao import TIPOS
 from . import correio
@@ -73,6 +73,8 @@ class Gestao:
             for coluna in ("conta_de integer", "avisos integer not null default 1", "agenda text", "resumo_em real not null default 0"):
                 if coluna.split()[0] not in tem:
                     b.execute("alter table usuarios add column " + coluna)
+            if "radar" not in {r["name"] for r in b.execute("pragma table_info(empresas)")}:
+                b.execute("alter table empresas add column radar text not null default '{}'")
 
     # --- quem é quem: o membro da equipe vê os dados da conta de quem o convidou
     def como_conta(self, u: dict) -> dict:
@@ -155,6 +157,11 @@ class Gestao:
             rs = b.execute("select * from carteira where empresa=?", (empresa,)).fetchall()
         return [abrir_contrato(dict(r), dia or hoje()) for r in rs]
 
+    def radar(self, empresa: str) -> dict:
+        with self.banco.abre() as b:
+            r = b.execute("select radar from empresas where id=?", (empresa,)).fetchone()
+        return json.loads(r["radar"]) if r else {}
+
     # --- documentos
     def papeis(self, empresa: str) -> list[dict]:
         with self.banco.abre() as b:
@@ -182,6 +189,7 @@ class Gestao:
                 continue
             x = {**dict(r), "resumo": json.loads(r["resumo"]), "marcas": json.loads(r["marcas"]), "decisao": r["decisao"] or "", "responsavel": r["responsavel"] or "", "nota": r["nota"] or ""}
             x["sessao"], x["o_que"], x["outra_data"] = data_da_disputa(x["resumo"], dia)
+            x["limite_pedido"] = d.isoformat() if (d := reajuste.limite_pedido(x["sessao"])) else None
             x["tipos"] = x["resumo"].get("tipos") or []
             x["pncp"] = bool(x.pop("endereco"))
             x["acompanha"] = bool(x["pncp"] and x["acompanha"])
@@ -195,7 +203,7 @@ class Gestao:
         dia = dia or hoje()
         papeis = self.papeis(empresa)
         cs = [c for c in self.contratos(empresa, dia) if not c["fora"]]
-        itens = gestao.agenda(cs, papeis, self.licitacoes(conta, empresa, papeis, dia), dia)
+        itens = gestao.agenda(cs, papeis, self.licitacoes(conta, empresa, papeis, dia), dia, self.radar(empresa).get("segue"))
         with self.banco.abre() as b:
             feitos = {r["chave"] for r in b.execute("select chave from resolvidos where conta=?", (conta,))}
         for i in itens:
@@ -264,6 +272,8 @@ class Vigia:
         self.pool = ThreadPoolExecutor(1, thread_name_prefix="empresa")
         self._leituras = ThreadPoolExecutor(1, thread_name_prefix="leitura")
         self.ja = ThreadPoolExecutor(1, thread_name_prefix="leitura-pedida")  # quem clicou não espera a fila
+        self._radar = ThreadPoolExecutor(1, thread_name_prefix="radar")
+        self._no_radar: set[str] = set()
         self._fim = threading.Event()
         self._em_curso: dict[str, dict] = {}
 
@@ -274,7 +284,7 @@ class Vigia:
 
     def parar(self) -> None:
         self._fim.set()
-        for p in (self.pool, self._leituras, self.ja):
+        for p in (self.pool, self._leituras, self.ja, self._radar):
             p.shutdown(wait=False, cancel_futures=True)
 
     def progresso(self, empresa: str) -> dict | None:
@@ -324,6 +334,21 @@ class Vigia:
             log.exception("empresa %s", empresa)
         finally:
             self._em_curso.pop(empresa, None)
+
+    def conferir_radar(self, empresa: str, controles: list[str]) -> None:
+        """Busca os aditivos dos contratos mais próximos do fim, para não apontar o que já foi prorrogado."""
+        def vai():
+            try:
+                for c in controles:
+                    if self._fim.is_set():
+                        return
+                    self.indice.termos(c, 7 * 24 * 3600)
+            finally:
+                self._no_radar.discard(empresa)
+
+        if empresa not in self._no_radar:
+            self._no_radar.add(empresa)
+            self._radar.submit(vai)
 
     def ler_contrato(self, i: str, conta: int) -> str | None:
         """Baixa e lê o contrato assinado. O resultado abre na mesma tela da análise de edital."""
@@ -668,6 +693,82 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             fila.remover(r["leitura"])
             g.campos("carteira", i, leitura="")
         v.ja.submit(v.ler_contrato, i, u["id"])
+        return {"ok": True}
+
+    @app.get("/api/contratos/{i}/reajuste")
+    def conta_do_reajuste(i: str, indice: str = "", de: str = "", valor: str = "", u: dict = Depends(pessoa)):
+        freia(f"reajuste:{u['id']}", 200, 3600)
+        r = meu("carteira", i, u)
+        c = abrir_contrato(r, hoje())
+        aj, dados = c["ajustes"], c["dados"]
+        base = gestao.dia(aj.get("reajuste") or dados.get("data_base") or c.get("assinatura") or c.get("inicio"))
+        onde = "informada por você" if aj.get("reajuste") else "data do orçamento, lida no contrato" if dados.get("data_base") else "assinatura do contrato"
+        ultimo = (c["s"]["reajuste"] or {}).get("ultimo")
+        if de:
+            base, onde = gestao.dia(uma_data(de)), "informada por você"
+        elif base and ultimo:
+            if (b := reajuste.contar_de(base, ultimo)) != base:
+                base, onde = b, "aniversário do último reajuste publicado"
+        lido = dados.get("reajuste") or ""
+        indice = indice or (lido if lido in reajuste.SERIES else "")
+        if indice and indice not in reajuste.SERIES:
+            raise HTTPException(400, "não tenho esse índice")
+        try:
+            v = float(valor) if valor else c["valor"]
+        except ValueError as x:
+            raise HTTPException(400, "confira o valor") from x
+        if v is not None and not 0 <= v < 1e12:
+            raise HTTPException(400, "confira o valor")
+        with banco.abre() as b:
+            e = dict(b.execute("select nome, cnpj from empresas where id=?", (r["empresa"],)).fetchone())
+        out = {"indices": list(reajuste.SERIES), "lido": lido, "indice": indice, "de": base and base.isoformat(), "de_onde": onde, "valor_pedido": v, "empresa": e}
+        if not indice or not base:
+            return {**out, "motivo": "indice" if not indice else "data"}
+        try:
+            return {**out, **reajuste.conta(reajuste.serie(indice, cfg.dados), base, v, hoje())}
+        except ValueError as x:
+            raise HTTPException(502, str(x)) from x
+
+    # --- radar
+    @app.get("/api/empresas/{empresa}/radar")
+    def ver_radar(e: dict = Depends(minha_empresa)):
+        g_, dia = g.radar(e["id"]), hoje()
+        busca = radar.limpar(g_)
+        segue = {c["controle"] for c in g_.get("segue") or []}
+        out = {"busca": busca, "ufs": radar.UFS, "empresa": ficha_empresa(e), "cobertura": v.indice.cobertura() if v.indice else None, "itens": [], "total": 0, "sugestoes": [], "conferindo": False}
+        if not v.indice:
+            return out
+        meus = [c for c in g.contratos(e["id"]) if c["eh_contrato"]]
+        if not busca["palavras"]:
+            return {**out, "sugestoes": radar.sugerir(v.indice, [c["objeto"] or "" for c in meus]), "minhas_ufs": sorted({c["uf"] for c in meus if c["uf"]})}
+        clientes = {c["orgao_cnpj"] for c in meus}
+        achados = radar.procurar(v.indice, busca, e["cnpj"], dia)
+        sabidos = v.indice.termos_guardados([c["controle"] for c in achados], 7 * 24 * 3600)
+        itens = [x for c in achados if (x := radar.com_termos(c, sabidos.get(c["controle"]), dia))]
+        itens = radar.juntar(sorted(itens, key=lambda c: c["fim"]), busca["minimo"])
+        falta = [c["controle"] for c in itens[:60] if not c["conferido"]]
+        if falta:
+            v.conferir_radar(e["id"], falta)
+        campos = ("controle", "orgao", "unidade", "municipio", "uf", "objeto", "nome", "valor", "inicio", "fim", "dias", "conferido", "conferir", "aditivos", "achou", "mais")
+        return {**out, "total": len(itens), "conferindo": e["id"] in v._no_radar,
+                "itens": [{**{k: c[k] for k in campos}, "cliente": c["orgao_cnpj"] in clientes, "segue": c["controle"] in segue, "pncp": link_pncp(c["controle"])} for c in itens[:200]]}  # fmt: skip
+
+    @app.put("/api/empresas/{empresa}/radar")
+    def mudar_radar(e: dict = Depends(minha_empresa), d: dict = Body()):
+        r = g.radar(e["id"])
+        if "palavras" in d:
+            r |= radar.limpar(d)
+        if c := str(d.get("seguir") or ""):
+            r["segue"] = [x for x in r.get("segue") or [] if x["controle"] != c]
+            if d.get("sim"):
+                x = v.indice.um(c) if v.indice else None
+                if not x:
+                    raise HTTPException(404, "contrato não encontrado")
+                if len(r["segue"]) >= 100:
+                    raise HTTPException(409, "limite de 100 contratos no radar")
+                x = radar.com_termos(x, v.indice.termos_guardados([c], 1e9).get(c), hoje()) or x
+                r["segue"].append({k: x[k] for k in ("controle", "orgao", "objeto", "fim")})
+        g.campos("empresas", e["id"], radar=json.dumps(r, ensure_ascii=False))
         return {"ok": True}
 
     @app.delete("/api/contratos/{i}")

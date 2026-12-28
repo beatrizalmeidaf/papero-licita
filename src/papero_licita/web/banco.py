@@ -201,7 +201,7 @@ class Banco:
             b.execute("update analises set estado=?, erro=? where id=? and estado<>'apagada'", (estado, erro[:300], i))  # fmt: skip
             if campos:
                 b.execute("update analises set nome=?, resumo=? where id=? and estado<>'apagada'",
-                          (campos["nome"][:200], json.dumps(campos["resumo"], ensure_ascii=False), i))  # fmt: skip
+                          (campos["nome"] if len(campos["nome"]) <= 200 else campos["nome"][:200].rsplit(" ", 1)[0] + "…", json.dumps(campos["resumo"], ensure_ascii=False), i))  # fmt: skip
 
     def analise(self, i: str) -> dict | None:
         with self.abre() as b:

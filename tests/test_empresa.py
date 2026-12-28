@@ -10,6 +10,7 @@ from papero_licita.contratos import Indice, cnpj_valido, linha
 from papero_licita.modelo import Clausula, Documento
 
 HOJE = date(2026, 12, 28)
+HOJE_REAL = date.today()
 
 
 def contrato(fim="2027-02-10", inicio="2026-02-10", **k):
@@ -479,3 +480,36 @@ def test_conferencia_que_acaba_durante_a_leitura_nao_deixa_a_tela_parada(painel,
     antes = g.contratos
     monkeypatch.setattr(g, "contratos", lambda e, dia=None: (v._em_curso.pop(e, None), antes(e, dia))[1])
     assert painel.get(f"/api/painel/{painel.emp}").json()["empresa"]["progresso"]
+
+
+def test_radar_na_api(painel, monkeypatch):
+    v = painel.app_.state.vigia
+    v.indice.guardar([registro(50, niFornecedor="22333444000181", objetoContrato="Limpeza predial", dataVigenciaFim=(HOJE_REAL + timedelta(60)).isoformat(), dataVigenciaInicio=(HOJE_REAL - timedelta(300)).isoformat())])
+    monkeypatch.setattr(v, "conferir_radar", lambda *a: None)
+    u = f"/api/empresas/{painel.emp}/radar"
+    assert painel.get(u).json()["itens"] == []
+    assert painel.put(u, json={"palavras": ["limpeza"], "ufs": []}).status_code == 200
+    r = painel.get(u).json()
+    assert r["total"] == 1 and not r["itens"][0]["conferido"] and not r["itens"][0]["segue"]
+    assert painel.put(u, json={"seguir": r["itens"][0]["controle"], "sim": True}).status_code == 200
+    assert painel.get(u).json()["itens"][0]["segue"] and painel.get(u).json()["busca"]["palavras"] == ["limpeza"]
+    assert any(i["tipo"] == "radar" for i in painel.get(f"/api/painel/{painel.emp}").json()["agenda"])
+    assert painel.put(u, json={"seguir": "nada", "sim": True}).status_code == 404
+    entrar(painel, "bia@outra.com.br")
+    assert painel.get(u).status_code == 404 and painel.put(u, json={"palavras": ["x"]}).status_code == 404
+
+
+def test_reajuste_na_api(painel, monkeypatch):
+    from decimal import Decimal
+
+    from papero_licita import reajuste
+
+    monkeypatch.setattr(reajuste, "serie", lambda i, g: {f"{a}-{m:02}": Decimal("0.5") for a in range(2020, 2040) for m in range(1, 13)})
+    c = painel.get(f"/api/empresas/{painel.emp}/contratos").json()["contratos"][0]["id"]
+    u = f"/api/contratos/{c}/reajuste"
+    assert painel.get(u).json()["motivo"] == "indice"
+    r = painel.get(u, params={"indice": "IPCA", "de": (HOJE_REAL - timedelta(400)).isoformat(), "valor": "1000"}).json()
+    assert r["anos"] == 1 and round(r["percentual"], 2) == 6.17 and r["novo"] == 1061.68
+    assert painel.get(u, params={"indice": "XYZ"}).status_code == 400 and painel.get(u, params={"indice": "IPCA", "valor": "nan"}).status_code == 400
+    entrar(painel, "bia@outra.com.br")
+    assert painel.get(u).status_code == 404

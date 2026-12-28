@@ -152,6 +152,12 @@ Como as datas são tratadas:
 4. O reajuste é um lembrete do aniversário. O programa não calcula valor nem diz que há direito.
 5. A data que a pessoa informa vale mais que a do PNCP.
 
+**Reajuste.** A conta usa V × (I − I₀) / I₀, com I₀ no mês da data-base. Conferida com os acumulados anuais de 2020 a 2023 dos índices: a diferença chega a 0,01 ponto, porque o Banco Central publica a variação mensal com duas casas. O contrato pode usar outro mês.
+
+**Prazo para perguntar ao órgão.** Três dias úteis antes da sessão (Lei 14.133, art. 164), contando feriados nacionais e pontos facultativos comuns. Feriado local não entra na conta.
+
+**Radar.** É busca por palavra no objeto do contrato: traz ruído e perde objeto mal descrito. Antes de mostrar como conferido, o programa consulta os aditivos. Não mede a chance de sair licitação.
+
 Limites: só entra o que o órgão publicou, no período carregado e com CNPJ. Aditivo publicado com atraso aparece com atraso.
 
 ## Como o erro é contido

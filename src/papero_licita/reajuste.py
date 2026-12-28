@@ -1,0 +1,107 @@
+"""A conta do reajuste por índice e o último dia para perguntar ao órgão.
+
+O reajuste usa a fórmula comum dos contratos, V x (I - I0) / I0, com I0 no mês da data-base e I no mês do
+aniversário: é a variação acumulada dos doze meses seguintes ao da data-base. Se falta o índice de algum
+mês, não há conta. Os índices vêm do Banco Central (SGS)."""
+
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+
+import requests
+
+from .gestao import dia, mais_anos
+
+SERIES = {"IPCA": 433, "INPC": 188, "IGP-M": 189, "IGP-DI": 190, "IPCA-E": 10764}
+_trava = threading.Lock()
+
+
+def mes(d: date, n: int = 0) -> str:
+    k = d.year * 12 + d.month - 1 + n
+    return f"{k // 12}-{k % 12 + 1:02}"
+
+
+def serie(indice: str, guarda: Path) -> dict[str, Decimal]:
+    """Variação mensal em %, por "AAAA-MM". Guarda por meio dia; sem resposta, usa o que já tinha."""
+    arq = guarda / f"indice-{indice}.json"
+    with _trava:
+        velho = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else None
+        if not velho or time.time() - velho["quando"] > 12 * 3600:
+            try:
+                r = requests.get(f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.{SERIES[indice]}/dados",
+                                 params={"formato": "json", "dataInicial": "01/01/2018"}, timeout=20)  # fmt: skip
+                if r.status_code != 200:  # com data final no mês corrente ele devolve 304, sem corpo
+                    raise ValueError(f"resposta {r.status_code}")
+                meses = {f"{x['data'][6:]}-{x['data'][3:5]}": x["valor"] for x in r.json()}
+                if not meses or not all(re.fullmatch(r"-?\d+(\.\d+)?", v) for v in meses.values()):
+                    raise ValueError("resposta inesperada")
+                velho = {"quando": time.time(), "meses": meses}
+                arq.write_text(json.dumps(velho), encoding="utf-8")
+            except (requests.RequestException, ValueError, KeyError, TypeError):
+                if not velho:
+                    raise ValueError("o Banco Central não respondeu; tente de novo em alguns minutos") from None
+    return {k: Decimal(v) for k, v in velho["meses"].items()}
+
+
+def contar_de(base: date, ultimo: date | None) -> date:
+    """O aniversário de onde a conta parte: a data-base, ou o do último reajuste publicado."""
+    n = 0
+    while ultimo and mais_anos(base, n + 1) - timedelta(days=120) <= ultimo:
+        n += 1
+    return mais_anos(base, n)
+
+
+def conta(meses: dict[str, Decimal], de: date, valor: float | None, hoje: date) -> dict:
+    anos = 0
+    while mais_anos(de, anos + 1) <= hoje:
+        anos += 1
+    if not anos:
+        return {"motivo": "cedo", "quando": mais_anos(de, 1).isoformat()}
+    usados = [mes(de, k) for k in range(1, 12 * anos + 1)]
+    if faltam := [m for m in usados if m not in meses]:
+        return {"motivo": "falta", "mes": faltam[0]}
+    fator = Decimal(1)
+    for m in usados:
+        fator *= 1 + meses[m] / 100
+    out = {"anos": anos, "aniversario": mais_anos(de, anos).isoformat(), "primeiro": usados[0], "ultimo": usados[-1], "percentual": float(((fator - 1) * 100).quantize(Decimal("0.0001"), ROUND_HALF_UP))}
+    if valor:
+        v = Decimal(str(valor))
+        novo = (v * fator).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        out |= {"valor": float(v), "novo": float(novo), "diferenca": float(novo - v)}
+    return out
+
+
+def pascoa(a: int) -> date:
+    b, c = a % 19, a // 100
+    h = (c - c // 4 - (8 * c + 13) // 25 + 19 * b + 15) % 30
+    i = h - (h // 28) * (1 - (29 // (h + 1)) * ((21 - b) // 11))
+    j = (a + a // 4 + i + 2 - c + c // 4) % 7
+    m = 3 + (i - j + 40) // 44
+    return date(a, m, i - j + 28 - 31 * (m // 4))
+
+
+def sem_expediente(d: date) -> bool:
+    """Fim de semana, feriado nacional e os dias em que o serviço público costuma não abrir. Contar um dia
+    a mais como parado só adianta o aviso; a menos faria perder o prazo."""
+    p = pascoa(d.year)
+    moveis = {p + timedelta(days=n) for n in (-48, -47, -46, -3, -2, 60)}
+    fixos = {(1, 1), (4, 21), (5, 1), (9, 7), (10, 12), (10, 28), (11, 2), (11, 15), (11, 20), (12, 24), (12, 25), (12, 31)}
+    return d.weekday() > 4 or d in moveis or (d.month, d.day) in fixos
+
+
+def limite_pedido(sessao: date | str | None) -> date | None:
+    """Último dia para pedir esclarecimento ou impugnar: três dias úteis antes da abertura (Lei 14.133, art. 164)."""
+    d = dia(sessao)
+    if not d:
+        return None
+    n = 0
+    while n < 3:
+        d -= timedelta(days=1)
+        n += not sem_expediente(d)
+    return d
