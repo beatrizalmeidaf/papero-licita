@@ -16,10 +16,18 @@ Element.prototype.setAttribute=function(k,v){if(k==='download'&&!v&&this.getAttr
 Object.defineProperty(HTMLAnchorElement.prototype,'href',{configurable:true,get(){return new URL(this.getAttribute('href'),location.href).href},set(v){this.setAttribute('href',v)}});
 const empurra=history.pushState.bind(history);history.pushState=(a,b,u)=>empurra(a,b,comBase(u));
 const busca=window.fetch.bind(window);
-window.fetch=(u,o)=>{const m=u.match(/^\/api\/analises\/([\w-]+)(\/relatorio)?$/),f=u==='/api/eu'?'eu':m&&EXEMPLOS[m[1]]&&`${m[1]}/${m[2]?'relatorio':'analise'}`;
+/* o painel: a análise aberta a partir dele continua com o menu dele */
+let veioDoPainel=false;
+const noPainel=p=>{if(/^\/(hoje|licitacoes|contratos|documentos)/.test(p))veioDoPainel=true;else if(!p.startsWith('/a/'))veioDoPainel=false;return veioDoPainel};
+const TELA_P=[[/^\/api\/empresas$/,'empresas'],[/^\/api\/painel\//,'painel'],[/^\/api\/empresas\/[^/]+\/(contratos|papeis|licitacoes)$/,1],[/^\/api\/contratos\/([\w-]+)$/,1,'c-']];
+const doPainel=u=>{for(const[p,n,a='']of TELA_P){const m=u.match(p);if(m)return'painel/'+a+(n===1?m[1]:n)}};
+window.fetch=(u,o)=>{const me=(o&&o.method)||'GET';
+  if(me!=='GET'&&/^\/api\/(resolver|licitacoes\/[\w-]+)$/.test(u))return Promise.resolve(new Response('{"ok":true}'));
+  if(me==='GET'&&doPainel(u))return busca(`${BASE}/dados/${doPainel(u)}.json`);
+  const m=u.match(/^\/api\/analises\/([\w-]+)(\/relatorio)?$/),f=u==='/api/eu'?'eu':m&&EXEMPLOS[m[1]]&&`${m[1]}/${m[2]?'relatorio':'analise'}`;
   return f?busca(`${BASE}/dados/${f}.json`):Promise.resolve(new Response('{"detail":"isto não funciona na demonstração"}',{status:400}))};
 function entrarDemo(){document.title='Cadastro ainda fechado | Papero Licita';
-  por('estreita',el('h1',{},'O cadastro ainda não abriu'),el('p',{},'Esta é uma demonstração com licitações reais já analisadas. O envio de arquivos fica pronto quando o site for para o servidor dele.'),
+  por('estreita',el('h1',{},'O cadastro ainda não abriu'),el('p',{},'Esta é uma demonstração, com licitações e contratos reais já lidos. O envio de arquivos fica pronto quando o site for para o servidor dele.'),
     el('div',{class:'lin'},el('a',{class:'bt p',href:'/exemplos'},'Ver os exemplos'),el('a',{class:'bt',href:REPO},'Rodar no seu computador')))}
 const REPO='https://github.com/beatrizalmeidaf/papero-licita';
 /* o destaque, que no site vem desenhado na imagem */

@@ -10,7 +10,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 from pathlib import Path
 
 from papero_licita.relatorio_pdf import pdf
@@ -70,7 +72,84 @@ def exemplo(pacote: Path, id_: str, ex: Path) -> dict:
         (ex / f"{n}.json").write_text(json.dumps(x, ensure_ascii=False), encoding="utf-8")
     (ex / "relatorio.pdf").write_bytes(pdf(rel))
     pncp = f"https://pncp.gov.br/app/editais/{proc['orgaoEntidade']['cnpj']}/{proc['anoCompra']}/{proc['sequencialCompra']}"
-    return {"id": id_, "nome": titulo(rel), **resumir(rel), "docs": docs, "pncp": pncp, "marcado": next(ex.glob("marcado.*")).name}
+    return {"id": id_, "nome": titulo(rel), **resumir(rel), "resumo": resumir(rel), "docs": docs, "pncp": pncp, "marcado": next(ex.glob("marcado.*")).name}
+
+
+# o que é inventado no painel de exemplo: certidões, decisões e a data de cada licitação
+PAPEIS = [("fgts", "", 3), ("cndt", "", 20), ("fazenda_federal", "", 101), ("fazenda_estadual", "", 12), ("fazenda_municipal", "", 47), ("falencia", "", -6), ("cnpj", "", None), ("ato_constitutivo", "", None), ("atestado", "limpeza predial", None)]
+MESA = [("vamos", "Ana", 9), ("", "", 5), ("vamos", "Leo", 16), ("talvez", "Ana", 22), ("", "", 28), ("nao", "", 12), ("vamos", "Leo", 37)]
+AVISO = "Painel de exemplo. Os contratos são reais, publicados no PNCP, mas de empresas diferentes, reunidos aqui numa empresa inventada. As certidões, os responsáveis e as datas das licitações também são inventados."
+
+
+def painel(saida: Path, exemplos: list[dict], dia: date) -> dict:
+    """As respostas do painel, dadas pelo próprio servidor a uma conta de exemplo."""
+    from fastapi.testclient import TestClient
+
+    from papero_licita.web import empresa
+    from papero_licita.web.app import criar_app
+    from papero_licita.web.config import Config
+
+    saida.mkdir()
+    reais = json.loads((AQUI / "painel_exemplo.json").read_text(encoding="utf-8"))["contratos"]
+    empresa.hoje = lambda: dia
+    empresa.Vigia.comecar = lambda self: None
+    d = lambda n: (dia + timedelta(days=n)).isoformat()
+    with tempfile.TemporaryDirectory() as t:
+        app = criar_app(Config(Path(t), local=True, contratos="nao"))
+        with TestClient(app, base_url="http://127.0.0.1", headers={"X-Papero": "1"}) as c:
+            g, banco = app.state.gestao, app.state.vigia.banco
+            conta = banco.usuario_local()["id"]
+            e = g.nova_empresa(conta, "00000000000191", "Exemplo Serviços Ltda.", 5)
+            g.guardar_contratos(e, [{**x["base"], "cnpj": "00000000000191"} for x in reais])
+            ids = {x["controle"]: x["id"] for x in map(dict, _linhas(banco, "select id, controle from carteira"))}
+            for x in reais:
+                a = banco.nova(conta, "Contrato")
+                (Path(t) / "analises" / a).mkdir(parents=True, exist_ok=True)
+                pasta = app.state.vigia.fila.pasta(a)
+                pasta.mkdir(parents=True, exist_ok=True)
+                rel = {"contrato": True, "regras": x["regras"], "documentos": []}
+                (pasta / "relatorio.json").write_text(json.dumps(rel), encoding="utf-8")
+                banco.iniciar(a, None, "contrato:" + x["base"]["controle"])
+                banco.estado(a, "pronta")
+                g.campos("carteira", ids[x["base"]["controle"]], termos=json.dumps(x["termos"]), termos_em=time.time(), leitura=a, dados=json.dumps(resumir(rel)))
+            for tipo, nome, n in PAPEIS:
+                g.novo_papel(e, tipo, nome, None if n is None else d(n))
+            nomes = {}
+            for x, (dec, quem, n) in zip(exemplos, MESA):
+                a = banco.nova(conta, x["nome"])
+                banco.iniciar(a, None, x["pncp"])
+                banco.estado(a, "pronta", nome=x["nome"], resumo={**x["resumo"], "sessao": d(n), "propostas": d(n), "data_do_edital": True})
+                with banco.abre() as b:
+                    b.execute("insert into mesa(analise,empresa,decisao,responsavel) values(?,?,?,?)", (a, e, dec, quem))
+                nomes[a] = x["id"]
+            mudou = next(x for x in exemplos if x["mudancas"])
+            n = mudou["mudancas"]
+            g.avisar(conta, "mudou:exemplo", "urgente", "Mudou: " + empresa.gestao.encurtar(mudou["nome"]), f"Saiu arquivo novo do edital. Reli os arquivos: {n} mudanças com efeito provável.", f"/a/{mudou['id']}")
+
+            def guarda(nome: str, x) -> None:
+                txt = json.dumps(x, ensure_ascii=False)
+                for a, i in nomes.items():
+                    txt = txt.replace(a, i)
+                (saida / f"{nome}.json").write_text(txt, encoding="utf-8")
+
+            ver = lambda u: c.get("/api/" + u).raise_for_status().json()
+            guarda("empresas", ver("empresas"))
+            guarda("painel", ver(f"painel/{e}"))
+            guarda("contratos", ver(f"empresas/{e}/contratos"))
+            guarda("papeis", ver(f"empresas/{e}/papeis"))
+            guarda("licitacoes", {**ver(f"empresas/{e}/licitacoes"), "equipe": ["Ana", "Leo"]})
+            for i in ids.values():
+                guarda("c-" + i, {**ver(f"contratos/{i}"), "leitura": "1"})
+            for a, i in nomes.items():
+                p = saida.parent / i / "analise.json"
+                p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), **{k: v for k, v in ver(f"analises/{a}").items() if k in ("mesa", "cruzado")}}, ensure_ascii=False), encoding="utf-8")
+    usuario = {"email": "ana@exemplo.com.br", "dono": "ana@exemplo.com.br", "membro": False, "assinante": False, "plano": "empresa", "usadas": len(exemplos), "total": 400}
+    return {"hoje": dia.isoformat(), "demo": {"aviso": AVISO, "usuario": usuario}, "contratos": list(ids.values())}
+
+
+def _linhas(banco, sql: str) -> list:
+    with banco.abre() as b:
+        return b.execute(sql).fetchall()
 
 
 def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
@@ -82,21 +161,34 @@ def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
         exemplos = list(varios.map(lambda x: exemplo(Path(x[1]), x[0], saida / "dados" / x[0]), zip(ids, pacotes)))
     eu = {
         "local": False, "contato": "", "responsavel": "", "exemplos": exemplos, "llm": True, "ocr": 400, "max_mb": 200, "portal": False, "usuario": None,
-        "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "aberto": False, "llm": p.llm} for k, p in _planos().items()},
+        "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "cnpjs": p.cnpjs, "pessoas": p.pessoas, "aberto": False, "llm": p.llm} for k, p in _planos().items()},
     }  # fmt: skip
+    extra = painel(saida / "dados" / "painel", exemplos, date.today())
+    contratos = extra.pop("contratos")
+    eu |= extra
+    for e in exemplos:
+        e.pop("resumo")
     (saida / "dados" / "eu.json").write_text(json.dumps(eu, ensure_ascii=False), encoding="utf-8")
 
     js = (TELAS / "app.js").read_text(encoding="utf-8")
     js = js.replace("location.pathname", "caminho()")
+    js = trocar(js, "moldura();const p=caminho(),u=EU.usuario;", "const p=caminho();EU.usuario=noPainel(p)?EU.demo.usuario:null;const u=EU.usuario;moldura();")
+    js = trocar(js, "nv('/documentos','Documentos'),nv('/conta','Conta')]", "nv('/documentos','Documentos'),nv('/','Sair do exemplo')]")
+    js = trocar(js, "ex,cp,pn", "nv('/hoje','Painel de exemplo'),ex,cp,pn")
     js = trocar(js, "function entrar(){", "function entrar(){return entrarDemo()}function entrarSite(){")
     js = trocar(js, "lk('/privacidade','Privacidade'),lk('/termos','Termos de uso')", "el('span',{},'Demonstração, sem cadastro e sem envio de arquivos'),el('a',{href:REPO},'Código no GitHub')")  # fmt: skip
     # sem cadastro nem envio, a chamada é ver os exemplos
-    js = trocar(js, "el('a',{class:'bt p',href:'/entrar'},`Testar com ${t} editais grátis`),X.length>0&&el('a',{class:'bt',href:'/exemplos'},'Ver licitações analisadas')", "el('a',{class:'bt p',href:'/exemplos'},`Ver ${X.length} licitações analisadas`),el('a',{class:'bt',href:'/comparativo'},'Comparar com outras ferramentas')")  # fmt: skip
+    js = trocar(js, "el('a',{class:'bt p',href:'/entrar'},`Testar com ${t} editais grátis`),X.length>0&&el('a',{class:'bt',href:'/exemplos'},'Ver licitações analisadas')", "el('a',{class:'bt p',href:'/hoje'},'Abrir o painel de exemplo'),el('a',{class:'bt',href:'/exemplos'},`Ver ${X.length} licitações analisadas`)")  # fmt: skip
     js = trocar(js, "'Não pede cartão. Você entra com um código enviado por e-mail.'", "'Demonstração. O envio de arquivos ainda não está aberto.'")  # fmt: skip
     js = trocar(js, ",nv('/entrar','Entrar'),el('a',{class:'bt p so',href:'/entrar'},'Testar grátis')", "")
     js = trocar(js, "el('a',{class:'bt',href:'/entrar'},'Começar')", "el('span',{class:'bt parado'},'Em breve')")
     js = trocar(js, ",lk('/entrar','Analise o seu de graça')", ",el('a',{href:EU.exemplos.find(e=>e.id===A.id).pncp,target:'_blank',rel:'noopener'},'Ver no PNCP')")  # fmt: skip
     (saida / "app.js").write_text(js, encoding="utf-8")
+    emp = (TELAS / "empresa.js").read_text(encoding="utf-8").replace("location.pathname", "caminho()")
+    emp = trocar(emp, "history.replaceState({},'',caminho())", "0")
+    # no exemplo o contrato não tem as páginas, então o botão leva ao PNCP
+    emp = trocar(emp, "el('a',{class:'bt',href:'/a/'+c.leitura},'Ver nas páginas do contrato')", "el('a',{class:'bt',href:c.pncp,target:'_blank',rel:'noopener'},'Abrir o contrato no PNCP')")
+    (saida / "empresa.js").write_text(emp, encoding="utf-8")
     shutil.copy(AQUI / "demo.js", saida / "demo.js")
     for f in TELAS.glob("*.svg"):
         shutil.copy(f, saida / f.name)
@@ -106,11 +198,11 @@ def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
     pag = (TELAS / "index.html").read_text(encoding="utf-8")
     dados = html.escape(json.dumps({e["id"]: {k: e[k] for k in ("docs", "pncp", "marcado")} for e in exemplos}, ensure_ascii=False))
     pag = trocar(pag, '<html lang="pt-BR">', f'<html lang="pt-BR" data-base="{base}" data-exemplos="{dados}">')  # fmt: skip
-    for a in ("icone.svg", "app.css", "app.js"):
+    for a in ("icone.svg", "app.css", "empresa.js", "app.js"):
         pag = trocar(pag, f'"/{a}"', f'"{base}/{a}"')
-    pag = trocar(pag, f'<script src="{base}/app.js">', f'<script src="{base}/demo.js"></script>\n<script src="{base}/app.js">')  # fmt: skip
+    pag = trocar(pag, f'<script src="{base}/empresa.js">', f'<script src="{base}/demo.js"></script>\n<script src="{base}/empresa.js">')  # fmt: skip
     pag = trocar(pag, '<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">')
-    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "exemplos", "comparativo", "entrar", *(f"a/{i}" for i in ids)))):
+    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "exemplos", "comparativo", "entrar", "hoje", "licitacoes", "contratos", "documentos", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
         (saida / r).parent.mkdir(parents=True, exist_ok=True)
         (saida / r).write_text(pag, encoding="utf-8")
     (saida / ".nojekyll").touch()

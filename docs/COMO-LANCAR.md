@@ -32,7 +32,14 @@ Mande a [demonstração](https://beatrizalmeidaf.github.io/papero-licita/) para 
 3. Quanto tempo você gastaria nisso?
 4. Pagaria R$ 49 por mês por 20 análises? E R$ 149 por 100?
 
-O argumento mais forte é a retificação: ler só o que mudou.
+A quem tem muitos contratos, peça o CNPJ e mostre o painel com os contratos da própria empresa. Pergunte:
+
+1. Falta algum contrato, ou alguma data está errada?
+2. Quem controla hoje vencimento, reajuste e certidão, e em quê?
+3. Já perderam um reajuste ou uma disputa por prazo?
+4. Pagaria R$ 299 por mês?
+
+Os argumentos mais fortes são o painel pronto a partir do CNPJ e a retificação: ler só o que mudou.
 
 ## 3. Escolher o LLM
 
@@ -99,6 +106,8 @@ Confira antes de divulgar:
 
 - [ ] o código chega no Gmail e no Outlook, fora do spam;
 - [ ] uma análise por ZIP e outra por endereço do PNCP terminam;
+- [ ] um CNPJ conhecido traz os contratos, com as mesmas datas da página do PNCP;
+- [ ] o resumo por e-mail chega e o link da agenda abre no Google Agenda;
 - [ ] a página abre no celular;
 - [ ] "Apagar minha conta" funciona;
 - [ ] a cópia de segurança foi restaurada uma vez.
@@ -111,14 +120,24 @@ docker compose exec app python -c "import sqlite3; sqlite3.connect('/dados/paper
 
 **Exemplos do site.** `PAPERO_EXEMPLOS` recebe endereços do PNCP separados por espaço. O servidor analisa cada um ao subir e eles aparecem sem login. Mantenha a concorrência do Espírito Santo em primeiro: o destaque da página inicial aponta para ela.
 
+**Contratos do PNCP.** O PNCP não tem busca pública por fornecedor. Por isso o servidor lê todos os contratos publicados, dia a dia, e monta um índice próprio. Só guarda fornecedor com CNPJ.
+
+- A carga começa sozinha ao subir, do dia mais novo para trás. Leva de 3 a 4 horas por ano de contratos, estimativa feita com cerca de um mês carregado. O site funciona enquanto isso e mostra desde quando os contratos aparecem.
+- Reserve de 2 a 3 GB de disco por ano carregado, com folga.
+- `PAPERO_CONTRATOS_DESDE` é a data mais antiga. Contrato ainda em vigor publicado antes dela não aparece. Os de serviço contínuo podem durar até 10 anos: para clientes com contratos antigos, recue a data.
+- O índice fica em `/dados/contratos.db`. Não precisa de cópia de segurança, porque pode ser carregado de novo.
+- `PAPERO_CONTRATOS=nao` desliga a busca. Sobra o cadastro à mão.
+
+**Avisos.** As licitações em aberto são conferidas no PNCP de 4 em 4 horas, e de hora em hora na véspera e no dia. Os e-mails saem pelo mesmo SMTP do login: confira o limite diário do seu plano de envio.
+
 **Limites.** É um processo só: não suba duas cópias sobre os mesmos dados. Pacote com milhares de páginas leva mais de um minuto. Página escaneada soma cerca de 1 s de processador cada; `PAPERO_OCR_PAGINAS` limita quantas são lidas por licitação (400 de fábrica; 0 desliga).
 
-**O que já foi testado.** `implantacao/teste/rodar.sh` sobe tudo em Docker com um servidor de e-mail falso e faz o caminho do cliente: HTTPS, código por e-mail, análise, PDF e relatório por e-mail. Roda no GitHub a cada mudança na `main`. Falta testar com o seu serviço de e-mail e o seu domínio: chegar à caixa de entrada depende deles.
+**O que já foi testado.** `implantacao/teste/rodar.sh` sobe tudo em Docker com um servidor de e-mail falso e faz o caminho do cliente: HTTPS, código por e-mail, análise, PDF, relatório por e-mail e painel, com contrato, certidão e agenda. Nele a busca de contratos no PNCP fica desligada. Roda no GitHub a cada mudança na `main`. Falta testar com o seu serviço de e-mail e o seu domínio: chegar à caixa de entrada depende deles.
 
 ## 5. Cobrança (Stripe)
 
 1. Crie um **Payment Link** de assinatura mensal para cada plano, com o mesmo preço do `.env`.
-2. Em cada link, ponha o metadado `plano` com o valor `individual` ou `escritorio`. Sem ele o pagamento não libera o plano.
+2. Em cada link, ponha o metadado `plano` com o valor `individual`, `escritorio` ou `empresa`. Sem ele o pagamento não libera o plano.
 3. Crie um webhook para `https://SEU_DOMINIO/api/pagamento` com os eventos `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated` e `customer.subscription.deleted`. O segredo `whsec_…` vai em `PAPERO_STRIPE_WEBHOOK`.
 4. Ative o portal do cliente e ponha o link em `PAPERO_STRIPE_PORTAL`: é onde a pessoa cancela.
 5. **Faça uma compra em modo de teste, cancele e confira se o plano muda nas duas vezes.** Isso ainda não foi feito com o Stripe de verdade.
@@ -132,6 +151,9 @@ Quem pagar por Pix ou boleto fora do Stripe: `docker compose exec app papero-lic
 | Teste | grátis | 3 no total | sim |
 | Individual | R$ 49 por mês | 20 | não |
 | Escritório | R$ 149 por mês | 100 | sim |
+| Empresa | R$ 299 por mês | 400 | sim |
+
+O painel existe em todos. Teste e Individual têm 1 CNPJ e 2 pessoas; Escritório, 5 e 5; Empresa, 20 e 20.
 
 O Individual fica na faixa de quem já vende isso: [Adjudica](https://adjudica.com.br/analise-do-edital) a partir de R$ 49,90. Com esses preços, o servidor de € 86 se paga com cerca de 11 assinantes do Individual, ou 4 do Escritório, sem contar imposto, taxa do cartão e o seu tempo.
 

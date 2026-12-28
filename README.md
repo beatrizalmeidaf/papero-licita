@@ -5,15 +5,17 @@
   </picture>
 </p>
 
-<h3 align="center">Ache o que pode tirar sua empresa da licitação, com a página onde está escrito.</h3>
+<h3 align="center">Contratos, editais e certidões, com os prazos num lugar só.</h3>
 
 <p align="center">
-  Envie o pacote da licitação ou cole o endereço do PNCP. Em segundos você recebe a lista de documentos,<br>
-  o que mudou na retificação e os valores que não batem. Tudo com arquivo, página, item e trecho.
+  Digite o CNPJ e veja seus contratos do PNCP, com aditivos, vencimento e reajuste.<br>
+  Cole os editais e veja o que cada um exige, qual certidão sua vence antes e o que mudou, com a página.
 </p>
 
 <p align="center">
-  <a href="https://beatrizalmeidaf.github.io/papero-licita/exemplos/"><b>▶ Ver 7 licitações analisadas</b></a>
+  <a href="https://beatrizalmeidaf.github.io/papero-licita/hoje/"><b>▶ Abrir o painel de exemplo</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://beatrizalmeidaf.github.io/papero-licita/exemplos/"><b>7 licitações analisadas</b></a>
   &nbsp;·&nbsp;
   <a href="https://beatrizalmeidaf.github.io/papero-licita/comparativo/"><b>Comparativo</b></a>
   &nbsp;·&nbsp;
@@ -31,7 +33,33 @@
   </picture>
 </p>
 
-## O que você recebe
+## Para quem tem muitos contratos e licitações
+
+<p align="center">
+  <a href="https://beatrizalmeidaf.github.io/papero-licita/hoje/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/painel-escuro.png">
+      <img src="docs/imagens/painel-claro.png" alt="Tela Hoje: lista do que precisa de atenção, por data, com certidões, sessões e contratos" width="900">
+    </picture>
+  </a>
+  <br>
+  <sub>Empresa inventada, com 20 contratos reais de fornecedores diferentes.</sub>
+</p>
+
+| | |
+|---|---|
+| **Hoje** | Uma lista por data: certidão que vence, sessão, contrato que acaba, reajuste a conferir. Também por e-mail e na sua agenda. |
+| **Contratos** | Vêm do PNCP pelo CNPJ, com filiais e aditivos. Do contrato assinado, o programa lê índice, data-base, garantia e pagamento, com a página. |
+| **Licitações** | Até 60 endereços de uma vez, numa tabela: prazo, valor, documentos, visita, amostra. Cada uma com decisão e responsável. |
+| **Mudança no PNCP** | As licitações em aberto são conferidas de 4 em 4 horas, e de hora em hora perto da sessão. Se o órgão mudar algo, o programa relê e avisa. |
+| **Documentos** | Envie a certidão e ele lê o tipo e a validade. Cada edital mostra o que está em dia, o que vence antes da sessão e o que falta cadastrar. |
+| **Equipe** | Várias pessoas e vários CNPJs na mesma conta. |
+
+**Quando a data é duvidosa, ele diz.** Se o campo do PNCP e o texto do aditivo não batem, o aviso usa a data mais cedo e pede para conferir. Contrato que pode ter sido prorrogado não aparece como encerrado.
+
+O painel só conhece o que o órgão publicou no PNCP, no período já carregado. Contrato que não está lá, você cadastra à mão. Os avisos não substituem o controle de prazos da empresa.
+
+## O que você recebe de cada edital
 
 | | |
 |---|---|
@@ -112,7 +140,7 @@ pip install "papero-extract @ git+https://github.com/beatrizalmeidaf/papero-pdf-
 git clone https://github.com/beatrizalmeidaf/papero-licita && cd papero-licita
 pip install -e ".[web]"
 
-papero-licita interface                              # no navegador, só neste computador
+papero-licita interface                              # no navegador, só neste computador, com o painel
 papero-licita auditar PASTA_OU_ZIP -o relatorio.pdf  # no terminal; também .md e .json
 papero-licita auditar PASTA --llm URL --modelo NOME   # com revisão por IA
 ```

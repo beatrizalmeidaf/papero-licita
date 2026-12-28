@@ -9,7 +9,8 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=correio -addext "sub
 chmod 644 teste/tmp/correio.key
 sed -e 's#^DOMINIO=.*#DOMINIO=localhost#' -e 's#^PAPERO_URL=.*#PAPERO_URL=https://localhost:18443#' \
   -e "s#^PAPERO_SEGREDO=.*#PAPERO_SEGREDO=$(openssl rand -hex 32)#" -e 's#^PAPERO_SMTP=.*#PAPERO_SMTP=smtp://correio:1025#' \
-  -e 's#^PAPERO_RESPONSAVEL=.*#PAPERO_RESPONSAVEL=Teste#' -e 's#^PAPERO_EXEMPLOS=.*#PAPERO_EXEMPLOS=#' exemplo.env > teste/tmp/env
+  -e 's#^PAPERO_RESPONSAVEL=.*#PAPERO_RESPONSAVEL=Teste#' -e 's#^PAPERO_EXEMPLOS=.*#PAPERO_EXEMPLOS=#' \
+  -e 's#^PAPERO_CONTRATOS=.*#PAPERO_CONTRATOS=nao#' exemplo.env > teste/tmp/env
 dc() { docker compose -p papero-teste --env-file teste/tmp/env -f compose.yaml -f teste/compose.teste.yaml "$@"; }
 export PAPERO_ENV=teste/tmp/env
 trap 'dc logs --tail 40 app; dc down -v' EXIT

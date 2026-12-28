@@ -130,10 +130,12 @@ class Banco:
         análises usadas, para o teste grátis não recomeçar."""
         with self.abre() as b:
             u = b.execute("select * from usuarios where id=?", (uid,)).fetchone()
-            total = b.execute(f"select count(*) from analises where usuario=? and estado in {OCUPAM}", (uid,)).fetchone()[0]  # fmt: skip
+            total = b.execute(f"select count(*) from analises where usuario=? and estado in {OCUPAM} and endereco not like 'contrato:%'", (uid,)).fetchone()[0]  # fmt: skip
             ids = [r["id"] for r in b.execute("select id from analises where usuario=?", (uid,))]
             b.execute("insert or replace into apagados values(?,?)", (self._hash(u["email"]), total + u["usadas_antes"]))  # fmt: skip
             b.execute("delete from codigos where email=?", (u["email"],))
+            b.execute("update usuarios set conta_de=null where conta_de=?", (uid,))
+            b.execute("delete from equipe where email=?", (u["email"],))
             b.execute("delete from usuarios where id=?", (uid,))
             return ids
 
@@ -148,7 +150,7 @@ class Banco:
         teste = p is self.planos["teste"]
         desde = 0.0 if teste else max(inicio_do_mes(time.time()), u["plano_desde"])
         n = b.execute(
-            f"select count(*) from analises where usuario=? and iniciada>=? and estado in {OCUPAM}", (u["id"], desde)
+            f"select count(*) from analises where usuario=? and iniciada>=? and estado in {OCUPAM} and endereco not like 'contrato:%'", (u["id"], desde)
         ).fetchone()[0]  # fmt: skip
         return {"plano": u["plano"], "usadas": n + (u["usadas_antes"] if teste else 0), "total": p.analises}  # fmt: skip
 
@@ -216,7 +218,7 @@ class Banco:
         with self.abre() as b:
             return [
                 dict(a) for a in b.execute(
-                    "select * from analises where usuario=? and estado not in ('apagada','recebendo') order by criado desc limit 500", (uid,))
+                    "select * from analises where usuario=? and estado not in ('apagada','recebendo') and endereco not like 'contrato:%' order by criado desc limit 500", (uid,))
             ]  # fmt: skip
 
     def marcar(self, i: str, marcas: dict) -> None:
@@ -226,7 +228,8 @@ class Banco:
     def apagar(self, i: str) -> None:
         """A linha fica, vazia, porque a análise já foi usada; a que não rodou some."""
         with self.abre() as b:
-            b.execute("delete from analises where id=? and estado in ('recebendo','falhou')", (i,))
+            b.execute("delete from analises where id=? and (estado in ('recebendo','falhou') or endereco like 'contrato:%')", (i,))
+            b.execute("delete from mesa where analise=?", (i,))
             b.execute("update analises set estado='apagada', nome='', endereco='', erro='', marcas='{}', resumo='{}' where id=?", (i,))  # fmt: skip
 
     def na_fila(self) -> list[str]:
@@ -243,7 +246,7 @@ class Banco:
             out = [r["id"] for r in b.execute("select id from analises where estado='recebendo' and criado<?", (agora - 3600,))]  # fmt: skip
             for nome, p in self.planos.items():
                 out += [r["id"] for r in b.execute(
-                    "select a.id from analises a join usuarios u on u.id=a.usuario where u.plano=? and a.estado in ('pronta','falhou') and a.criado<?",
+                    "select a.id from analises a join usuarios u on u.id=a.usuario where u.plano=? and a.estado in ('pronta','falhou') and a.endereco not like 'contrato:%' and a.criado<?",
                     (nome, agora - p.dias * 86400))]  # fmt: skip
             return out
 

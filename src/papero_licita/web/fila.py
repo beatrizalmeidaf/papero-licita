@@ -13,6 +13,8 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import requests
+
 from .. import ocr, pncp
 from .banco import Banco
 from .config import Config
@@ -29,6 +31,8 @@ def titulo(rel: dict) -> str:
 
 
 class Fila:
+    Esgotou = subprocess.TimeoutExpired
+
     def __init__(self, cfg: Config, banco: Banco):
         self.cfg, self.banco = cfg, banco
         self.pool = ThreadPoolExecutor(cfg.simultaneas, thread_name_prefix="auditoria")
@@ -72,30 +76,20 @@ class Fila:
         if not a or a["estado"] != "fila":
             return
         pasta = self.pasta(i)
-        pacote, saida = pasta / "pacote", pasta / "relatorio.json"
+        pacote = pasta / "pacote"
+        contrato = a["endereco"].removeprefix("contrato:") if a["endereco"].startswith("contrato:") else ""
         self.banco.estado(i, "lendo")
         try:
-            baixar = a["endereco"] and not (pacote / "processo.json").exists()
-            if baixar and not pncp.baixar(a["endereco"], pacote, self.cfg.max_pacote):
+            if contrato:
+                if not any(pacote.iterdir()) and not pncp.baixar_contrato(contrato, pacote, self.cfg.max_pacote):
+                    raise ValueError("esse contrato não tem arquivos publicados")
+            elif a["endereco"] and not (pacote / "processo.json").exists() and not pncp.baixar(a["endereco"], pacote, self.cfg.max_pacote):
                 raise ValueError("essa contratação não tem arquivos publicados")
-            args = ["papero_licita.cli", "auditar", str(pacote), "-o", str(saida)]
-            if self.cfg.ocr_paginas and ocr.disponivel():
-                args += ["--ocr", str(self.cfg.ocr_paginas)]
-            if self.cfg.llm and self.banco.com_llm(a):
-                args += ["--llm", self.cfg.llm, "--modelo", self.cfg.modelo]
-            r = self._roda(args, self.cfg.tempo_maximo)
-            if not r.returncode:
-                r = self._roda(["papero_licita.web.folha", "separar", str(pacote), str(pasta / "pdf")], 120)  # fmt: skip
-            if r.returncode:
-                log.error("análise %s falhou: %s", i, r.stderr[-1500:])
-                raise ValueError("não consegui ler este pacote")
-            rel = json.loads(saida.read_text(encoding="utf-8"))
-            if not any(d["clausulas"] for d in rel["documentos"]):
-                raise ValueError("nenhum arquivo tinha texto legível")  # fmt: skip
+            rel = self.ler(a, pacote, pasta)
             self.banco.estado(i, "pronta", nome=titulo(rel), resumo=resumir(rel))
         except subprocess.TimeoutExpired:
             self.banco.estado(i, "falhou", "o pacote passou do tempo limite de leitura")
-        except (ValueError, pncp.requests.RequestException) as e:
+        except (ValueError, requests.RequestException) as e:
             fala = str(e) if isinstance(e, ValueError) else "o PNCP não respondeu; tente de novo em alguns minutos"  # fmt: skip
             self.banco.estado(i, "falhou", fala)
         except Exception:
@@ -103,6 +97,25 @@ class Fila:
             self.banco.estado(i, "falhou", "erro inesperado na leitura")
         if not self.banco.analise(i):  # apagada enquanto era lida
             shutil.rmtree(pasta, ignore_errors=True)
+
+    def ler(self, a: dict, pacote: Path, saida: Path) -> dict:
+        """Lê um pacote, separa os PDFs em `saida` e devolve o relatório."""
+        contrato = a["endereco"].startswith("contrato:")
+        args = ["papero_licita.cli", "contrato" if contrato else "auditar", str(pacote), "-o", str(saida / "relatorio.json")]
+        if self.cfg.ocr_paginas and ocr.disponivel():
+            args += ["--ocr", str(self.cfg.ocr_paginas)]
+        if self.cfg.llm and not contrato and self.banco.com_llm(a):
+            args += ["--llm", self.cfg.llm, "--modelo", self.cfg.modelo]
+        r = self._roda(args, self.cfg.tempo_maximo)
+        if not r.returncode:
+            r = self._roda(["papero_licita.web.folha", "separar", str(pacote), str(saida / "pdf")], 120)  # fmt: skip
+        if r.returncode:
+            log.error("análise %s falhou: %s", a["id"], r.stderr[-1500:])
+            raise ValueError("não consegui ler este pacote")
+        rel = json.loads((saida / "relatorio.json").read_text(encoding="utf-8"))
+        if not any(d["clausulas"] for d in rel["documentos"]):
+            raise ValueError("nenhum arquivo tinha texto legível")
+        return rel
 
     def folha(self, i: str, n: str, pagina: int, caixa: list[float] | None) -> Path | None:
         pdf = self.pasta(i) / "pdf" / n
@@ -147,11 +160,17 @@ class Fila:
 
 
 def resumir(rel: dict) -> dict:
+    if rel.get("contrato"):  # os dados curtos que o painel mostra
+        out = {r["assunto"]: r["dado"] for r in rel["regras"] if r["dado"]}
+        base = next((r.get("data_base") for r in rel["regras"] if r["assunto"] == "reajuste"), "")
+        return {"lido": True, **out, **({"data_base": base} if base else {})}
     exig = {e["tipo"] for e in rel["exigencias"] if e["situacao"] == "exigido"}
     c = rel.get("contratacao") or {}
     return {
-        "documentos": len(exig), "orgao": c.get("orgao", ""), "local": c.get("local", ""), "modalidade": c.get("modalidade", ""),
+        "tipos": sorted(exig - {"outro_documento", "sicaf"}), "pontos": sorted({r["assunto"] for r in rel.get("regras") or []} & {"visita", "amostra", "garantia_proposta", "garantia_contrato", "me_epp"}),
+        "valor": (rel.get("fatos") or {}).get("valor_total", {}).get("valor") or c.get("valor"), "documentos": len(exig), "orgao": c.get("orgao", ""), "local": c.get("local", ""), "modalidade": c.get("modalidade", ""),
         "paginas": sum(d["paginas"] or 0 for d in rel["documentos"]), "sessao": (rel.get("fatos") or {}).get("sessao", {}).get("valor") or c.get("encerramento", ""),
+        "propostas": str(c.get("encerramento") or "")[:10], "data_do_edital": bool((rel.get("fatos") or {}).get("sessao")),
         "divergencias": sum(x["nivel"] == "principal" and not x.get("provavel_ruido") for x in rel["contradicoes"]),
         "mudancas": sum(r["relevantes"] for r in rel["retificacoes"]),
     }  # fmt: skip

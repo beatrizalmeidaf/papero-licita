@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import ocr, pncp
 from ..relatorio_pdf import pdf as montar_pdf
-from . import correio
+from . import correio, empresa
 from .banco import Banco, SemSaldo, email_valido
 from .config import Config
 from .fila import Fila
@@ -71,6 +71,7 @@ def criar_app(cfg: Config) -> FastAPI:
     @asynccontextmanager
     async def vida(app):
         fila.comecar()
+        vigia.comecar()
         for i, endereco in exemplos.items():
             if not banco.analise(i):
                 with banco.abre() as b:
@@ -78,6 +79,7 @@ def criar_app(cfg: Config) -> FastAPI:
                               (i, "Exemplo", time.time(), time.time(), endereco))  # fmt: skip
                 fila.por(i)
         yield
+        vigia.parar()
         fila.parar()
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=vida)
@@ -105,10 +107,9 @@ def criar_app(cfg: Config) -> FastAPI:
         return r
 
     def quem(req: Request) -> dict | None:
-        if cfg.local:
-            return banco.usuario_local()
         s = req.cookies.get(COOKIE)
-        return banco.usuario(s) if s else None
+        u = banco.usuario_local() if cfg.local else banco.usuario(s) if s else None
+        return gestao.como_conta(u) if u else None
 
     def pessoa(u: dict | None = Depends(quem)) -> dict:
         if not u:
@@ -131,6 +132,10 @@ def criar_app(cfg: Config) -> FastAPI:
         if not freio.passa(chave, n, janela):
             raise HTTPException(429, "muitas tentativas; espere alguns minutos")
 
+    gestao, vigia = empresa.ligar(app, cfg, banco, fila, pessoa, freia)
+    app.state.gestao, app.state.vigia = gestao, vigia
+    app.state.quem_e = lambda req: pessoa(quem(req))
+
     # --- conta
     @app.get("/api/eu")
     def eu(u: dict | None = Depends(quem)):
@@ -139,8 +144,8 @@ def criar_app(cfg: Config) -> FastAPI:
             "local": cfg.local,
             "contato": cfg.contato, "responsavel": cfg.responsavel, "exemplos": [{"id": a["id"], "nome": a["nome"], **json.loads(a["resumo"])} for a in prontos],
             "llm": bool(cfg.llm), "ocr": com_ocr, "max_mb": cfg.max_pacote // 1_000_000, "portal": bool(cfg.portal),
-            "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "aberto": bool(p.link), "llm": bool(cfg.llm and p.llm)} for k, p in cfg.planos.items()},
-            "usuario": {"email": u["email"], "assinante": bool(u["assinatura"]), **banco.uso(u)} if u else None,
+            "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "cnpjs": p.cnpjs, "pessoas": p.pessoas, "aberto": bool(p.link), "llm": bool(cfg.llm and p.llm)} for k, p in cfg.planos.items()},
+            "usuario": {"email": u["meu_email"], "dono": u["email"], "membro": u["membro"], "assinante": bool(u["assinatura"]), **banco.uso(u)} if u else None,
         }  # fmt: skip
 
     @app.post("/api/codigo")
@@ -177,6 +182,8 @@ def criar_app(cfg: Config) -> FastAPI:
     def apagar_conta(resp: Response, u: dict = Depends(pessoa)):
         if cfg.local:
             raise HTTPException(400, "não há conta neste modo")
+        if u["membro"]:
+            raise HTTPException(409, "saia da equipe antes de apagar a sua conta")
         if u["assinatura"]:
             raise HTTPException(409, "cancele a assinatura antes de apagar a conta")
         for i in banco.apagar_conta(u["id"]):
@@ -190,6 +197,8 @@ def criar_app(cfg: Config) -> FastAPI:
         p = cfg.planos.get(plano)
         if not p or not p.link:
             raise HTTPException(404, "plano indisponível")
+        if u["membro"]:
+            raise HTTPException(403, "só quem criou a conta pode mudar o plano")
         if u["assinatura"]:
             raise HTTPException(409, "você já assina; troque de plano em Conta")
         return {"url": p.link + ("&" if "?" in p.link else "?") + "client_reference_id=" + u["publico"]}
@@ -198,6 +207,8 @@ def criar_app(cfg: Config) -> FastAPI:
     def portal(u: dict = Depends(pessoa)):
         if not cfg.portal:
             raise HTTPException(404, "fale com o suporte para mudar a assinatura")
+        if u["membro"]:
+            raise HTTPException(403, "só quem criou a conta pode mudar o plano")
         return {"url": cfg.portal}
 
     @app.post("/api/pagamento")
@@ -281,12 +292,28 @@ def criar_app(cfg: Config) -> FastAPI:
                 raise HTTPException(409, "essa análise já começou")
         except SemSaldo as e:
             raise HTTPException(402, "suas análises acabaram") from e
+        emp = d.get("empresa") if d.get("empresa") in {e["id"] for e in gestao.empresas(u["id"])} else None
+        with banco.abre() as b:
+            b.execute("insert or ignore into mesa(analise,empresa) values(?,?)", (a["id"], emp))
         fila.por(a["id"])
         return {"ok": True}
 
     @app.get("/api/analises/{i}")
     def uma(a: dict = Depends(visivel)):
-        return ficha(a)
+        return {**ficha(a), **cruzamento(a)}
+
+    def cruzamento(a: dict) -> dict:
+        """O que a empresa já tem, na data da sessão, para cada documento pedido."""
+        if a["usuario"] is None or a["endereco"].startswith("contrato:"):
+            return {}
+        x = next((x for x in gestao.licitacoes(a["usuario"]) if x["id"] == a["id"]), None)
+        emps = gestao.empresas(a["usuario"])
+        emp = (x or {}).get("empresa") or (emps[0]["id"] if len(emps) == 1 else None)
+        if not x or not emp:
+            return {}
+        ps = gestao.papeis(emp)
+        return {"mesa": {k: x[k] for k in ("decisao", "responsavel", "nota", "acompanha", "conferida", "pncp")},
+                "cruzado": empresa.gestao.cruzar(x["tipos"], ps, empresa.gestao.dia(x["sessao"]), empresa.hoje()) if ps else {}}  # fmt: skip
 
     @app.delete("/api/analises/{i}")
     def apagar(a: dict = Depends(minha)):
@@ -297,7 +324,7 @@ def criar_app(cfg: Config) -> FastAPI:
     def marcar(a: dict = Depends(minha), d: dict = Body()):
         from ..habilitacao import TIPOS
 
-        banco.marcar(a["id"], {k: True for k, v in d.items() if v and k in TIPOS})
+        banco.marcar(a["id"], {k: bool(v) for k, v in d.items() if k in TIPOS})
         return {"ok": True}
 
     def _relatorio(a: dict) -> Path:
@@ -311,7 +338,7 @@ def criar_app(cfg: Config) -> FastAPI:
         return FileResponse(_relatorio(a), media_type="application/json")
 
     def _pdf_pronto(a: dict) -> bytes:
-        return montar_pdf(json.loads(_relatorio(a).read_text(encoding="utf-8")), json.loads(a["marcas"]))
+        return montar_pdf(json.loads(_relatorio(a).read_text(encoding="utf-8")), {**{k: True for k, x in cruzamento(a).get("cruzado", {}).items() if x["situacao"] == "ok"}, **json.loads(a["marcas"])})
 
     @app.get("/api/analises/{i}/relatorio.pdf")
     def relatorio_pdf(req: Request, a: dict = Depends(visivel)):
@@ -336,10 +363,10 @@ def criar_app(cfg: Config) -> FastAPI:
             raise HTTPException(400, "não há e-mail neste modo")
         freia(f"envio:{u['id']}", 10, 3600)
         try:
-            correio.enviar_relatorio(cfg, u["email"], a["nome"], _pdf_pronto(a))
+            correio.enviar_relatorio(cfg, u["meu_email"], a["nome"], _pdf_pronto(a))
         except OSError as e:
             raise HTTPException(502, "não consegui enviar o e-mail; tente de novo") from e
-        return {"email": u["email"]}
+        return {"email": u["meu_email"]}
 
     def _pdf(a: dict, nome: str) -> str:
         _relatorio(a)
@@ -376,7 +403,7 @@ def criar_app(cfg: Config) -> FastAPI:
 
     @app.get("/{arquivo:path}")
     def tela(arquivo: str):
-        nome = arquivo if arquivo in ("app.js", "app.css", "icone.svg", "logo-claro.svg", "logo-escuro.svg") else "index.html"
+        nome = arquivo if arquivo in ("app.js", "app.css", "icone.svg", "logo-claro.svg", "logo-escuro.svg", "empresa.js") else "index.html"
         if arquivo.startswith("api/"):
             raise HTTPException(404, "não existe")
         return FileResponse(TELAS / nome, headers={"Cache-Control": "no-cache"})

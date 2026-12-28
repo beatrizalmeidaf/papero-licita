@@ -1,4 +1,4 @@
-"""O caminho de um cliente no site em Docker: código por e-mail, análise, PDF e envio do relatório."""
+"""O caminho de um cliente no site em Docker: código por e-mail, análise, PDF, envio do relatório e painel."""
 
 import json
 import re
@@ -8,6 +8,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request as U
+from datetime import date, timedelta
 from http.cookiejar import CookieJar
 
 SITE, CORREIO = "https://localhost:18443", "http://127.0.0.1:8025"
@@ -114,6 +115,22 @@ def main():
     m = next(m for m in mensagens(2) if m["Subject"].startswith("Relatório"))
     assert m["Attachments"] == 1 and [t["Address"] for t in m["To"]] == ["cliente@empresa.com.br"]
     print("PDF baixado e recebido por e-mail")
+    painel()
+
+
+def painel():
+    e = pede("POST", "/api/empresas", {"cnpj": "11.222.333/0001-81"})["id"]
+    fim, vence = (str(date.today() + timedelta(n)) for n in (20, 5))
+    pede("POST", f"/api/empresas/{e}/contratos", {"orgao": "Prefeitura de Teste", "fim": fim, "objeto": "Limpeza"})
+    pede("POST", f"/api/empresas/{e}/papeis", {"tipo": "fgts", "validade": vence})
+    p = pede("GET", f"/api/painel/{e}")
+    assert p["vigentes"] == 1 and p["papeis"] == 1 and {fim, vence} <= {i["data"][:10] for i in p["agenda"]}, p
+    lida = pede("POST", f"/api/empresas/{e}/certidao", edital())
+    assert isinstance(lida, list), lida
+    agenda = pede("POST", "/api/agenda")["url"]
+    ics = pede("GET", urllib.parse.urlparse(agenda).path)
+    assert ics.startswith(b"BEGIN:VCALENDAR") and fim.replace("-", "").encode() in ics, ics
+    print("painel com contrato, certidão e agenda")
 
 
 if __name__ == "__main__":

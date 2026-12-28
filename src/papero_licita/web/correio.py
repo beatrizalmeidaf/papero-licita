@@ -32,6 +32,27 @@ def enviar_relatorio(cfg: Config, email: str, nome: str, pdf: bytes) -> None:
     _enviar(cfg, email, m, f"relatório para {email}: {len(pdf)} bytes")
 
 
+def enviar_avisos(cfg: Config, email: str, avisos: list[dict]) -> None:
+    """O que precisa de alguém, com o endereço de cada item. Nunca vai com lista vazia."""
+    m = EmailMessage()
+    um = avisos[0]["titulo"] if len(avisos) == 1 else f"{len(avisos)} avisos sobre seus contratos e licitações"
+    um = " ".join(um.split())
+    m["Subject"] = um if len(um) <= 110 else um[:110].rstrip() + "…"
+    partes = [f"{a['titulo']}\n{a['texto']}\n{cfg.url}{a['link']}" for a in avisos[:40]]
+    if len(avisos) > 40:
+        partes.append(f"E mais {len(avisos) - 40} em {cfg.url}")
+    m.set_content("\n\n".join(partes) + f"\n\n--\nConfira sempre a publicação oficial. Para não receber estes avisos: {cfg.url}/conta\n")
+    _enviar(cfg, email, m, f"avisos para {email}: {len(avisos)}")
+
+
+def enviar_convite(cfg: Config, email: str, de: str) -> None:
+    m = EmailMessage()
+    m["Subject"] = "Convite para o Papero Licita"
+    m.set_content(f"{de} convidou você para acompanhar os contratos e licitações da empresa no Papero Licita.\n\n"
+                  f"Entre com este e-mail em {cfg.url}/entrar e aceite o convite em Conta.\nSe não conhece quem convidou, ignore.\n")  # fmt: skip
+    _enviar(cfg, email, m, f"convite para {email}")
+
+
 def _enviar(cfg: Config, email: str, m: EmailMessage, resumo: str) -> None:
     m["To"] = email
     m["From"] = cfg.remetente or "papero@localhost"

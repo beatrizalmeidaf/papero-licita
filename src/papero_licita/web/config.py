@@ -16,16 +16,19 @@ class Plano:
     analises: int  # por mês; no teste, no total
     dias: int  # quanto tempo cada análise fica guardada
     link: str = ""  # link de pagamento
+    cnpjs: int = 1  # empresas acompanhadas
+    pessoas: int = 1  # quem entra na mesma conta
     llm: bool = False  # alertas revistos por LLM, se houver um configurado
 
 
 def _planos() -> dict[str, Plano]:
     e = os.environ.get
-    com_llm = {p.strip() for p in e("PAPERO_LLM_PLANOS", "teste,escritorio").split(",") if p.strip()}
+    com_llm = {p.strip() for p in e("PAPERO_LLM_PLANOS", "teste,escritorio,empresa").split(",") if p.strip()}
     planos = {
-        "teste": Plano("Teste grátis", 0, int(e("PAPERO_TESTE_ANALISES", "3")), 30),
-        "individual": Plano("Individual", int(e("PAPERO_INDIVIDUAL_PRECO", "49")), int(e("PAPERO_INDIVIDUAL_ANALISES", "20")), 180, e("PAPERO_INDIVIDUAL_LINK", "")),
-        "escritorio": Plano("Escritório", int(e("PAPERO_ESCRITORIO_PRECO", "149")), int(e("PAPERO_ESCRITORIO_ANALISES", "100")), 365, e("PAPERO_ESCRITORIO_LINK", "")),
+        "teste": Plano("Teste grátis", 0, int(e("PAPERO_TESTE_ANALISES", "3")), 30, cnpjs=1, pessoas=2),
+        "individual": Plano("Individual", int(e("PAPERO_INDIVIDUAL_PRECO", "49")), int(e("PAPERO_INDIVIDUAL_ANALISES", "20")), 180, e("PAPERO_INDIVIDUAL_LINK", ""), cnpjs=1, pessoas=2),
+        "escritorio": Plano("Escritório", int(e("PAPERO_ESCRITORIO_PRECO", "149")), int(e("PAPERO_ESCRITORIO_ANALISES", "100")), 365, e("PAPERO_ESCRITORIO_LINK", ""), cnpjs=5, pessoas=5),
+        "empresa": Plano("Empresa", int(e("PAPERO_EMPRESA_PRECO", "299")), int(e("PAPERO_EMPRESA_ANALISES", "400")), 730, e("PAPERO_EMPRESA_LINK", ""), cnpjs=20, pessoas=20),
     }  # fmt: skip
     if com_llm - planos.keys():
         raise SystemExit("PAPERO_LLM_PLANOS tem plano desconhecido: " + ", ".join(sorted(com_llm - planos.keys())))  # fmt: skip
@@ -52,6 +55,8 @@ class Config:
     ocr_paginas: int = 400  # páginas digitalizadas lidas por análise, no máximo; 0 desliga
     tempo_maximo: int = 600
     max_pacote: int = 200 * MB
+    contratos: str = ""  # índice de contratos do PNCP; "nao" desliga
+    contratos_desde: str = "2024-01-01"
     planos: dict[str, Plano] = field(default_factory=_planos)
 
     @property
@@ -76,6 +81,8 @@ class Config:
             modelo=e("PAPERO_LLM_MODELO", ""),
             simultaneas=int(e("PAPERO_SIMULTANEAS", "2")),
             memoria_mb=int(e("PAPERO_MEMORIA_MB", "4000")),
+            contratos=e("PAPERO_CONTRATOS", "") or str(Path(e("PAPERO_DADOS", "dados_web")) / "contratos.db"),
+            contratos_desde=e("PAPERO_CONTRATOS_DESDE", "2024-01-01"),
             ocr_paginas=int(e("PAPERO_OCR_PAGINAS", "400")),
         )
         falta = [

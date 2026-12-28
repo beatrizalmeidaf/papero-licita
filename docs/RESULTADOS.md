@@ -136,6 +136,24 @@ Com OCR, cada página escaneada soma cerca de 1,1 s de processador. Na coleção
 - Omissões conhecidas: frase partida em duas pelo PDF, autorização de agência reguladora com nome próprio, "não possui sanções vigentes".
 - Falsos "exigido" conhecidos: documento citado dentro da regra de outro (balanço no patrimônio líquido, Receita Federal na escrituração digital).
 
+## Painel de contratos
+
+**Não há taxa de erro medida.** O que existe são conferências feitas durante o desenvolvimento, por IA, nos mesmos contratos usados para corrigir as regras:
+
+- 44 contratos assinados: índice, data-base, garantia e pagamento comparados com o trecho citado. Os erros achados foram corrigidos.
+- Aditivos de 110 contratos: três pediram conferência de data, e nos três o PNCP trazia mesmo informação que não fecha.
+- Uma empresa com 53 contratos: aditivos conferidos em 18 s; oito editais baixados e lidos em 45 s. Medido uma vez, em 28/12/2026; depende do PNCP.
+
+Como as datas são tratadas:
+
+1. A vigência vem do contrato e dos aditivos que dizem prorrogar. Aditivo com data maior que não diz isso vira "conferir".
+2. Se duas fontes discordam, o aviso usa a data mais cedo.
+3. Aditivo sem data, assinado perto do fim, deixa o contrato como "confira se foi prorrogado", e não como encerrado.
+4. O reajuste é um lembrete do aniversário. O programa não calcula valor nem diz que há direito.
+5. A data que a pessoa informa vale mais que a do PNCP.
+
+Limites: só entra o que o órgão publicou, no período carregado e com CNPJ. Aditivo publicado com atraso aparece com atraso.
+
 ## Como o erro é contido
 
 1. **Página insegura não vira resposta.** Se a conferência do papero acusa perda de texto, digitalização ou ordem duvidosa, a página é listada e o que vier dela sai como "revisar". A exceção é o parágrafo que o OCR leu com confiança: pode sair como "exigido", com o aviso de que veio de imagem. Arquivo que não abre também é listado.

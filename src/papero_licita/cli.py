@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import date
 from pathlib import Path
 
 from .habilitacao import analisar
@@ -44,8 +45,35 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--endereco", default="127.0.0.1")
     m = sub.add_parser("plano", help="muda o plano de uma conta do servidor (pagamento fora do Stripe)")
     m.add_argument("email")
-    m.add_argument("plano", choices=("teste", "individual", "escritorio"))
+    m.add_argument("plano", choices=("teste", "individual", "escritorio", "empresa"))
+    for nome, ajuda in (("contrato", "mostra onde um contrato assinado trata de prazo, reajuste, garantia e pagamento"), ("certidao", "lê tipo e validade de certidões")):
+        c = sub.add_parser(nome, help=ajuda)
+        c.add_argument("pacote", type=Path)
+        c.add_argument("-o", "--saida", type=Path, default=Path(nome + ".json"))
+        c.add_argument("--ocr", nargs="?", type=int, const=100, default=0)
+    x = sub.add_parser("indice", help="lê do PNCP os contratos publicados entre duas datas")
+    x.add_argument("arquivo", type=Path)
+    x.add_argument("--de", required=True, help="AAAA-MM-DD")
+    x.add_argument("--ate", required=True, help="AAAA-MM-DD")
     n = p.parse_args(argv)
+    if n.cmd == "indice":
+        from .contratos import Indice, coletar
+
+        return min(coletar(Indice(n.arquivo), date.fromisoformat(n.de), date.fromisoformat(n.ate)), 1)
+    if n.cmd in ("contrato", "certidao"):
+        limitar()
+        docs = abrir(n.pacote, ocr=n.ocr)
+        if n.cmd == "contrato":
+            from .contrato_lido import montar as resumo
+
+            r = resumo(docs)
+        else:
+            from .gestao import ler_certidoes
+
+            r = ler_certidoes(docs, date.today())
+        n.saida.write_text(json.dumps(r, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+        print(f"{n.saida}: {len(docs)} arquivos")
+        return 0
     if n.cmd != "auditar":
         try:
             from .web import servir
