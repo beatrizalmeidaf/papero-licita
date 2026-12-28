@@ -14,6 +14,7 @@ from test_web import entrar, site  # noqa: F401
 from papero_licita import gestao as G
 from papero_licita import cadastro
 from papero_licita import raiox as X
+from papero_licita import reajuste as R
 from papero_licita.web import correio, empresa, zap
 from papero_licita.web.config import Config
 
@@ -33,7 +34,7 @@ def termo(assinado, texto="", **k):
 def test_estimativa_divide_pelos_meses_da_vigencia():
     r = X.resumir([c()], {"c1": []}, UM, HOJE)
     x = r["contratos"][0]
-    assert x["fez_ano"] == "2026-11-10" and x["estimativa"] == {"percentual": ANO, "mes": round(round(240000 * ANO / 100, 2) / 24, 2)}
+    assert x["fez_ano"] == "2026-11-10" and x["estimativa"] == {"percentual": ANO, "mes": round(round(240000 * ANO / 100, 2) / 24, 2), "atrasado": round(round(240000 * ANO / 100, 2) / 24, 2)}
     assert r["fizeram_ano"] == 1 and r["por_mes"] == x["estimativa"]["mes"]
 
 
@@ -94,6 +95,9 @@ def test_contrato_achado_pelo_cnpj_abre_e_calcula_sem_conta(painel, monkeypatch)
     assert x["aditivos"] == 0 and x["fornecedor"] == "ALFA LTDA"
     r = painel.get("/api/raiox/11222333000181/reajuste", params={"controle": k, "indice": "IPCA", "de": "2025-12-01", "valor": "1000"}).json()
     assert r["anos"] == 1 and r["novo"] == round(1000 + r["diferenca"], 2) > 1000
+    r = painel.get("/api/raiox/11222333000181/reajuste", params={"controle": k, "indice": "IPCA", "de": "2025-10-01", "valor": "1200", "meses": "12"}).json()
+    assert r["meses"] == 12 and r["desde"] >= "2026-10-01" and r["atrasado"] == round(r["mes"] * r["meses_atraso"], 2)
+    assert painel.get("/api/raiox/11222333000181/reajuste", params={"controle": k, "indice": "IPCA", "meses": "0"}).status_code == 400
     assert painel.get("/api/raiox/11222333000181/reajuste", params={"controle": k}).json()["motivo"] == "indice"
     # contrato de outra empresa, ou CNPJ errado, não abre
     for n, q in (("11222333000181", "outro"), ("11444777000161", k), ("11222333000180", k)):
@@ -246,6 +250,65 @@ def test_resumo_vai_na_segunda_uma_vez(zapeado, monkeypatch):
     agora[0] = datetime(2027, 1, 5, 8, 5, tzinfo=empresa.BRASILIA)
     v._zaps()
     assert len(zapeado.mandou) == 1
+
+
+def test_prazo_perto_vai_uma_vez_e_so_para_quem_cuida(zapeado, monkeypatch):
+    liga(zapeado)
+    v, eu = zapeado.app_.state.vigia, zapeado.get("/api/eu").json()["usuario"]["email"]
+
+    class Relogio(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2027, 1, 5, 9, 0, tzinfo=empresa.BRASILIA)
+
+    monkeypatch.setattr(empresa, "datetime", Relogio)
+    i = lambda n, **k: {"tipo": "pedido", "chave": f"pedido:{n}", "dias": 2, "perto": True, "para": "", "empresa": "ALFA", "titulo": f"ALFA: Último dia para impugnar {n}", "link": "/a/1", **k}
+    itens = [i(1), i(2, dias=1), i(3, para="outra@x.y"), i(4, perto=False), i(5, tipo="reajuste"), i(6, para=eu)]
+    monkeypatch.setattr(zapeado.app_.state.gestao, "itens", lambda *a: itens)
+    zapeado.mandou.clear()
+    v._zaps_de_prazo()
+    v._zaps_de_prazo()
+    assert len(zapeado.mandou) == 1
+    m = zapeado.mandou[0]["template"]
+    assert m["name"] == "aviso_prazo" and [p["text"] for p in m["components"][0]["parameters"]] == ["ALFA", "Último dia para impugnar 2. É amanhã.", "mais 2 prazos"]
+    itens.append(i(7))
+    v._zaps_de_prazo()
+    assert len(zapeado.mandou) == 2 and zapeado.mandou[1]["template"]["components"][1]["parameters"][0]["text"] == "a/1"
+
+
+def test_sinal_diz_o_que_fazer_e_a_regra_de_soma():
+    x = lic(cruzado={"fgts": {"situacao": "vencido", "direto": True}}, limite_pedido="2026-12-29", resumo={"documentos": 9, "divergencias": 1})
+    s = G.sinal(x, [CONTA], 3, 2, HOJE, cruz={"soma": {"pode": False}})
+    assert s["soma"] == "nao" and {m["acao"] for m in s["motivos"]} == {"atestado", "certidao", "esclarecer"}
+    assert next(m for m in s["motivos"] if m["acao"] == "certidao")["docs"] == [{"tipo": "fgts", "nome": "fgts"}]
+    assert G.sinal(x, [CONTA], 3, 2, HOJE)["soma"] == "sem" and G.sinal(lic(), [], 3, 2, HOJE)["soma"] is None
+    # passado o prazo, não oferece mais o pedido
+    assert not [m for m in G.sinal({**x, "limite_pedido": "2026-12-20"}, [], 3, 2, HOJE)["motivos"] if m["acao"] == "esclarecer"]
+
+
+def test_dois_dias_antes_cai_na_sexta():
+    sexta = date(2027, 1, 8)
+    assert G.perto(date(2027, 1, 11), sexta) and G.perto(date(2027, 1, 12), sexta) and not G.perto(date(2027, 1, 13), sexta)
+    assert not G.perto(date(2027, 1, 7), sexta)
+    x = {"id": "a", "nome": "Pregão", "decisao": "vamos", "limite_pedido": "2027-01-11", "resumo": {}, "sessao": "2027-01-14", "tipos": []}
+    p = next(i for i in G.agenda([], [], [x], sexta) if i["tipo"] == "pedido")
+    assert p["perto"] and p["nivel"] == "urgente" and "impugnar" in p["titulo"] and p["faixa"] == 2
+    assert not [i for i in G.agenda([], [], [{**x, "decisao": ""}], sexta) if i["tipo"] == "pedido"]
+
+
+def test_reequilibrio_nao_conta_como_reajuste():
+    q = termo("2026-09-03", "Reequilíbrio econômico-financeiro", qualificacaoReajuste=True)
+    x = X.resumir([c()], {"c1": [q]}, UM, HOJE)["contratos"][0]
+    assert x["fez_ano"] == "2026-11-10" and x["reequilibrio"] == "2026-09-03" and x["estimativa"] is None
+    x = X.resumir([c()], {"c1": [termo("2026-11-20", "Reajuste e reequilíbrio pelo IPCA")]}, UM, HOJE)["contratos"][0]
+    assert x["fez_ano"] is None and x["reequilibrio"] is None
+
+
+def test_atrasado_conta_mes_inteiro_e_para_no_fim():
+    p = lambda hoje, fim=None: R.parcelas(1200.0, 12, date(2026, 1, 31), hoje, fim)
+    assert p(date(2026, 2, 27))["meses_atraso"] == 0 and p(date(2026, 2, 28))["meses_atraso"] == 1
+    assert p(date(2026, 7, 31)) == {"mes": 100.0, "ano": 1200.0, "desde": "2026-01-31", "meses_atraso": 6, "atrasado": 600.0}
+    assert p(date(2027, 7, 31), date(2026, 4, 29))["meses_atraso"] == 3
 
 
 def test_resumo_poe_o_reajuste_com_valor_na_frente():

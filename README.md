@@ -47,17 +47,17 @@
 
 | | |
 |---|---|
-| **Hoje** | No alto, o reajuste a pedir e o edital com risco. Abaixo, os prazos por data: certidão que vence, sessão, contrato que acaba, reajuste a conferir. Também por e-mail e na sua agenda. |
+| **Hoje** | No alto, o reajuste a pedir e o edital com risco. Abaixo, os prazos por data: certidão que vence, sessão, contrato que acaba, reajuste a conferir. Também por e-mail e na sua agenda. Quem cuida do prazo recebe outro aviso dois dias antes, por e-mail ou WhatsApp. |
 | **Contratos** | Vêm do PNCP pelo CNPJ, com filiais e aditivos. Do contrato assinado, o programa lê índice, data-base, garantia e pagamento, com a página. |
-| **Vale disputar?** | Um sinal por licitação, que cruza o edital com seus atestados e certidões e lista o que resolver antes. Não diz se a empresa está habilitada. |
-| **Reajuste** | Percentual e valor pelo IPCA, INPC, IGP-M, IGP-DI, IPCA-E, INCC-DI ou INCC-M, com índices do Banco Central. Na repactuação, envie o PDF da convenção coletiva e a planilha de custos: ele lê o aumento, a data e a parte da mão de obra, e faz a prévia. O ofício sai em Word, em papel timbrado, com a assinatura. |
+| **Vale disputar?** | Um sinal por licitação, que cruza o edital com seus atestados e certidões e lista o que resolver antes, com o botão ao lado: emitir a certidão no site oficial, enviar o PDF ou gerar o esclarecimento. Mostra também se o edital aceita somar atestados. Não diz se a empresa está habilitada. |
+| **Reajuste** | Quanto dá por mês, em 12 meses e quanto já atrasou desde o aniversário, pelo IPCA, INPC, IGP-M, IGP-DI, IPCA-E, INCC-DI ou INCC-M, com índices do Banco Central. Na repactuação, envie o PDF da convenção coletiva e a planilha de custos: ele lê o aumento, a data e a parte da mão de obra, e faz a prévia. O ofício sai em Word, em papel timbrado, com a assinatura. |
 | **Licitações abertas** | As do seu ramo com proposta em aberto no PNCP, achadas pelo objeto e pelos itens, com destaque para o órgão que já é cliente e para as parecidas com seus contratos. As novas chegam por e-mail. |
 | **Radar** | Contratos do seu ramo, hoje com outras empresas, que acabam nos próximos 8 meses, e se o órgão já pôs a compra no plano anual dele. |
 | **Preços praticados** | Por quanto compras parecidas foram fechadas: preço de cada item, desconto sobre o estimado, vencedor e link do PNCP. |
 | **Licitações** | Até 60 endereços de uma vez, numa tabela: prazo, valor, documentos, visita, amostra. Cada uma com decisão e responsável. |
 | **Mudança no PNCP** | As licitações em aberto são conferidas de 4 em 4 horas, e de hora em hora perto da sessão. Se o órgão mudar algo, o programa relê e avisa. |
 | **Documentos** | Envie a certidão e ele lê o tipo e a validade. Cada edital mostra o que está em dia, o que vence antes da sessão e o que falta cadastrar. |
-| **Atestados** | Envie os PDFs e ele lê objeto, período e quantidades, para você confirmar. Cada edital mostra o que exige do atestado, com a página, e quanto somam os seus do mesmo assunto. Para os contratos sem atestado, o pedido ao órgão sai pronto. |
+| **Atestados** | Envie os PDFs e ele lê objeto, período e quantidades, para você confirmar. Cada edital mostra o que exige do atestado, com a página, e quanto somam os seus do mesmo assunto, com a lista do que entrou na soma. Para os contratos sem atestado, o pedido ao órgão sai pronto. |
 | **Equipe** | Vários CNPJs na mesma conta. Cada prazo pode ter quem cuida dele, e o aviso vai só para essa pessoa. Cada pessoa administra, edita ou só vê, em todas as empresas ou em algumas. |
 | **Histórico** | Quem mudou o quê, de quanto para quanto e quando, também em planilha. |
 | **Integração** | API em JSON ou CSV para Power BI, Excel ou ERP, e webhook a cada aviso. [Documentação](docs/API.md). |

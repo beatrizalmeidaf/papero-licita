@@ -105,7 +105,8 @@ def fotografar(url: str, t: Path) -> dict:
         c = json.loads(pg.evaluate("async h => { const r = await fetch('/api/contratos/' + h.split('/').pop()); return await r.text() }", melhor[1]))
         estreita()
         x |= {"valor": c["valor"], "diferenca": melhor[0], "servico": SERVICO.get(c["orgao"], "")}
-        foto("conta", "#reajuste .fatos")
+        pg.evaluate("() => { const L = [...document.querySelectorAll('#reajuste .fatos')], d = document.createElement('div'); d.id = 'contas'; d.style.cssText = 'display:grid;gap:14px'; L[0].before(d); d.append(...L) }")
+        foto("conta", "#contas")
         pg.evaluate("() => { const m = document.querySelector('#reajuste .minuta'); m.style.cssText += ';border:0;resize:none;height:' + m.scrollHeight + 'px' }")
         if not folha("oficio", "#reajuste"):
             foto("oficio", "#reajuste .minuta")
@@ -123,7 +124,7 @@ def fotografar(url: str, t: Path) -> dict:
         v = next(c for c in rel["contradicoes"] if c["nivel"] == "principal" and not c.get("provavel_ruido") and len(c["valores"]) > 1)
         an = json.loads(pg.evaluate("async () => (await fetch('/api/analises/exemplo')).text()"))
         a = next(c for c in an["atestados"]["contas"] if c["situacao"] == "falta")
-        x |= {"pede": a["pede"], "tem": a["tem"], "unidade": a["unidade"], "valores": [y["valor"] for y in v["valores"][:2]], "paginas": [y["fontes"][0]["pagina"] for y in v["valores"][:2]]}
+        x |= {"pede": a["pede"], "tem": a["tem"], "unidade": a["unidade"], "soma": bool((an["atestados"].get("soma") or {}).get("pode")), "valores": [y["valor"] for y in v["valores"][:2]], "paginas": [y["fontes"][0]["pagina"] for y in v["valores"][:2]]}
         for n, y in enumerate(v["valores"][:2]):
             f = y["fontes"][0]
             pg.evaluate("f => abrir(f, null)", f)
@@ -159,7 +160,7 @@ mark{background:linear-gradient(#ffd02e,#ffd02e) no-repeat 0 60%/0% 82%;color:in
 .barra{position:relative;height:92px;border-radius:12px;background:#0b6b4a;color:#fff;font-size:36px;font-weight:700;display:flex;align-items:center;padding-left:26px;white-space:nowrap;overflow:hidden}.barra.pede{background:#c9d3cd;color:#18211d}
 .rot{font-size:28px;color:#56635d;margin-bottom:12px}
 .falta{position:absolute;height:92px;border-radius:0 12px 12px 0;border:4px dashed #a12c22;color:#a12c22;font-size:36px;font-weight:750;display:grid;place-items:center;white-space:nowrap}
-.pe{position:absolute;left:110px;bottom:44px;font-size:21px;color:#7a867f}
+.regra{justify-self:start;background:#dcefe5;color:#0b6b4a;font-size:28px;font-weight:700;border-radius:10px;padding:12px 22px}.pe{position:absolute;left:110px;bottom:44px;font-size:21px;color:#7a867f}
 </style><body><div class="fundo claro"></div><div class="fundo escuro"></div><script>
 const D=/*DADOS*/,F=D.fotos,PASSA=.7;
 const lim=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),vai=x=>{x=lim(x);return 1-Math.pow(1-x,4)},mole=x=>{x=lim(x);return x*x*x*(x*(x*6-15)+10)};
@@ -180,8 +181,8 @@ cena(T2,n,t=>{const g=t+T1,k=D.teclas.filter(x=>x<=g).length,c=D.clique-T1;surge
   const m=mole((t-c+1)/.85),ap=lim(1-Math.abs(t-c)/.12);bt.style.transform=`scale(${1-.05*ap})`;bt.style.background=t>=c?'#084f37':'#0b6b4a';se.style.opacity=lim((t-c+1.05)/.25);se.style.transform=`translate(${1500+(1390-1500)*m}px,${930+(620-930)*m}px) scale(${1-.12*ap})`})}
 {const n=cria(`<div class="txt"><h2>O dinheiro a pedir aparece primeiro</h2><p>Os contratos que fizeram um ano sem reajuste publicado, e quanto isso pode valer por mês.</p></div><div class="jan"><img src="${F.hoje.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),j=n.querySelector('.jan'),[ax,ay]=D.alvo_mes;
 cena(T3,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(j,t,.05,90);camera(j.firstChild,F.hoje,990,780,[[0,F.hoje.w/2,300,F.hoje.w],[.9,F.hoje.w/2,300,F.hoje.w*.99],[2.9,ax,ay,620],[8,ax,ay,585]],t)})}
-{const w=990,hc=F.conta.h*w/F.conta.w,n=cria(`<div class="txt"><h2>A conta sai pelo índice oficial</h2><div class="num"><span></span><small>num contrato${D.servico?' de '+D.servico:''} de R$&nbsp;${mil(D.valor)}</small></div></div><div class="jan" style="top:${540-hc/2}px;height:${hc}px"><img src="${F.conta.src}"></div>${pe}`),[h,c]=n.querySelector('.txt').children,a=n.querySelector('.jan');
-cena(T4,n,t=>{surge(h,t,.15);surge(c,t,.4);c.firstChild.textContent='+ R$ '+br(Math.round(D.diferenca*mole((t-.5)/1.6)));surge(a,t,.1,90);camera(a.firstChild,F.conta,w,hc,[[0,F.conta.w/2,F.conta.h/2,F.conta.w]],t)})}
+{const w=990,hc=F.conta.h*w/F.conta.w,n=cria(`<div class="txt"><h2>A conta do mês e do que já atrasou</h2><div class="num"><span></span><small>num contrato${D.servico?' de '+D.servico:''} de R$&nbsp;${mil(D.valor)}</small></div><p>Por IPCA, INPC, IGP-M, INCC ou convenção coletiva.</p></div><div class="jan" style="top:${540-hc/2}px;height:${hc}px"><img src="${F.conta.src}"></div>${pe}`),[h,c,p]=n.querySelector('.txt').children,a=n.querySelector('.jan');
+cena(T4,n,t=>{surge(h,t,.15);surge(c,t,.4);surge(p,t,.9);c.firstChild.textContent='+ R$ '+br(Math.round(D.diferenca*mole((t-.5)/1.6)));surge(a,t,.1,90);camera(a.firstChild,F.conta,w,hc,[[0,F.conta.w/2,F.conta.h/2,F.conta.w]],t)})}
 {const n=cria(`<div class="txt"><h2>E o ofício já sai no Word, pronto para assinar</h2><p>Papel timbrado, índice, período e valores. Você revisa e envia.</p></div><div class="jan" style="top:90px;height:900px"><img src="${F.oficio.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),b=n.querySelector('.jan'),o=F.oficio;
 cena(T5,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(b,t,.05,120);const v=o.w*900/990/2;camera(b.firstChild,o,990,900,[[0,o.w/2,v,o.w],[1.3,o.w/2,v,o.w],[4.4,o.w/2,o.h*.93-v,o.w],[9,o.w/2,o.h*.93-v,o.w]],t)})}
 {const n=cria('<div class="meio"><h2 style="font-size:88px">E antes de entrar<br>na próxima disputa…</h2></div>','escura'),h=n.querySelector('h2');
@@ -191,12 +192,13 @@ cena(T7,n,t=>{surge(h,t,.15);surge(c,t,1.9);c.firstChild.textContent='R$ '+br(di
   for(const k of[0,1]){const f=F['folha'+k],e=n.querySelector('.f'+k),[x0,y0,x1,y1]=f.caixa,z=Math.min(990/(f.w*.86),1.25)*(1+.012*t),m=(y0+y1)/2;surge(e,t,.1+k*.25,90);const X=lim(495-(x0+x1)/2*z,990-f.w*z,0),Y=lim(185-m*z,370-f.h*z,0);e.children[0].style.width=f.w+'px';e.children[0].style.transform=`translate(${X}px,${Y}px) scale(${z})`;Object.assign(e.children[1].style,{left:X+(x0-5)*z+'px',top:Y+(y0-4)*z+'px',width:(x1-x0+10)*z+'px',height:(y1-y0+8)*z+'px',transform:`scaleX(${mole((t-.9-k*.5)/.8)})`})}})}
 {const n=cria(`<div class="txt"><h2>A pergunta ao órgão já sai pronta</h2><p>Com a página e o trecho de cada valor, e o último dia para enviar.</p></div><div class="jan"><img src="${F.pedido.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),b=n.querySelector('.jan'),o=F.pedido,v=o.w*.394;
 cena(T8,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(b,t,.05,90);camera(b.firstChild,o,990,780,[[0,o.w/2,v,o.w],[1.2,o.w/2,v,o.w],[4.6,o.w/2,o.h*.8-v,o.w],[9,o.w/2,o.h*.8-v,o.w]],t)})}
-{const B=990,prop=D.tem/D.pede,n=cria(`<div class="txt"><h2>Seus atestados bastam para este edital?</h2><p>O programa soma o que eles comprovam e compara com o que é exigido.</p></div>
+{const B=990,prop=D.tem/D.pede,n=cria(`<div class="txt"><h2>Seus atestados bastam para este edital?</h2><p>O programa soma o que eles comprovam e mostra se o edital aceita a soma.</p>${D.soma?'<div class="regra">Edital permite somar atestados</div>':''}</div>
 <div class="bs" style="position:absolute;left:830px;top:330px;width:${B}px"><div class="rot">O edital pede</div><div class="barra pede"></div><div class="rot" style="margin-top:44px">Os seus somam</div><div style="position:relative"><div class="barra tem"></div><div class="falta"></div></div></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),bs=n.querySelector('.bs'),[r1,b1,r2,cx]=bs.children,[b2,f]=cx.children;
 b1.textContent=br(D.pede)+' '+D.unidade;b2.textContent=br(D.tem)+' '+D.unidade;f.textContent='faltam '+br(falta)+' '+D.unidade;Object.assign(f.style,{left:prop*B-2+'px',width:(1-prop)*B+'px',top:0});b2.style.borderRadius='12px 0 0 12px';
-cena(T9,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(bs,t,.1,70);for(const[e,w]of[[b1,mole((t-.4)/1.2)*B],[b2,mole((t-1)/1.2)*B*prop]]){e.style.width=w+'px';e.style.paddingLeft=Math.min(26,w/2)+'px'}f.style.opacity=mole((t-2)/.6)})}
-{const w=990,hf=Math.min(820,F.farol.h*w/F.farol.w),n=cria(`<div class="txt"><h2>Saiba o que falta antes de decidir</h2><p>Atestados, certidões e pontos do edital, num sinal só. Quem decide é você.</p></div><div class="jan" style="top:${540-hf/2}px;height:${hf}px"><img src="${F.farol.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),s=n.querySelector('.jan');
-cena(T10,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(s,t,.05,90);camera(s.firstChild,F.farol,w,hf,[[0,F.farol.w/2,0,F.farol.w]],t)})}
+const rg=n.querySelector('.regra');
+cena(T9,n,t=>{surge(h,t,.15);surge(p,t,.5);if(rg)surge(rg,t,1.6);surge(bs,t,.1,70);for(const[e,w]of[[b1,mole((t-.4)/1.2)*B],[b2,mole((t-1)/1.2)*B*prop]]){e.style.width=w+'px';e.style.paddingLeft=Math.min(26,w/2)+'px'}f.style.opacity=mole((t-2)/.6)})}
+{const w=990,hf=Math.min(820,F.farol.h*w/F.farol.w),n=cria(`<div class="txt"><h2>Saiba o que falta antes de decidir</h2><p>Cada pendência com o botão que resolve: emitir a certidão, enviar o PDF, gerar o esclarecimento.</p></div><div class="jan" style="top:${540-hf/2}px;height:${hf}px"><img src="${F.farol.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),s=n.querySelector('.jan');
+cena(T10,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(s,t,.05,90);const v=hf*F.farol.w/w/2;camera(s.firstChild,F.farol,w,hf,[[0,F.farol.w/2,v,F.farol.w],[1.6,F.farol.w/2,v,F.farol.w],[4,F.farol.w/2,F.farol.h-v,F.farol.w],[9,F.farol.w/2,F.farol.h-v,F.farol.w]],t)})}
 {const n=cria(`<div class="meio"><img src="${D.logo}" style="height:140px"><h2 style="margin-top:26px">Consulte o CNPJ da sua empresa</h2><p>${D.dominio||'É grátis e não pede cadastro.'}</p></div>`,'escura'),e=n.querySelector('.meio').children;
 cena(T11,n,t=>{surge(e[0],t,.1);surge(e[1],t,.5);surge(e[2],t,.9)})}
 /* as cenas se cruzam: a que sai continua andando enquanto a outra chega, e o fundo muda de cor junto */
@@ -208,7 +210,7 @@ const prontas=Promise.all([document.fonts.ready,...[...document.images].map(i=>i
 
 # fim de cada cena, na batida da música (compasso de 2,4 s); a ponte é a sexta
 TEMPOS = [3.6, 8.4, 13.2, 17.4, 21.6, 24.0, 28.8, 33.0, 37.2, 41.4, 46.2]
-CNPJ = "12.345.678/0001-95"  # número de teste, que não é de empresa com contrato no PNCP
+CNPJ = "00.000.000/0001-00"  # o da empresa fictícia, que não existe: o mesmo do exemplo da página e do ofício
 TECLAS = [round(TEMPOS[0] + 0.85 + k * 0.105 + 0.03 * (k * 7 % 3), 3) for k in range(len(CNPJ))]
 CLIQUE = TEMPOS[1] - 0.7
 

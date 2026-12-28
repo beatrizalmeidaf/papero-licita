@@ -6,7 +6,9 @@ mês, não há conta. Os índices vêm do Banco Central (SGS)."""
 
 from __future__ import annotations
 
+import calendar
 import json
+import math
 import re
 import threading
 import time
@@ -83,6 +85,23 @@ def conta(meses: dict[str, Decimal], de: date, valor: float | None, hoje: date) 
         novo = (v * fator).quantize(Decimal("0.01"), ROUND_HALF_UP)
         out |= {"valor": float(v), "novo": float(novo), "diferenca": float(novo - v)}
     return out
+
+
+def mais_meses(d: date, n: int) -> date:
+    k = d.year * 12 + d.month - 1 + n
+    a, m = k // 12, k % 12 + 1
+    return date(a, m, min(d.day, calendar.monthrange(a, m)[1]))
+
+
+def parcelas(diferenca: float, meses: int, desde: date, hoje: date, fim: date | None) -> dict:
+    """A diferença dividida por igual nos meses que o valor cobre, e quanto já se acumulou desde que o reajuste
+    passou a valer. Só conta mês inteiro, e para no fim do contrato."""
+    ate = min(hoje, fim + timedelta(days=1)) if fim else hoje
+    n = 0
+    while mais_meses(desde, n + 1) <= ate:
+        n += 1
+    centavos = math.floor(diferenca * 100 / meses + 0.5)
+    return {"mes": centavos / 100, "ano": centavos * 12 / 100, "desde": desde.isoformat(), "meses_atraso": n, "atrasado": centavos * n / 100}
 
 
 def pascoa(a: int) -> date:

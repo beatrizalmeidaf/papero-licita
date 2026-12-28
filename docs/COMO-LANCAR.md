@@ -150,6 +150,18 @@ docker compose exec app python -c "import sqlite3; sqlite3.connect('/dados/paper
    ```
 
    Acrescente um botão de site com endereço dinâmico: `https://SEU-DOMINIO/{{1}}`.
+
+   Crie também o `aviso_prazo`, com o mesmo botão. Ele sai dois dias antes de cada prazo (na sexta, se o dia cair no fim de semana), só para quem cuida dele:
+
+   ```text
+   Prazo perto, de {{1}}:
+
+   {{2}}
+
+   No painel: {{3}}.
+   Para não receber mais, responda SAIR.
+   ```
+
 3. Preencha no `.env`: `PAPERO_ZAP_TOKEN` (token permanente), `PAPERO_ZAP_ID` (Phone number ID), `PAPERO_ZAP_NUMERO` (com 55), `PAPERO_ZAP_SEGREDO` (App secret) e `PAPERO_ZAP_VERIFICA` (uma palavra sua).
 4. Cadastre o webhook `https://SEU-DOMINIO/api/zap/webhook` com essa palavra e assine o campo `messages`.
 5. No painel, em Conta, ative e mande a mensagem que ele abre no WhatsApp. É ela que prova que o número é da pessoa. “SAIR” desliga.

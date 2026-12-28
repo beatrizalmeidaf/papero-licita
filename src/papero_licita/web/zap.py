@@ -1,7 +1,7 @@
 """Avisos no WhatsApp, pela API oficial da Meta (Cloud API).
 
 Quem quer receber manda a primeira mensagem, com um código: isso prova que o número é da pessoa e que ela
-concordou. "SAIR" desliga. O resumo da semana vai por um modelo aprovado na Meta (ver docs/COMO-LANCAR.md)."""
+concordou. "SAIR" desliga. O resumo da semana e o aviso de prazo vão por modelos aprovados na Meta (ver docs/COMO-LANCAR.md)."""
 
 from __future__ import annotations
 
@@ -42,9 +42,9 @@ def _manda(cfg: Config, corpo: dict) -> None:
         raise Recusado(f"WhatsApp respondeu {r.status_code}")
 
 
-def resumo(cfg: Config, para: str, empresa: str, principal: str, resto: str, caminho: str) -> None:
+def modelo(cfg: Config, nome: str, para: str, empresa: str, principal: str, resto: str, caminho: str) -> None:
     txt = lambda *v: [{"type": "text", "text": uma_linha(x)} for x in v]
-    _manda(cfg, {"to": para, "type": "template", "template": {"name": cfg.zap_modelo, "language": {"code": "pt_BR"}, "components": [
+    _manda(cfg, {"to": para, "type": "template", "template": {"name": nome, "language": {"code": "pt_BR"}, "components": [
         {"type": "body", "parameters": txt(empresa, principal, resto)},
         {"type": "button", "sub_type": "url", "index": "0", "parameters": txt(caminho.lstrip("/") or "hoje")}]}})  # fmt: skip
 

@@ -70,6 +70,7 @@ class Config:
     zap_segredo: str = ""  # App secret, confere quem chama o webhook
     zap_verifica: str = ""  # palavra que a Meta devolve ao cadastrar o webhook
     zap_modelo: str = "resumo_semanal"
+    zap_modelo_prazo: str = "aviso_prazo"
     zap_api: str = "https://graph.facebook.com/v23.0"
     planos: dict[str, Plano] = field(default_factory=_planos)
 
@@ -105,6 +106,7 @@ class Config:
             zap_segredo=e("PAPERO_ZAP_SEGREDO", ""),
             zap_verifica=e("PAPERO_ZAP_VERIFICA", ""),
             zap_modelo=e("PAPERO_ZAP_MODELO", "") or "resumo_semanal",
+            zap_modelo_prazo=e("PAPERO_ZAP_MODELO_PRAZO", "") or "aviso_prazo",
             zap_api=(e("PAPERO_ZAP_API", "") or "https://graph.facebook.com/v23.0").rstrip("/"),
         )
         falta = [

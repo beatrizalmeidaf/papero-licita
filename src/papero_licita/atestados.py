@@ -258,6 +258,6 @@ def cruzar(exige: dict | None, objeto: str, meus: list[dict], hoje: date, peso=l
     for q in e.get("tempo") or []:
         ps = [(date.fromisoformat(a["inicio"]), min(date.fromisoformat(a["fim"]), hoje)) for a in usa if a.get("inicio") and a.get("fim")]
         tem = meses_cobertos(ps) if soma else max((meses_cobertos([p]) for p in ps), default=0)
-        contas.append({"tipo": "tempo", "pede": q["meses"], "unidade": "meses", "tem": tem, "situacao": "sem_dado" if not tem else "alcanca" if tem >= q["meses"] else "falta", "fonte": q["fonte"]})
+        contas.append({"tipo": "tempo", "pede": q["meses"], "unidade": "meses", "tem": tem, "de": [{"id": a["id"], "quanto": meses_cobertos([(date.fromisoformat(a["inicio"]), min(date.fromisoformat(a["fim"]), hoje))])} for a in usa if a.get("inicio") and a.get("fim")], "situacao": "sem_dado" if not tem else "alcanca" if tem >= q["meses"] else "falta", "fonte": q["fonte"]})
     contas += [{"tipo": "percentual", "pede": q["quanto"], "unidade": "%", "tem": None, "situacao": "leia", "fonte": q["fonte"]} for q in e.get("percentuais") or []]
     return {"lista": lista, "contas": contas, "soma": e.get("soma"), "conselho": e.get("conselho"), "sem_registro": bool(e.get("conselho")) and bool(usa) and not any(a.get("conselho") for a in usa)}

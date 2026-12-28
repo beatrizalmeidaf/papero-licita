@@ -31,6 +31,7 @@ from .fila import Fila, resumir, titulo
 
 log = logging.getLogger("papero")
 ESQUEMA = """
+create table if not exists zap_prazos(usuario integer not null references usuarios on delete cascade, chave text not null, quando real not null, primary key(usuario, chave));
 create table if not exists empresas(id text primary key, conta integer not null references usuarios on delete cascade, cnpj text not null,
   nome text not null, criado real not null, lida real, unique(conta, cnpj));
 create table if not exists carteira(id text primary key, empresa text not null references empresas on delete cascade, controle text not null,
@@ -354,6 +355,9 @@ def abrir_contrato(r: dict, dia: date) -> dict:
             "leitura": r["leitura"], "fora": bool(r["fora"]), "manual": r["controle"].startswith("manual:"), "eh_contrato": gestao.eh_contrato(base), "pncp": link_pncp(r["controle"])}  # fmt: skip
 
 
+DE_PRAZO = {"contrato", "garantia", "papel", "pedido", "sessao"}  # o que tem dia certo e se perde
+
+
 def resumo_da_semana(itens: list[dict]) -> tuple[str, str, str, str] | None:
     """Empresa, o que mais pesa, quantos outros e para onde o botão leva. O reajuste com valor vem na frente."""
     ls = [i for i in itens if i["nivel"] != "previsto" or i["tipo"] == "reajuste"]
@@ -583,7 +587,7 @@ class Vigia:
 
     def _ronda(self) -> None:
         while not self._fim.is_set():
-            for passo in (self._indices, self._licitacoes, self._empresas, self._webhooks, self._emails, self._zaps, self.varrer_atestados):
+            for passo in (self._indices, self._licitacoes, self._empresas, self._webhooks, self._emails, self._zaps, self._zaps_de_prazo, self.varrer_atestados):
                 if self._fim.is_set():
                     return
                 try:
@@ -669,13 +673,41 @@ class Vigia:
             conta = self.g.como_conta(u)
             if m := resumo_da_semana([i for i in self.g.itens(conta["id"], conta["so"]) if i["para"] in ("", u["email"])]):
                 try:
-                    zap.resumo(self.cfg, u["zap"], *m)
+                    zap.modelo(self.cfg, self.cfg.zap_modelo, u["zap"], *m)
                 except zap.Recusado as e:  # número inválido ou modelo errado: tenta só na semana que vem
                     log.warning("resumo no WhatsApp: %s", e)
                 except requests.RequestException:
                     log.exception("resumo no WhatsApp")
                     return
             self.g.campos("usuarios", u["id"], zap_em=time.time())
+
+    def _zaps_de_prazo(self) -> None:
+        """Dois dias antes de um prazo, uma mensagem para quem cuida dele, ou para todos se ninguém cuida. Cada prazo
+        avisa uma vez, e os do mesmo dia vão juntos."""
+        agora = datetime.now(BRASILIA)
+        if self.cfg.local or not zap.ligado(self.cfg) or not 8 <= agora.hour < 20:
+            return
+        with self.banco.abre() as b:
+            us = [dict(r) for r in b.execute("select * from usuarios where zap<>''")]
+        for u in us:
+            conta = self.g.como_conta(u)
+            with self.banco.abre() as b:
+                ja = {r["chave"] for r in b.execute("select chave from zap_prazos where usuario=?", (u["id"],))}
+            novos = [i for i in self.g.itens(conta["id"], conta["so"]) if i["perto"] and i["tipo"] in DE_PRAZO and i["para"] in ("", u["email"]) and i["chave"] not in ja]
+            if not novos:
+                continue
+            p, n = min(novos, key=lambda i: (i["dias"], i["titulo"])), len(novos) - 1
+            quando = {0: "É hoje", 1: "É amanhã"}.get(p["dias"], f"Faltam {p['dias']} dias")
+            texto = f"{p['titulo'].removeprefix(p['empresa'] + ': ')}. {quando}."
+            try:
+                zap.modelo(self.cfg, self.cfg.zap_modelo_prazo, u["zap"], p["empresa"], texto, "nenhum outro prazo" if not n else "mais 1 prazo" if n == 1 else f"mais {n} prazos", p["link"] if not n else "/hoje")
+            except zap.Recusado as e:  # número inválido ou modelo errado: insistir não adianta
+                log.warning("prazo no WhatsApp: %s", e)
+            except requests.RequestException:
+                log.exception("prazo no WhatsApp")
+                return  # tenta de novo na próxima ronda
+            with self.banco.abre() as b:
+                b.executemany("insert or ignore into zap_prazos values(?,?,?)", [(u["id"], i["chave"], time.time()) for i in novos])
 
     def _empresas(self) -> None:
         with self.banco.abre() as b:
@@ -888,7 +920,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         return {**raiox.resumir(cs, termos, reajuste.guardada("IPCA", cfg.dados), dia), "cobertura": v.indice.cobertura()}
 
     @app.get("/api/raiox/{cnpj}/reajuste")
-    def raio_x_conta(cnpj: str, req: Request, controle: str, indice: str = "", de: str = "", valor: str = ""):
+    def raio_x_conta(cnpj: str, req: Request, controle: str, indice: str = "", de: str = "", valor: str = "", meses: str = ""):
         """A conta do reajuste de um contrato achado pelo CNPJ, sem cadastro."""
         freia("raiox-conta:" + req.client.host, 120, 3600)
         n = cnpj_valido(cnpj)
@@ -896,7 +928,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         if not c:
             raise HTTPException(404, "contrato não encontrado")
         s = gestao.situacao(c, v.indice.termos(controle)[0], {}, hoje())
-        return conta_reajuste(c, "assinatura do contrato", gestao.dia(c.get("assinatura") or c.get("inicio")), (s["reajuste"] or {}).get("ultimo"), "", indice, de, valor)
+        return conta_reajuste(c, "assinatura do contrato", gestao.dia(c.get("assinatura") or c.get("inicio")), (s["reajuste"] or {}).get("ultimo"), "", indice, de, valor, meses, s["fim"])
 
     @app.get("/api/raiox/{cnpj}/contrato")
     def raio_x_contrato(cnpj: str, req: Request, controle: str):
@@ -1069,10 +1101,10 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
                 risco = {"id": x["id"], "nome": x["nome"], "sessao": x["sessao"], "motivo": s["motivos"][0]["texto"], "mais": len(s["motivos"]) - 1}
                 break
         return {
-            "maior": maior and {"id": maior["id"], "orgao": maior["orgao"], "mes": maior["estimativa"]["mes"]}, "risco": risco,
+            "maior": maior and {"id": maior["id"], "orgao": maior["orgao"], "mes": maior["estimativa"]["mes"], "atrasado": maior["estimativa"]["atrasado"]}, "risco": risco,
             "empresa": ficha, "agenda": g.agenda(u["id"], e["id"]), "novidades": g.novidades(u["id"], u["so"]), "abertas": n_abertas(e), "equipe": g.pessoas(u["id"], e["id"]),
             "vigentes": len(viv), "valor": sum(c["valor"] or 0 for c in viv), "sem_conferir": sum(c["termos"] is None and not c["manual"] and c["eh_contrato"] and c["s"]["estado"] in ("vigente", "a_iniciar", "incerto") for c in cs), "lidos": sum(bool(c["dados"]) for c in viv),
-            "reajuste": {"contratos": len(anos), "mes": round(sum((c.get("estimativa") or {}).get("mes") or 0 for c in anos), 2)},
+            "reajuste": {"contratos": len(anos), "mes": round(sum((c.get("estimativa") or {}).get("mes") or 0 for c in anos), 2), "atrasado": round(sum((c.get("estimativa") or {}).get("atrasado") or 0 for c in anos), 2)},
             "em_disputa": len(lic), "papeis": len(papeis), "cobertura": v.indice.cobertura() if v.indice else None, "hoje": hoje().isoformat(),
         }  # fmt: skip
 
@@ -1183,7 +1215,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         v.ja.submit(v.ler_contrato, i, u["id"])
         return {"ok": True}
 
-    def conta_reajuste(c: dict, onde: str, base: date | None, ultimo: date | None, lido: str, indice: str, de: str, valor: str) -> dict:
+    def conta_reajuste(c: dict, onde: str, base: date | None, ultimo: date | None, lido: str, indice: str, de: str, valor: str, meses: str = "", fim: date | None = None) -> dict:
         if de:
             base, onde = gestao.dia(uma_data(de)), "informada por você"
         elif base and ultimo:
@@ -1198,16 +1230,23 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             raise HTTPException(400, "confira o valor") from x
         if quanto is not None and not 0 <= quanto < 1e12:
             raise HTTPException(400, "confira o valor")
-        out = {"indices": list(reajuste.SERIES), "lido": lido, "indice": indice, "de": base and base.isoformat(), "de_onde": onde, "valor_pedido": quanto}
+        if meses and not (meses.isdigit() and 1 <= int(meses) <= 600):
+            raise HTTPException(400, "confira os meses")
+        cobre = int(meses) if meses else raiox.meses_de(c)
+        out = {"meses": cobre or None, "indices": list(reajuste.SERIES), "lido": lido, "indice": indice, "de": base and base.isoformat(), "de_onde": onde, "valor_pedido": quanto}
         if not indice or not base:
             return {**out, "motivo": "indice" if not indice else "data"}
         try:
-            return {**out, **reajuste.conta(reajuste.serie(indice, cfg.dados), base, quanto, hoje())}
+            r = reajuste.conta(reajuste.serie(indice, cfg.dados), base, quanto, hoje())
         except ValueError as x:
             raise HTTPException(502, str(x)) from x
+        if cobre and r.get("diferenca", 0) > 0:
+            aniv = date.fromisoformat(r["aniversario"])
+            r |= reajuste.parcelas(r["diferenca"], cobre, max(aniv, gestao.dia(c.get("inicio")) or aniv), hoje(), fim)
+        return {**out, **r}
 
     @app.get("/api/contratos/{i}/reajuste")
-    def conta_do_reajuste(i: str, indice: str = "", de: str = "", valor: str = "", u: dict = Depends(pessoa)):
+    def conta_do_reajuste(i: str, indice: str = "", de: str = "", valor: str = "", meses: str = "", u: dict = Depends(pessoa)):
         freia(f"reajuste:{u['id']}", 200, 3600)
         r = meu("carteira", i, u)
         c = abrir_contrato(r, hoje())
@@ -1216,7 +1255,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         onde = "informada por você" if aj.get("reajuste") else "data do orçamento, lida no contrato" if dados.get("data_base") else "assinatura do contrato"
         with banco.abre() as b:
             e = dict(b.execute("select nome, cnpj from empresas where id=?", (r["empresa"],)).fetchone())
-        return {**conta_reajuste(c, onde, base, (c["s"]["reajuste"] or {}).get("ultimo"), dados.get("reajuste") or "", indice, de, valor), "empresa": e}
+        return {**conta_reajuste(c, onde, base, (c["s"]["reajuste"] or {}).get("ultimo"), dados.get("reajuste") or "", indice, de, valor, meses, c["s"]["fim"]), "empresa": e}
 
     # --- radar
     @app.get("/api/empresas/{empresa}/radar")

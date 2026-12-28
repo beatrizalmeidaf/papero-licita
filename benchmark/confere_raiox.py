@@ -40,7 +40,7 @@ def main(url: str, indice: str, quantos: str = "3000") -> None:
             la = pg.evaluate("([L, I, h]) => L.map(([c, t]) => RX.resumir([c], {[c.controle]: t}, I, h))", [[[c, ts] for c, ts in casos], {k: str(v) for k, v in ipca.items()}, dia.isoformat()])
             for (c, _), a, b in zip(casos, aqui, la):
                 anos, numeros = anos + a["fizeram_ano"], numeros + (a["por_mes"] > 0)
-                if json.loads(json.dumps(a)) != b and not (abs(a["por_mes"] - b["por_mes"]) <= 0.011 and [x["fim"] for x in a["contratos"]] == [x["fim"] for x in b["contratos"]] and [x["fez_ano"] for x in a["contratos"]] == [x["fez_ano"] for x in b["contratos"]] and [x["conferir"] for x in a["contratos"]] == [x["conferir"] for x in b["contratos"]]):
+                if json.loads(json.dumps(a)) != b and not (abs(a["por_mes"] - b["por_mes"]) <= 0.011 and abs(a["atrasado"] - b["atrasado"]) <= 0.011 * 13 and [x["fim"] for x in a["contratos"]] == [x["fim"] for x in b["contratos"]] and [x["fez_ano"] for x in a["contratos"]] == [x["fez_ano"] for x in b["contratos"]] and [x["reequilibrio"] for x in a["contratos"]] == [x["reequilibrio"] for x in b["contratos"]] and [x["conferir"] for x in a["contratos"]] == [x["conferir"] for x in b["contratos"]]):
                     ruins += 1
                     if ruins <= 5:
                         print(dia, c["controle"], "\n  python:", a, "\n  js:    ", b)
@@ -56,7 +56,15 @@ def main(url: str, indice: str, quantos: str = "3000") -> None:
             if not perto(a, b):
                 ruins += 1
                 print(c, "\n  python:", a, "\n  js:    ", b)
-        print(f"{len(contas)} contas de reajuste, {sum('percentual' in a for a in aqui)} com resultado")
+        com_resultado = sum("percentual" in a for a in aqui)
+        partes = [(round(sorte.uniform(1, 1e6), 2), sorte.randrange(1, 61), date(2023, 1, 1) + timedelta(sorte.randrange(1400)), sorte.choice([None, hoje + timedelta(sorte.randrange(-300, 300))])) for _ in range(3000)]
+        aqui = [reajuste.parcelas(d, m, de, hoje, f) for d, m, de, f in partes]
+        la = pg.evaluate("([h, L]) => L.map(([d, m, de, f]) => RX.parcelas(d, m, de, h, f))", [hoje.isoformat(), [[d, m, de.isoformat(), f and f.isoformat()] for d, m, de, f in partes]])
+        for c, a, b in zip(partes, aqui, la):
+            if any(abs(a[k] - b[k]) > 1e-6 if isinstance(a[k], float) else a[k] != b[k] for k in a):
+                ruins += 1
+                print(c, "\n  python:", a, "\n  js:    ", b)
+        print(f"{len(contas)} contas de reajuste, {com_resultado} com resultado, e {len(partes)} de atrasado")
         print(f"{len(casos) * len(dias)} contas ({len(com)} contratos com aditivos lidos), {anos} com aniversário sem reajuste, {numeros} com valor por mês: {ruins} diferentes")
         raise SystemExit(bool(ruins))
 
