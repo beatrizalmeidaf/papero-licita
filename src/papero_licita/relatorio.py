@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import textwrap
 
-from . import fatos, regras, retificacao
+from . import atestados, fatos, regras, retificacao
 from .habilitacao import TIPOS, Resultado, analisar
 from .modelo import Documento
 
@@ -70,6 +70,7 @@ def montar(
         "nao_lido_com_seguranca": [{"documento": n, "pagina": p or None, "motivo": m} for n, p, m in r.paginas_inseguras],
         "contradicoes": alertas,
         "regras": regras.achar(atuais, contratacao(pncp).get("modalidade", "")),
+        "atestado": atestados.exigido(atuais),
         "anexos_nao_encontrados": fatos.anexos_ausentes(atuais),
         "campos_em_branco": fatos.campos_em_branco(atuais),
         "retificacoes": comp,

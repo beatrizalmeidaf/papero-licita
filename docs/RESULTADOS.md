@@ -149,7 +149,7 @@ Como as datas são tratadas:
 1. A vigência vem do contrato e dos aditivos que dizem prorrogar. Aditivo com data maior que não diz isso vira "conferir".
 2. Se duas fontes discordam, o aviso usa a data mais cedo.
 3. Aditivo sem data, assinado perto do fim, deixa o contrato como "confira se foi prorrogado", e não como encerrado.
-4. O reajuste é um lembrete do aniversário. O programa não calcula valor nem diz que há direito.
+4. A data do reajuste é um lembrete do aniversário do contrato. O programa faz a conta quando você pede, e não diz que há direito.
 5. A data que a pessoa informa vale mais que a do PNCP.
 
 **Reajuste.** A conta usa V × (I − I₀) / I₀, com I₀ no mês da data-base. Conferida com os acumulados anuais de 2020 a 2023 dos índices: a diferença chega a 0,01 ponto, porque o Banco Central publica a variação mensal com duas casas. O contrato pode usar outro mês.
@@ -157,6 +157,16 @@ Como as datas são tratadas:
 **Prazo para perguntar ao órgão.** Três dias úteis antes da sessão (Lei 14.133, art. 164), contando feriados nacionais e pontos facultativos comuns. Feriado local não entra na conta.
 
 **Radar.** É busca por palavra no objeto do contrato: traz ruído e perde objeto mal descrito. Antes de mostrar como conferido, o programa consulta os aditivos. Não mede a chance de sair licitação.
+
+**Atestados, o que o edital exige.** Em 50 editais que as regras não tinham visto, 16 das 20 quantidades, percentuais e tempos apontados estavam certos, e 16 das 18 exigências existentes foram achadas. São poucos casos, com leitura feita por IA. Os erros vistos ali foram corrigidos depois, então esses 50 já não servem de teste.
+
+**Atestados, a leitura do PDF.** Só foi testada com atestados inventados, digitais e escaneados. **Nenhum atestado real foi lido até agora.** Por isso nada entra sem a pessoa confirmar cada campo.
+
+**Atestados, a comparação.** É por palavras do objeto e por número com a mesma unidade. Não sabe se o serviço é equivalente: metro quadrado de asfalto soma num pedido de bloco. O programa mostra a conta e não diz que o atestado serve.
+
+**Plano anual do órgão.** Em 24 contratos de limpeza e vigilância, 5 tinham a compra no plano, 5 tinham plano sem ela, 13 órgãos não publicaram plano no PNCP e 1 tinha unidades demais para procurar. Estar no plano não garante licitação.
+
+**Preços praticados.** São os preços homologados no PNCP, das 36 compras mais recentes com as palavras buscadas. O preço típico só aparece com três compras ou mais na mesma unidade e quando os itens são parecidos. O erro da busca não foi medido.
 
 Limites: só entra o que o órgão publicou, no período carregado e com CNPJ. Aditivo publicado com atraso aparece com atraso.
 

@@ -78,7 +78,14 @@ def exemplo(pacote: Path, id_: str, ex: Path) -> dict:
 # o que é inventado no painel de exemplo: certidões, decisões e a data de cada licitação
 PAPEIS = [("fgts", "", 3), ("cndt", "", 20), ("fazenda_federal", "", 101), ("fazenda_estadual", "", 12), ("fazenda_municipal", "", 47), ("falencia", "", -6), ("cnpj", "", None), ("ato_constitutivo", "", None), ("atestado", "limpeza predial", None)]
 MESA = [("vamos", "Ana", 9), ("", "", 5), ("vamos", "Leo", 16), ("talvez", "Ana", 22), ("", "", 28), ("nao", "", 12), ("vamos", "Leo", 37)]
-AVISO = "Painel de exemplo. Os contratos são reais, publicados no PNCP, mas de empresas diferentes, reunidos aqui numa empresa inventada. No radar, os nomes dos fornecedores foram omitidos. As certidões, os responsáveis e as datas das licitações também são inventados."
+# (o que comprova, quem emitiu, início e fim em dias, quantidades, registro no conselho)
+ATESTADOS = [
+    ("Serviços de limpeza, asseio e conservação predial, com fornecimento de mão de obra, materiais e equipamentos", "Prefeitura de Exemplo do Sul", -1400, -305, [(12500, "m²"), (42, "postos")], False),
+    ("Fornecimento de lâmpadas LED e material elétrico para prédios públicos", "Câmara Municipal de Exemplo do Sul", -800, -440, [(3200, "unidades")], False),
+    ("Execução de pavimentação asfáltica, terraplanagem e drenagem de vias urbanas", "Município de Exemplo do Norte", -1100, -500, [(18000, "m²")], True),
+    ("Serviços de portaria e controle de acesso", "Universidade de Exemplo", -1090, -5, [(65, "postos")], False),
+]
+AVISO = "Painel de exemplo. Os contratos são reais, publicados no PNCP, mas de empresas diferentes, reunidos aqui numa empresa inventada. No radar e nos preços, os nomes dos fornecedores foram omitidos. As certidões, os atestados, os responsáveis e as datas das licitações também são inventados."
 
 
 def painel(saida: Path, exemplos: list[dict], dia: date) -> dict:
@@ -94,6 +101,7 @@ def painel(saida: Path, exemplos: list[dict], dia: date) -> dict:
     reais = json.loads((AQUI / "painel_exemplo.json").read_text(encoding="utf-8"))["contratos"]
     empresa.hoje = lambda: dia
     empresa.Vigia.comecar = lambda self: None
+    empresa.Vigia.conferir_radar = lambda self, *a: None
     d = lambda n: (dia + timedelta(days=n)).isoformat()
     with tempfile.TemporaryDirectory() as t:
         do_radar = json.loads((AQUI / "radar_exemplo.json").read_text(encoding="utf-8"))
@@ -120,6 +128,9 @@ def painel(saida: Path, exemplos: list[dict], dia: date) -> dict:
                 g.campos("carteira", ids[x["base"]["controle"]], termos=json.dumps(x["termos"]), termos_em=time.time(), leitura=a, dados=json.dumps(resumir(rel)))
             for tipo, nome, n in PAPEIS:
                 g.novo_papel(e, tipo, nome, None if n is None else d(n))
+            for o, org, a, z, qs, cat in ATESTADOS:
+                corpo = {"objeto": o, "orgao": org, "inicio": d(a), "fim": d(z), "quantidades": [{"quanto": n, "unidade": u} for n, u in qs], "conselho": cat}
+                c.post(f"/api/empresas/{e}/atestados", json=corpo).raise_for_status()
             nomes = {}
             for x, (dec, quem, n) in zip(exemplos, MESA):
                 a = banco.nova(conta, x["nome"])
@@ -128,6 +139,8 @@ def painel(saida: Path, exemplos: list[dict], dia: date) -> dict:
                 with banco.abre() as b:
                     b.execute("insert into mesa(analise,empresa,decisao,responsavel) values(?,?,?,?)", (a, e, dec, quem))
                 nomes[a] = x["id"]
+                app.state.vigia.fila.pasta(a).mkdir(parents=True, exist_ok=True)
+                shutil.copy(saida.parent / x["id"] / "relatorio.json", app.state.vigia.fila.pasta(a) / "relatorio.json")
             mudou = next(x for x in exemplos if x["mudancas"])
             n = mudou["mudancas"]
             g.avisar(conta, "mudou:exemplo", "urgente", "Mudou: " + empresa.gestao.encurtar(mudou["nome"]), f"Saiu arquivo novo do edital. Reli os arquivos: {n} mudanças com efeito provável.", f"/a/{mudou['id']}")
@@ -143,7 +156,13 @@ def painel(saida: Path, exemplos: list[dict], dia: date) -> dict:
             guarda("painel", ver(f"painel/{e}"))
             guarda("contratos", ver(f"empresas/{e}/contratos"))
             g.campos("empresas", e, radar=json.dumps(do_radar["busca"], ensure_ascii=False))
-            guarda("radar", {**ver(f"empresas/{e}/radar"), "conferindo": False})
+            # plano anual e preços: lidos do PNCP uma vez e guardados, para a página não depender da rede
+            mercado = json.loads((AQUI / "mercado_exemplo.json").read_text(encoding="utf-8"))
+            r = ver(f"empresas/{e}/radar")
+            guarda("radar", {**r, "conferindo": False, "itens": [{**x, "plano": mercado["planos"].get(x["controle"])} for x in r["itens"]]})
+            for n, x in enumerate(mercado["precos"].values()):
+                guarda(f"precos-{n}" if n else "precos", x)
+            guarda("atestados", ver(f"empresas/{e}/atestados"))
             for i in ids.values():
                 if ver(f"contratos/{i}")["s"]["reajuste"]:
                     padrao = ver(f"contratos/{i}/reajuste")
@@ -156,7 +175,7 @@ def painel(saida: Path, exemplos: list[dict], dia: date) -> dict:
                 guarda("c-" + i, {**ver(f"contratos/{i}"), "leitura": "1"})
             for a, i in nomes.items():
                 p = saida.parent / i / "analise.json"
-                p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), **{k: v for k, v in ver(f"analises/{a}").items() if k in ("mesa", "cruzado", "limite_pedido", "sessao")}}, ensure_ascii=False), encoding="utf-8")
+                p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), **{k: v for k, v in ver(f"analises/{a}").items() if k in ("mesa", "cruzado", "limite_pedido", "sessao", "atestados", "tem_atestados")}}, ensure_ascii=False), encoding="utf-8")
     usuario = {"email": "ana@exemplo.com.br", "dono": "ana@exemplo.com.br", "membro": False, "assinante": False, "plano": "empresa", "usadas": len(exemplos), "total": 400}
     return {"hoje": dia.isoformat(), "demo": {"aviso": AVISO, "usuario": usuario}, "contratos": list(ids.values())}
 
@@ -221,7 +240,7 @@ def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
         pag = trocar(pag, f'"/{a}"', f'"{base}/{a}"')
     pag = trocar(pag, f'<script src="{base}/empresa.js">', f'<script src="{base}/demo.js"></script>\n<script src="{base}/empresa.js">')  # fmt: skip
     pag = trocar(pag, '<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">')
-    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "exemplos", "comparativo", "entrar", "hoje", "licitacoes", "radar", "contratos", "documentos", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
+    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "exemplos", "comparativo", "entrar", "hoje", "licitacoes", "radar", "contratos", "documentos", "atestados", "precos", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
         (saida / r).parent.mkdir(parents=True, exist_ok=True)
         (saida / r).write_text(pag, encoding="utf-8")
     for f in (AQUI.parent / "docs" / "video").glob("video.*"):

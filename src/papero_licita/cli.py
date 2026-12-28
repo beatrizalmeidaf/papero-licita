@@ -46,11 +46,13 @@ def main(argv: list[str] | None = None) -> int:
     m = sub.add_parser("plano", help="muda o plano de uma conta do servidor (pagamento fora do Stripe)")
     m.add_argument("email")
     m.add_argument("plano", choices=("teste", "individual", "escritorio", "empresa"))
-    for nome, ajuda in (("contrato", "mostra onde um contrato assinado trata de prazo, reajuste, garantia e pagamento"), ("certidao", "lê tipo e validade de certidões")):
+    for nome, ajuda in (("contrato", "mostra onde um contrato assinado trata de prazo, reajuste, garantia e pagamento"), ("certidao", "lê tipo e validade de certidões"), ("atestado", "lê objeto, período e quantidades de um atestado")):
         c = sub.add_parser(nome, help=ajuda)
         c.add_argument("pacote", type=Path)
         c.add_argument("-o", "--saida", type=Path, default=Path(nome + ".json"))
         c.add_argument("--ocr", nargs="?", type=int, const=100, default=0)
+        if nome == "atestado":
+            c.add_argument("--cnpj", default="", help="da empresa, para conferir")
     x = sub.add_parser("indice", help="lê do PNCP os contratos publicados entre duas datas")
     x.add_argument("arquivo", type=Path)
     x.add_argument("--de", required=True, help="AAAA-MM-DD")
@@ -60,13 +62,17 @@ def main(argv: list[str] | None = None) -> int:
         from .contratos import Indice, coletar
 
         return min(coletar(Indice(n.arquivo), date.fromisoformat(n.de), date.fromisoformat(n.ate)), 1)
-    if n.cmd in ("contrato", "certidao"):
+    if n.cmd in ("contrato", "certidao", "atestado"):
         limitar()
         docs = abrir(n.pacote, ocr=n.ocr)
         if n.cmd == "contrato":
             from .contrato_lido import montar as resumo
 
             r = resumo(docs)
+        elif n.cmd == "atestado":
+            from .atestados import ler_arquivo
+
+            r = ler_arquivo(docs, n.cnpj)
         else:
             from .gestao import ler_certidoes
 

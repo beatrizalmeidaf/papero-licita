@@ -18,13 +18,15 @@ const empurra=history.pushState.bind(history);history.pushState=(a,b,u)=>empurra
 const busca=window.fetch.bind(window);
 /* o painel: a análise aberta a partir dele continua com o menu dele */
 let veioDoPainel=false;
-const noPainel=p=>{if(/^\/(hoje|licitacoes|radar|contratos|documentos)/.test(p))veioDoPainel=true;else if(!p.startsWith('/a/'))veioDoPainel=false;return veioDoPainel};
-const TELA_P=[[/^\/api\/empresas$/,'empresas'],[/^\/api\/painel\//,'painel'],[/^\/api\/empresas\/[^/]+\/(contratos|papeis|licitacoes|radar)$/,1],[/^\/api\/contratos\/([\w-]+)\/reajuste$/,1,'r-'],[/^\/api\/contratos\/([\w-]+)$/,1,'c-']];
+const noPainel=p=>{if(/^\/(hoje|licitacoes|radar|contratos|documentos|atestados|precos)/.test(p))veioDoPainel=true;else if(!p.startsWith('/a/'))veioDoPainel=false;return veioDoPainel};
+const TELA_P=[[/^\/api\/empresas$/,'empresas'],[/^\/api\/painel\//,'painel'],[/^\/api\/empresas\/[^/]+\/(contratos|papeis|licitacoes|radar|atestados)$/,1],[/^\/api\/contratos\/([\w-]+)\/reajuste$/,1,'r-'],[/^\/api\/contratos\/([\w-]+)$/,1,'c-']];
 const doPainel=u=>{for(const[p,n,a='']of TELA_P){const m=u.match(p);if(m)return'painel/'+a+(n===1?m[1]:n)}};
 window.fetch=(u,o)=>{const me=(o&&o.method)||'GET';
   if(me!=='GET'&&/^\/api\/(resolver|licitacoes\/[\w-]+)$/.test(u))return Promise.resolve(new Response('{"ok":true}'));
   if(me==='PUT'&&/\/radar$/.test(u)&&/seguir/.test(o.body))return Promise.resolve(new Response('{"ok":true}'));
   if(me==='GET'&&doPainel(u))return busca(`${BASE}/dados/${doPainel(u)}.json`);
+  const pc=u.match(/^\/api\/empresas\/[^/]+\/precos(?:\?(.*))?$/);
+  if(pc){const q=new URLSearchParams(pc[1]),t=(q.get('q')||'limpeza conservação').trim().toLowerCase(),n=['limpeza conservação','limpeza predial'].indexOf(t);return n<0||q.get('ufs')?Promise.resolve(new Response('{"detail":"na demonstração, só dá para ver “limpeza conservação” e “limpeza predial”, em todos os estados"}',{status:400})):busca(`${BASE}/dados/painel/precos${n?'-'+n:''}.json`)}
   const rj=u.match(/^\/api\/contratos\/([\w-]+)\/reajuste\?(.*)$/);
   if(rj){const q=new URLSearchParams(rj[2]);return busca(`${BASE}/dados/painel/r-${rj[1]}${q.get('indice')?'-'+q.get('indice'):''}.json`).then(async r=>{const d=await r.clone().json();
     return q.get('de')===d.de&&Math.abs(q.get('valor')-d.valor_pedido)<.01?r:new Response('{"detail":"na demonstração, só dá para trocar o índice"}',{status:400})})}

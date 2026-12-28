@@ -1,0 +1,249 @@
+"""Atestados de capacidade técnica: o que o edital exige deles, o que cada atestado da empresa traz e
+quais têm a ver com a licitação. Só aproxima e faz a conta; quem decide se o atestado atende é a pessoa."""
+
+from __future__ import annotations
+
+import re
+from datetime import date, timedelta
+
+from .assunto import parecenca
+from .modelo import Clausula, Documento, dobrar
+
+# --- medidas que aparecem em atestado e em edital
+UNIDADES = {
+    "m²": r"m2|m²|metros? quadrados?", "m³": r"m3|m³|metros? cubicos?", "km": r"km|quilometros?", "m": r"m|metros?(?: lineares)?",
+    "horas": r"horas?(?: (?:de voo|tecnicas|trabalhadas|homem))?|h/h|hst", "pontos de função": r"pontos? de funcao|pf", "postos": r"postos?(?: de (?:trabalho|servico))?",
+    "trabalhadores": r"(?:trabalhador|colaborador|empregad|funcionari|profissiona|terceirizad)[a-z]*", "refeições": r"refeic(?:ao|oes)", "toneladas": r"toneladas?|ton|t",
+    "kg": r"kg|quilos?|quilogramas?", "litros": r"litros?|l", "veículos": r"veiculos?", "equipamentos": r"equipamentos?|maquinas?|impressoras?|computadores", "usuários": r"usuarios?",
+    "vidas": r"vidas|beneficiarios", "alunos": r"alunos?|estudantes", "leitos": r"leitos?", "páginas": r"paginas|copias|impressoes", "exames": r"exames", "unidades": r"unidades?|und?\.?|unid\.?|pecas?", "pontos": r"pontos?(?: (?:de rede|de iluminacao|luminosos))?",
+    "kVA": r"kva", "kWp": r"kwp",
+}  # fmt: skip
+_UN = "|".join(f"(?P<u{n}>{p})" for n, p in enumerate(UNIDADES.values()))
+_NOMES = list(UNIDADES)
+_NUM = r"(?<![\d/.,§])(?P<n>\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?)"
+QUANTIA = re.compile(_NUM + r" ?(?:\([^)\d]{3,90}\) ?)?(?:" + _UN + r")(?![a-z\d])(?! ?/)")
+
+ASSUNTO = re.compile(r"atestad|aptidao|capacidade tecnic|capacitacao tecnic|experiencia (?:anterior|minima|previa)|qualificacao tecnic|acervo tecnic")
+_FORA = re.compile(r"vistoria|visita|atestad\w* medic|saude ocupacional|atestar? (?:a|o|as|os) (?:nota|fatura|recebimento)|fiscal d[oe] contrato|multa|sancao|penalidade")
+_MIN = re.compile(r"minim[oa]s?|(?:pelo|ao) menos|equivalente (?:a|ao)|correspondente(?:s)? a|nao inferior|igual ou superior|quantitativos? (?:de|exigid)|parcelas? de maior relevancia|caracteristicas")
+_LEI = re.compile(r"limitad[ao]s? a|limite (?:de|estabelecido|maximo)|(?:sera|e) admitida a exigencia|(?:de|em) ate \d+ ?%|ate o limite|vedad\w+ limitac|maximo (?:de )?\d")
+_ITEM = re.compile(r"[•●▪·\-–*]|[a-z]\)|[ivx]+ ?[-–)]|\d{1,2} ?[-–)]")
+_NAO_SOMA = re.compile(r"(?:nao (?:sera|serao|se)[^.;]{0,30}(?:admit|permit|aceit)\w*|vedad[oa])[^.;]{0,60}(?:somatorio|soma |somar)|(?:somatorio|soma)[^.;]{0,40}(?:nao (?:sera|serao)|vedad)|um unico atestado")
+_SOMA = re.compile(r"somatorio|soma d[oea]s?|serao somad|um ou mais atestados")
+_TEMPO = re.compile(r"(?P<n>\d{1,2}) ?(?:\([^)\d]{2,30}\) ?)?(?P<u>anos?|meses)\b")
+_CAT = re.compile(r"acervo tecnic|\bcat\b|\bcao\b|(?:registrad|averbad|chancelad)\w*[^.;]{0,60}(?:crea|cau|cft|conselho|entidade profissional)")
+_PESSOA = re.compile(r"tecnico-?\s?profissional|responsavel tecnico|responsaveis tecnicos|profissiona(?:l|is) (?:de nivel|detentor|habilitad|indicad|vinculad|com )|quadro (?:permanente|tecnico)|equipe tecnica|curriculo|engenheir[oa] |arquitet[oa] |^\W*(?:[a-z0-9.]{1,5}\)? ?[-.]? ?)?(?:tecnico de|encarregad|coordenador|especialista|profissional)")
+DOCS = ("edital", "termo_referencia", "outro", "aviso")
+
+
+def numero(t: str) -> float:
+    return float(t.replace(".", "").replace(",", ".")) if re.search(r",\d|\.\d{3}", t) else float(t)
+
+
+def _quantias(t: str) -> list[tuple[float, str, re.Match]]:
+    out = []
+    for m in QUANTIA.finditer(t):
+        k = next(int(g[1:]) for g, v in m.groupdict().items() if v and g != "n")
+        if n := numero(m["n"]):
+            out.append((n, _NOMES[k], m))
+    return out
+
+
+def _janela(c: Clausula, m: re.Match, lado: int = 170) -> str:
+    """Trecho literal em volta do achado. A posição vem do texto dobrado, que é quase do mesmo tamanho."""
+    x = " ".join(c.texto.split())
+    if len(x) <= 2 * lado + 60:
+        return x
+    a, b = max(0, m.start() - lado), min(len(x), m.end() + lado)
+    a = x.rfind(" ", 0, a) + 1 if a else 0
+    b = (x.find(" ", b) + 1 or len(x) + 1) - 1
+    return x[a:b]
+
+
+def _blocos(d: Documento):
+    """Cláusulas que falam de atestado e as que vêm logo abaixo, enquanto forem subitens ou lista."""
+    resta, pai, pessoa, lista = 0, "", False, False
+    for c in d.clausulas:
+        t = dobrar(c.texto)
+        if " | " in c.texto and not ASSUNTO.search(t):
+            continue  # linha de planilha de itens
+        if ASSUNTO.search(t) and not _FORA.search(t):
+            # "técnico-profissional" fala da pessoa; o que vem embaixo também, até outro item falar da empresa
+            pessoa = bool(_PESSOA.search(t)) and not re.search(r"tecnico-?\s?operacional|em nome da (?:licitante|empresa)", t)
+            resta, pai = (10 if _MIN.search(t) or t.rstrip().endswith(":") else 3), c.numero or pai
+            # "nas quantidades mínimas indicadas:" vale para cada item da lista que vem embaixo
+            lista = bool(_MIN.search(t)) and t.rstrip().endswith(":")
+            yield c, t, pessoa, True, False
+        elif resta:
+            resta -= 1
+            n = c.numero
+            if n and pai and "." in pai and not n.startswith(pai) and n.split(".")[0] == pai.split(".")[0] and n.count(".") <= pai.count("."):
+                resta = 0
+            elif not _FORA.search(t):
+                yield c, t, pessoa or bool(_PESSOA.search(t)), False, lista and bool(_ITEM.match(t))
+
+
+def exigido(docs: list[Documento]) -> dict | None:
+    """Quantidade, percentual, tempo e forma que o edital cobra do atestado, cada um com a fonte."""
+    out: dict = {"quantidades": [], "percentuais": [], "tempo": [], "soma": None, "conselho": None}
+    vistos, falou = set(), False
+    for d in sorted((d for d in docs if d.tipo in DOCS and not d.igual_a and not d.erro), key=lambda d: DOCS.index(d.tipo)):
+        for c, t, pessoa, ancora, listado in _blocos(d):
+            falou |= ancora and "atestad" in t
+            lei = _LEI.search(t)
+            if len(t) < 1500 and not lei and not pessoa and (ancora and _MIN.search(t) or not ancora):
+                for n, u, m in _quantias(t):
+                    antes = t[max(0, m.start() - 160) : m.start()]
+                    perto = listado or _MIN.search(antes) or re.search(r"contrato\W{0,3}s?\W{0,2} que comprove|comprov\w+ (?:a|de) (?:execucao|fornecimento|prestacao)", t) or not ancora and re.search(r"\d ?(?:m2|m3|m²|m³|km|kg|postos|horas|unidades|und?)\W*$", t)
+                    if not perto or re.search(r"(?:cada|por|semanais|diari\w+|jornada de|prazo de|ate|r\$|total (?:estimado )?de|correspondentes? as|teto de|distan\w+[^.;]{0,30}|capacidade (?:minima )?(?:para|de)) ?$", antes) or re.search(r"^ ?(?:semana|diari|mensais|uteis|por (?:dia|semana)|antes|de antecedencia|apos)", t[m.end() :]):
+                        continue
+                    if u == "horas" and re.search(r"prazo|antecedencia|jornada|carga horaria", antes) or n < 2 and u in ("unidades", "equipamentos", "veículos", "m", "litros", "pontos"):
+                        continue
+                    if re.search(r"considerando|percentual|adotad|justific", t) and any(q["quanto"] == n and q["unidade"] == u for q in out["quantidades"]):
+                        continue  # a conta que explica a exigência já listada
+                    if (k := (round(n, 2), u, "".join(re.findall("[a-z]{5,}", t))[:60])) not in vistos:
+                        vistos.add(k)
+                        out["quantidades"].append({"quanto": n, "unidade": u, "fonte": c.citar(_janela(c, m))})
+            for m in re.finditer(r"(?P<n>\d{1,3}(?:,\d+)?) ?%", t):
+                volta = t[max(0, m.start() - 200) : m.end() + 120]
+                if lei or pessoa or len(t) > 1500 or not re.search(r"quantitativ|quantidade|objeto|parcela|volume|itens|item|total|estimad|numero de|postos", volta) or not _MIN.search(volta):
+                    continue
+                if re.search(r"subcontrat|cada (?:um )?(?:dos )?atestado|valor (?:total |estimado |global )|capital|patrimonio|garantia|desconto|consorci|\bbdi\b|valor individual|patamar", volta):
+                    continue
+                n = numero(m["n"])
+                if 0 < n <= 100 and ("%", n) not in vistos:
+                    vistos.add(("%", n))
+                    out["percentuais"].append({"quanto": n, "fonte": c.citar(_janela(c, m))})
+            for m in _TEMPO.finditer(t if " | " not in c.texto else ""):
+                antes, depois = t[max(0, m.start() - 110) : m.start()], t[m.end() : m.end() + 90]
+                if pessoa or not re.search(r"experiencia|minim|periodo|prazo|execut|prestad|atua", antes + depois) or not (re.search(r"minim|menos|superior|inferior|nao infer", antes[-60:]) or re.search(r"experiencia (?:de|minima)", antes)):
+                    continue
+                if re.search(r"ultimos|validade|maximo|ate \W*$|antecedencia|vigencia|garantia|prescri|\bidade|a contar|decorrid|emitid\w+ ha|guarda|impedi|sancion", antes[-60:]) or re.search(r"garantia (?:tecnica|contratual|do|dos)", t[max(0, m.start() - 260) : m.start()]) or re.search(r"validade|vigencia|d[oe] inicio", depois[:30]):
+                    continue
+                meses = int(m["n"]) * (12 if m["u"].startswith("ano") else 1)
+                if meses and ("t", meses) not in vistos:
+                    vistos.add(("t", meses))
+                    out["tempo"].append({"meses": meses, "fonte": c.citar(_janela(c, m))})
+            if m := _NAO_SOMA.search(t):
+                out["soma"] = {"pode": False, "fonte": c.citar(_janela(c, m))}
+            elif out["soma"] is None and (m := _SOMA.search(t)):
+                out["soma"] = {"pode": True, "fonte": c.citar(_janela(c, m))}
+            if out["conselho"] is None and (m := _CAT.search(t)) and not re.search(r"certidao (?:de )?registro (?:de )?pessoa juridica", t):
+                out["conselho"] = {"fonte": c.citar(_janela(c, m))}
+    if not falou and not any(out[k] for k in ("quantidades", "percentuais", "tempo")):
+        return None
+    for k in ("quantidades", "percentuais", "tempo"):
+        out[k] = out[k][:12]
+    return out
+
+
+# --- o atestado da empresa
+_DATA = r"(\d{1,2})[/.](\d{1,2})[/.](\d{4})"
+_MESES = "janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro".split()
+_EXTENSO = re.compile(r"(\d{1,2})(?:º|o)? de (" + "|".join(_MESES) + r") de (\d{4})")
+_PERIODO = re.compile(r"(?:periodo|vigencia|execucao|inicio|prazo|desde|de) ?(?:de execucao|dos servicos|do contrato|contratual)?[ :]{0,3}(?:de |em )?" + _DATA + r"[^\d]{1,40}" + _DATA)
+_CNPJ = re.compile(r"\d{2}\.?\d{3}\.?\d{3}/\d{4}-?\d{2}")
+_OBJETO = re.compile(r"(?:objeto(?: do contrato| contratado)?|descricao dos servicos) ?[:\-] ?|(?:prestou|presta|vem prestando|executou|executa|vem executando|forneceu|fornece|vem fornecendo|realizou|realiza)(?:,? (?:a|para) (?:est[ea]|nos[a-z]*|ess[ea])(?: [a-z]+){0,2}?(?=,| [oa]?s? ?(?:servico|fornec|obra|execuc|locac|os |as |o |a )),?)?(?: satisfatoriamente| a contento|,? de forma satisfatoria)?,? ?")
+_ORGAO = re.compile(r"((?:prefeitura|municipio|secretaria|camara|tribunal|universidade|instituto|fundacao|ministerio|governo|departamento|companhia|empresa|conselho|hospital|servico|agencia|banco|fundo|consorcio|autarquia|estado)\b[^,;:\n]{3,110})")
+
+
+def _data(d: str, m: str, a: str) -> date | None:
+    try:
+        return date(int(a), int(m), int(d))
+    except ValueError:
+        return None
+
+
+def ler(texto: str, cnpj: str = "") -> dict:
+    """Rascunho de um atestado: quem emitiu, objeto, período e quantidades. Quem confirma é a pessoa."""
+    x = " ".join(texto.split())
+    t = dobrar(x)
+    avisos: list[str] = []
+    if not re.search(r"atest|declara|certific", t):
+        avisos.append("não parece um atestado")
+    raizes = {re.sub(r"\D", "", m)[:8] for m in _CNPJ.findall(x)}
+    if cnpj and raizes and cnpj[:8] not in raizes:
+        avisos.append("não achei o CNPJ desta empresa no arquivo")
+    corte = lambda a, b: x[a:b].strip(" .,;:-") if len(x) == len(t) else t[a:b].strip(" .,;:-")
+    # quem atesta costuma vir antes do verbo; a contratada, depois
+    verbo = re.search(r"\batest|\bdeclar\w*|\bcertific", t)
+    antes = [m for m in _ORGAO.finditer(t, 0, (verbo.start() if verbo else 0) + 260) if not re.search(r"que a (?:empresa|firma) ?$|a empresa ?$", t[max(0, m.start() - 14) : m.start()]) and not m[1].startswith("empresa")]
+    orgao = ""
+    if antes:
+        # o cabeçalho vem todo junto: o nome acaba onde começa o setor, o título ou o endereço
+        a, b = antes[0].span(1)
+        if m := re.search(r" (?:secretaria|departamento|diretoria|pro-?reitoria|coordenadoria|atestado|atestamos|declarac|declaramos|certid|certific|cnpj|inscrit|rua|av\.|avenida|praca)", t[a + 8 : b]):
+            b = a + 8 + m.start()
+        orgao = corte(a, b)[:160]
+    objeto = ""
+    if m := next((m for m in _OBJETO.finditer(t) if len(t) - m.end() > 15), None):
+        fim = re.search(r"[.;](?= |$)|,? (?:no periodo|conforme contrato|com inicio|inscrit|desde \d|de \d\d?[/.]\d\d?[/.]\d{4})|(?:periodo|vigencia|valor|contrato n)", t[m.end() + 20 :])
+        objeto = corte(m.end(), m.end() + 20 + (fim.start() if fim else 400))[:500]
+    ini = fim_ = None
+    if m := _PERIODO.search(t):
+        ini, fim_ = _data(*m.groups()[:3]), _data(*m.groups()[3:])
+    else:
+        ds = [_data(m[1], str(_MESES.index(m[2]) + 1), m[3]) for m in _EXTENSO.finditer(t)]
+        if len(ds) >= 2 and re.search(r"periodo|inicio|vigencia", t):
+            ini, fim_ = ds[0], ds[1]
+    if ini and fim_ and ini > fim_:
+        ini = fim_ = None
+    if not ini:
+        avisos.append("não achei o período: digite")
+    quant, vistos = [], set()
+    for n, u, m in _quantias(t):
+        if u == "horas" and re.search(r"(?:semanais|diarias|jornada|escala)", t[max(0, m.start() - 25) : m.end() + 14]) or re.search(r"(?:lei|art\.?|n[ºo°]\.?) ?$", t[max(0, m.start() - 6) : m.start()]) or (n, u) in vistos:
+            continue
+        if u == "m" and re.match(r"[^a-z]{0,4}(?:de )?area", t[m.end() :]):
+            u = "m²"  # o expoente some em página digitalizada
+        vistos.add((n, u))
+        quant.append({"quanto": n, "unidade": u, "trecho": x[max(0, m.start() - 50) : m.end() + 20]})
+    if not quant:
+        avisos.append("não achei quantidades: digite as que o atestado traz")
+    return {"orgao": orgao, "objeto": objeto, "inicio": ini and ini.isoformat(), "fim": fim_ and fim_.isoformat(), "quantidades": quant[:20], "conselho": bool(_CAT.search(t)), "avisos": avisos}
+
+
+def ler_arquivo(docs: list[Documento], cnpj: str = "") -> dict:
+    r = ler("\n".join(c.texto for d in docs for c in d.clausulas), cnpj)
+    if any(c.ocr for d in docs for c in d.clausulas):
+        r["avisos"].append("lido de imagem: confira os números")
+    return r
+
+
+# --- o que tem a ver com o quê
+def meses_cobertos(periodos: list[tuple[date, date]]) -> int:
+    """Meses de experiência, sem contar duas vezes o tempo em que dois contratos correram juntos."""
+    total, ate = 0, None
+    for i, f in sorted(periodos):
+        i = max(i, ate + timedelta(1)) if ate else i
+        if f >= i:
+            total += (f - i).days + 1
+            ate = f
+    return round(total / 30.4375)
+
+
+PARECE, TALVEZ = 0.4, 0.28
+
+
+def cruzar(exige: dict | None, objeto: str, meus: list[dict], hoje: date, peso=lambda k: 1.0, pede: list[str] = ()) -> dict:
+    """Para uma licitação: os atestados do mesmo assunto, do mais parecido ao menos, e a conta do que o edital cobra."""
+    lista = []
+    for a in meus:
+        nota, comum = max((parecenca(x, a["objeto"], peso) for x in (objeto, *pede)), key=lambda x: x[0])
+        if nota >= TALVEZ:
+            lista.append({"id": a["id"], "nota": round(nota, 2), "nivel": "parece" if nota >= PARECE else "talvez", "comum": comum[:6]})
+    lista.sort(key=lambda x: -x["nota"])
+    usa = [a for a in meus if any(x["id"] == a["id"] and x["nivel"] == "parece" for x in lista)]
+    contas = []
+    e = exige or {}
+    soma = not (e.get("soma") and e["soma"]["pode"] is False)
+    for q in e.get("quantidades") or []:
+        vs = [sum(z["quanto"] for z in a["quantidades"] if z["unidade"] == q["unidade"]) for a in usa]
+        tem = (sum(vs) if soma else max(vs, default=0)) if vs else 0
+        contas.append({"tipo": "quantidade", "pede": q["quanto"], "unidade": q["unidade"], "tem": round(tem, 2), "situacao": "sem_dado" if not tem else "alcanca" if tem >= q["quanto"] else "falta", "fonte": q["fonte"]})
+    for q in e.get("tempo") or []:
+        ps = [(date.fromisoformat(a["inicio"]), min(date.fromisoformat(a["fim"]), hoje)) for a in usa if a.get("inicio") and a.get("fim")]
+        tem = meses_cobertos(ps) if soma else max((meses_cobertos([p]) for p in ps), default=0)
+        contas.append({"tipo": "tempo", "pede": q["meses"], "unidade": "meses", "tem": tem, "situacao": "sem_dado" if not tem else "alcanca" if tem >= q["meses"] else "falta", "fonte": q["fonte"]})
+    contas += [{"tipo": "percentual", "pede": q["quanto"], "unidade": "%", "tem": None, "situacao": "leia", "fonte": q["fonte"]} for q in e.get("percentuais") or []]
+    return {"lista": lista, "contas": contas, "soma": e.get("soma"), "conselho": e.get("conselho"), "sem_registro": bool(e.get("conselho")) and bool(usa) and not any(a.get("conselho") for a in usa)}

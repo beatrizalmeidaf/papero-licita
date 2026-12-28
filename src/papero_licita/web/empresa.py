@@ -18,7 +18,7 @@ from pathlib import Path
 import requests
 from fastapi import Body, Depends, HTTPException, Request, Response
 
-from .. import gestao, ocr, pncp, radar, reajuste
+from .. import atestados, gestao, ocr, pca, pncp, precos, radar, reajuste
 from ..contratos import CAMPOS, Indice, cnpj_valido, coletar
 from ..habilitacao import TIPOS
 from . import correio
@@ -35,6 +35,7 @@ create table if not exists carteira(id text primary key, empresa text not null r
   ajustes text not null default '{}', fora integer not null default 0, unique(empresa, controle));
 create table if not exists papeis(id text primary key, empresa text not null references empresas on delete cascade, tipo text not null,
   nome text not null default '', validade text, criado real not null);
+create table if not exists atestados(id text primary key, empresa text not null references empresas on delete cascade, dados text not null, arquivo text not null default '', contrato text not null default '', criado real not null);
 create table if not exists mesa(analise text primary key references analises on delete cascade, empresa text references empresas on delete set null,
   decisao text not null default '', responsavel text not null default '', nota text not null default '', acompanha integer not null default 1,
   foto text, conferida real, mudou real);
@@ -176,6 +177,12 @@ class Gestao:
             b.execute("insert into papeis values(?,?,?,?,?,?)", (i, empresa, tipo, nome[:120], validade, time.time()))
         return i
 
+    # --- atestados
+    def atestados(self, empresa: str) -> list[dict]:
+        with self.banco.abre() as b:
+            rs = b.execute("select * from atestados where empresa=? order by criado desc", (empresa,)).fetchall()
+        return [{**json.loads(r["dados"]), "id": r["id"], "arquivo": bool(r["arquivo"]), "contrato": r["contrato"]} for r in rs]
+
     # --- licitações
     def licitacoes(self, conta: int, empresa: str | None = None, papeis: list[dict] | None = None, dia: date | None = None) -> list[dict]:
         dia = dia or hoje()
@@ -274,8 +281,12 @@ class Vigia:
         self.ja = ThreadPoolExecutor(1, thread_name_prefix="leitura-pedida")  # quem clicou não espera a fila
         self._radar = ThreadPoolExecutor(1, thread_name_prefix="radar")
         self._no_radar: set[str] = set()
+        self._precos = ThreadPoolExecutor(2, thread_name_prefix="precos")
+        self._nos_precos: set[str] = set()
+        self._sem_preco: dict[str, tuple[float, int]] = {}  # buscas que terminaram com falha: não insiste a cada consulta da tela
         self._fim = threading.Event()
         self._em_curso: dict[str, dict] = {}
+        self.planos_em: dict[str, float] = {}
 
     def comecar(self) -> None:
         threading.Thread(target=self._ronda, daemon=True).start()
@@ -284,14 +295,14 @@ class Vigia:
 
     def parar(self) -> None:
         self._fim.set()
-        for p in (self.pool, self._leituras, self.ja, self._radar):
+        for p in (self.pool, self._leituras, self.ja, self._radar, self._precos):
             p.shutdown(wait=False, cancel_futures=True)
 
     def progresso(self, empresa: str) -> dict | None:
         return self._em_curso.get(empresa)
 
     def por_empresa(self, empresa: str, primeira: bool = False) -> None:
-        self._em_curso[empresa] = {"feitos": 0, "total": 0}
+        self._em_curso[empresa] = {"feitos": 0, "total": 0, "fila": bool(self._em_curso)}
         self.pool.submit(self._sincronizar, empresa, primeira)
 
     def _sincronizar(self, empresa: str, primeira: bool = False) -> None:
@@ -300,6 +311,7 @@ class Vigia:
                 e = b.execute("select * from empresas where id=?", (empresa,)).fetchone()
             if not e:
                 return
+            self._em_curso[empresa] = {"feitos": 0, "total": 0}
             if self.indice:
                 self.g.guardar_contratos(empresa, self.indice.do_fornecedor(e["cnpj"]))
             cs = [c for c in self.g.contratos(empresa) if not c["manual"] and c["eh_contrato"]]
@@ -335,20 +347,55 @@ class Vigia:
         finally:
             self._em_curso.pop(empresa, None)
 
-    def conferir_radar(self, empresa: str, controles: list[str]) -> None:
-        """Busca os aditivos dos contratos mais próximos do fim, para não apontar o que já foi prorrogado."""
+    def conferir_radar(self, empresa: str, controles: list[str], planos: list[tuple[str, dict]] = ()) -> None:
+        """Busca os aditivos dos contratos mais próximos do fim, para não apontar o que já foi prorrogado, e o
+        que o plano anual do órgão prevê."""
+        def plano(x):
+            if self._fim.is_set():
+                return
+            try:
+                self.indice.por_no_cofre(x[0], pca.previsto(self.indice, x[1], [radar._casa(p) for p in x[1]["achou"]], hoje()))
+            except Exception:
+                log.exception("plano anual %s", x[0])
+
         def vai():
             try:
                 for c in controles:
                     if self._fim.is_set():
                         return
                     self.indice.termos(c, 7 * 24 * 3600)
+                with ThreadPoolExecutor(3) as ex:
+                    list(ex.map(plano, planos))
             finally:
                 self._no_radar.discard(empresa)
 
         if empresa not in self._no_radar:
             self._no_radar.add(empresa)
             self._radar.submit(vai)
+
+    def ler_precos(self, chave: str, compras: list[str], palavras: list[str]) -> None:
+        casos = [radar._casa(p) for p in palavras]
+
+        def um(c):
+            if not self._fim.is_set():
+                r = precos.ler_compra(self.indice, c, casos)
+                self.indice.por_no_cofre(f"preco:{chave}:{c}", r) if r is not None else falhou.append(c)
+
+        falhou: list[str] = []
+
+        def vai():
+            try:
+                with ThreadPoolExecutor(4) as ex:
+                    list(ex.map(um, compras))
+            except Exception:
+                log.exception("preços")
+            finally:
+                self._sem_preco[chave] = (time.time(), len(falhou))
+                self._nos_precos.discard(chave)
+
+        if chave not in self._nos_precos:
+            self._nos_precos.add(chave)
+            self._precos.submit(vai)
 
     def ler_contrato(self, i: str, conta: int) -> str | None:
         """Baixa e lê o contrato assinado. O resultado abre na mesma tela da análise de edital."""
@@ -433,7 +480,7 @@ class Vigia:
 
     def _ronda(self) -> None:
         while not self._fim.is_set():
-            for passo in (self._licitacoes, self._empresas, self._emails):
+            for passo in (self._licitacoes, self._empresas, self._emails, self.varrer_atestados):
                 if self._fim.is_set():
                     return
                 try:
@@ -441,6 +488,22 @@ class Vigia:
                 except Exception:
                     log.exception("ronda %s", passo.__name__)
             self._fim.wait(self.PASSO)
+
+    def apagar_pdfs(self, empresas: list[str]) -> None:
+        pasta = self.cfg.dados / "atestados"
+        for p in pasta.iterdir() if pasta.exists() else ():
+            if p.stem[:-17] in empresas:  # "<empresa>-<16 letras>"
+                p.unlink(missing_ok=True)
+
+    def varrer_atestados(self, idade: float = 86400) -> None:
+        """Apaga do disco o PDF que ninguém confirmou ou cuja empresa ou conta foi apagada."""
+        pasta = self.cfg.dados / "atestados"
+        if pasta.exists():
+            with self.banco.abre() as b:
+                usados = {r["arquivo"] for r in b.execute("select arquivo from atestados")}
+            for p in pasta.iterdir():
+                if p.stem not in usados and time.time() - p.stat().st_mtime > idade:
+                    p.unlink(missing_ok=True)
 
     def _licitacoes(self) -> None:
         """De 4 em 4 horas; na véspera e no dia, de hora em hora. Para uma semana depois da sessão."""
@@ -561,7 +624,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         return e
 
     def meu(tabela: str, i: str, u: dict) -> dict:
-        assert tabela in ("carteira", "papeis")
+        assert tabela in ("carteira", "papeis", "atestados")
         with banco.abre() as b:
             r = b.execute(f"select t.* from {tabela} t join empresas e on e.id=t.empresa where t.id=? and e.conta=?", (i, u["id"])).fetchone()
         if not r:
@@ -610,6 +673,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
     def apagar_empresa(e: dict = Depends(minha_empresa), u: dict = Depends(so_dono)):
         for a in g.apagar_empresa(e["id"]):
             fila.remover(a)
+        v.apagar_pdfs([e["id"]])
         return {"ok": True}
 
     @app.post("/api/empresas/{empresa}/atualizar")
@@ -747,11 +811,17 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         itens = [x for c in achados if (x := radar.com_termos(c, sabidos.get(c["controle"]), dia))]
         itens = radar.juntar(sorted(itens, key=lambda c: c["fim"]), busca["minimo"])
         falta = [c["controle"] for c in itens[:60] if not c["conferido"]]
-        if falta:
-            v.conferir_radar(e["id"], falta)
+        # a chave leva as palavras: mudou a busca, muda o que procurar no plano
+        chave = {c["controle"]: f"plano:{c['controle']}:{c['fim']}:{hashlib.sha256('|'.join(sorted(c['achou'])).encode()).hexdigest()[:10]}" for c in itens[:60]}
+        planos = v.indice.no_cofre(list(chave.values()), pca.VALE)
+        planos = {k: p for k, p in planos.items() if p["situacao"] != "falhou"}
+        sem = [(chave[c["controle"]], c) for c in itens[:60] if chave[c["controle"]] not in planos]
+        if falta or sem and time.time() - v.planos_em.get(e["id"], 0) > 600:
+            v.planos_em[e["id"]] = time.time()
+            v.conferir_radar(e["id"], falta, sem)
         campos = ("controle", "orgao", "unidade", "municipio", "uf", "objeto", "nome", "valor", "inicio", "fim", "dias", "conferido", "conferir", "aditivos", "achou", "mais")
         return {**out, "total": len(itens), "conferindo": e["id"] in v._no_radar,
-                "itens": [{**{k: c[k] for k in campos}, "cliente": c["orgao_cnpj"] in clientes, "segue": c["controle"] in segue, "pncp": link_pncp(c["controle"])} for c in itens[:200]]}  # fmt: skip
+                "itens": [{**{k: c[k] for k in campos}, "cliente": c["orgao_cnpj"] in clientes, "segue": c["controle"] in segue, "plano": planos.get(chave.get(c["controle"])), "pncp": link_pncp(c["controle"])} for c in itens[:200]]}  # fmt: skip
 
     @app.put("/api/empresas/{empresa}/radar")
     def mudar_radar(e: dict = Depends(minha_empresa), d: dict = Body()):
@@ -770,6 +840,147 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
                 r["segue"].append({k: x[k] for k in ("controle", "orgao", "objeto", "fim")})
         g.campos("empresas", e["id"], radar=json.dumps(r, ensure_ascii=False))
         return {"ok": True}
+
+    # --- preços
+    @app.get("/api/empresas/{empresa}/precos")
+    def ver_precos(q: str = "", ufs: str = "", e: dict = Depends(minha_empresa), u: dict = Depends(pessoa)):
+        """Preços unitários vencedores de contratações parecidas. Sem `q`, usa as palavras do radar."""
+        freia(f"precos:{u['id']}", 900, 3600)
+        do_radar = radar.limpar(g.radar(e["id"]))
+        b_ = radar.limpar({"palavras": q.split(",") if q else do_radar["palavras"], "menos": do_radar["menos"] if not q else [], "ufs": [x for x in ufs.split(",") if x]})
+        out = {"busca": b_, "ufs": radar.UFS, "itens": [], "compras": 0, "lidas": 0, "lendo": False, "falhou": 0, "cobertura": v.indice.cobertura() if v.indice else None, "sugestoes": []}
+        if not v.indice:
+            return out
+        if not b_["palavras"]:
+            return {**out, "sugestoes": radar.sugerir(v.indice, [c["objeto"] or "" for c in g.contratos(e["id"]) if c["eh_contrato"]])}
+        casos, evita = ([radar._casa(p) for p in b_[k]] for k in ("palavras", "menos"))
+        cs = precos.procurar(v.indice, casos, evita, b_["ufs"], hoje())
+        n = len(cs)
+        cs = cs[: precos.COMPRAS]
+        chave = hashlib.sha256("|".join(sorted(map(str.lower, b_["palavras"]))).encode()).hexdigest()[:12]
+        lidas = v.indice.no_cofre([f"preco:{chave}:{c['compra']}" for c in cs], precos.VALE)
+        falta = [c["compra"] for c in cs if f"preco:{chave}:{c['compra']}" not in lidas]
+        quando, falhou = v._sem_preco.get(chave, (0, 0))
+        if falta and not (falhou and time.time() - quando < 900):
+            v.ler_precos(chave, falta, b_["palavras"])
+        linhas = [precos.linha(c, i) for c in cs for i in lidas.get(f"preco:{chave}:{c['compra']}") or []]
+        return {**out, "compras": n, "maximo": precos.MAXIMO, "lidas": len(lidas), "de": len(cs), "lendo": chave in v._nos_precos, "falhou": 0 if chave in v._nos_precos else len(falta), "resumo": precos.resumo(linhas),
+                "itens": [{**x, "pncp": link_pncp(x["controle"])} for x in linhas]}
+
+    # --- atestados
+    def pdf_atestado(token: str) -> Path:
+        assert re.fullmatch(r"[\w-]{10,40}", token)
+        return cfg.dados / "atestados" / f"{token}.pdf"
+
+    def limpar_atestado(d: dict) -> dict:
+        texto = lambda k, n: " ".join(str(d.get(k) or "").split())[:n]
+        ini, fim = uma_data(d.get("inicio")), uma_data(d.get("fim"))
+        if len(texto("objeto", 1000)) < 5:
+            raise HTTPException(400, "diga o que o atestado comprova")
+        if ini and fim and ini > fim:
+            raise HTTPException(400, "o início está depois do fim")
+        qs = []
+        for q in list(d.get("quantidades") or [])[:40]:
+            try:
+                n = float(q["quanto"])
+            except (TypeError, ValueError, KeyError) as x:
+                raise HTTPException(400, "confira as quantidades") from x
+            if q.get("unidade") not in atestados.UNIDADES or not 0 < n < 1e12:
+                raise HTTPException(400, "confira as quantidades")
+            qs.append({"quanto": n, "unidade": q["unidade"], "o_que": " ".join(str(q.get("o_que") or "").split())[:120]})
+        return {"orgao": texto("orgao", 200), "objeto": texto("objeto", 1000), "inicio": ini, "fim": fim, "quantidades": qs, "conselho": bool(d.get("conselho"))}
+
+    @app.get("/api/empresas/{empresa}/atestados")
+    def ver_atestados(e: dict = Depends(minha_empresa)):
+        ls = g.atestados(e["id"])
+        tem = {a["contrato"] for a in ls}
+        # contrato com seis meses de execução já costuma render atestado; os maiores primeiro
+        pode = []
+        for c in g.contratos(e["id"]):
+            ini, fim = gestao.dia(c.get("inicio") or c.get("assinatura")), gestao.dia(c["s"]["fim"])
+            if c["id"] in tem or c["fora"] or not c["eh_contrato"] or not ini or c["s"]["estado"] not in ("vigente", "encerrado", "incerto"):
+                continue
+            meses = round((min(fim or hoje(), hoje()) - ini).days / 30.4375)
+            if meses >= 6 or c["s"]["estado"] == "encerrado" and meses >= 1:
+                pode.append({"id": c["id"], "orgao": c["orgao"], "unidade": c["unidade"], "objeto": c["objeto"], "numero": c["numero"], "valor": c["valor"], "inicio": ini.isoformat(), "fim": c["s"]["fim"], "meses": meses, "acabou": c["s"]["estado"] == "encerrado"})
+        pode.sort(key=lambda c: -(c["valor"] or 0))
+        return {"atestados": ls, "unidades": list(atestados.UNIDADES), "pedir": pode[:200], "empresa": {"nome": e["nome"], "cnpj": e["cnpj"]}}
+
+    @app.post("/api/empresas/{empresa}/atestados")
+    def novo_atestado(e: dict = Depends(minha_empresa), d: dict = Body()):
+        dados = limpar_atestado(d)
+        arq, i, contrato_ = str(d.get("arquivo") or ""), str(d.get("id") or ""), str(d.get("contrato") or "")
+        if arq and (not re.fullmatch(rf"{re.escape(e['id'])}\.[\w-]{{16,24}}", arq) or not pdf_atestado(arq.replace(".", "-")).exists()):
+            raise HTTPException(400, "envie o arquivo de novo")
+        # o mesmo atestado duas vezes contaria em dobro na soma
+        igual = lambda a: (a["inicio"], a["fim"], sorted((q["unidade"], q["quanto"]) for q in a["quantidades"]))
+        if (dados["quantidades"] or dados["inicio"]) and any(a["id"] != i and igual(a) == igual(dados) and atestados.parecenca(a["objeto"], dados["objeto"])[0] >= 0.5 for a in g.atestados(e["id"])):
+            raise HTTPException(409, "este atestado já está na lista, com o mesmo período e as mesmas quantidades")
+        with banco.abre() as b:
+            if contrato_ and not b.execute("select 1 from carteira where id=? and empresa=?", (contrato_, e["id"])).fetchone():
+                raise HTTPException(404, "contrato não encontrado")
+            if i:
+                if not b.execute("update atestados set dados=? where id=? and empresa=?", (json.dumps(dados, ensure_ascii=False), i, e["id"])).rowcount:
+                    raise HTTPException(404, "atestado não encontrado")
+            else:
+                if b.execute("select count(*) from atestados where empresa=?", (e["id"],)).fetchone()[0] >= 1000:
+                    raise HTTPException(409, "limite de atestados atingido")
+                i = secrets.token_urlsafe(9)
+                b.execute("insert into atestados values(?,?,?,?,?,?)", (i, e["id"], json.dumps(dados, ensure_ascii=False), arq.replace(".", "-"), contrato_, time.time()))
+        return {"id": i}
+
+    @app.post("/api/empresas/{empresa}/atestado")
+    async def ler_atestado(req: Request, empresa: str):
+        """Guarda o PDF e devolve um rascunho para a pessoa conferir. Sem confirmação, o arquivo some em um dia."""
+        from starlette.concurrency import run_in_threadpool
+
+        u = await run_in_threadpool(app.state.quem_e, req)
+        e = await run_in_threadpool(minha_empresa, empresa, u)
+        freia(f"certidao:{u['id']}", 120, 3600)
+        partes, n = [], 0
+        async for p in req.stream():
+            n += len(p)
+            if n > 20_000_000:
+                raise HTTPException(413, "o atestado passa de 20 MB")
+            partes.append(p)
+        dados = b"".join(partes)
+        if not dados.startswith(b"%PDF"):
+            raise HTTPException(415, "envie o atestado em PDF")
+        r = await run_in_threadpool(_ler_pdf, dados, "atestado", ["--cnpj", e["cnpj"]])
+        token = f"{e['id']}.{secrets.token_urlsafe(12)}"
+        arq = pdf_atestado(token.replace(".", "-"))
+        arq.parent.mkdir(mode=0o700, exist_ok=True)
+        await run_in_threadpool(arq.write_bytes, dados)
+        return {**r, "arquivo": token}
+
+    @app.get("/api/atestados/{i}/arquivo")
+    def arquivo_atestado(i: str, u: dict = Depends(pessoa)):
+        r = meu("atestados", i, u)
+        if not r["arquivo"] or not pdf_atestado(r["arquivo"]).exists():
+            raise HTTPException(404, "este atestado foi cadastrado sem arquivo")
+        return Response(pdf_atestado(r["arquivo"]).read_bytes(), media_type="application/pdf", headers={"Content-Disposition": 'inline; filename="atestado.pdf"'})
+
+    @app.delete("/api/atestados/{i}")
+    def apagar_atestado(i: str, u: dict = Depends(pessoa)):
+        r = meu("atestados", i, u)
+        with banco.abre() as b:
+            b.execute("delete from atestados where id=?", (i,))
+        if r["arquivo"]:
+            pdf_atestado(r["arquivo"]).unlink(missing_ok=True)
+        return {"ok": True}
+
+    @app.put("/api/empresas/{empresa}/responsavel")
+    def responsavel(e: dict = Depends(minha_empresa), d: dict = Body()):
+        """Põe a mesma pessoa em vários contratos de uma vez."""
+        quem = " ".join(str(d.get("responsavel") or "").split())[:200]
+        ids = {str(i) for i in list(d.get("ids") or [])[:5000]}
+        with banco.abre() as b:
+            n = 0
+            for r in b.execute("select id, ajustes from carteira where empresa=?", (e["id"],)).fetchall():
+                if r["id"] in ids:
+                    aj = {k: x for k, x in {**json.loads(r["ajustes"]), "responsavel": quem}.items() if x}
+                    n += b.execute("update carteira set ajustes=? where id=?", (json.dumps(aj, ensure_ascii=False), r["id"])).rowcount
+        return {"mudados": n}
 
     @app.delete("/api/contratos/{i}")
     def apagar_contrato(i: str, u: dict = Depends(pessoa)):
@@ -817,20 +1028,20 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             if n > 20_000_000:
                 raise HTTPException(413, "a certidão passa de 20 MB")
             partes.append(p)
-        lidas = await run_in_threadpool(_ler_certidao, b"".join(partes))
+        lidas = await run_in_threadpool(_ler_pdf, b"".join(partes), "certidao")
         for x in lidas:
             raiz = {c[:8] for c in x["cnpjs"]}
             if raiz and e["cnpj"][:8] not in raiz:
                 x["avisos"].insert(0, "o CNPJ do arquivo não é o desta empresa")
         return lidas
 
-    def _ler_certidao(dados: bytes) -> list[dict]:
+    def _ler_pdf(dados: bytes, comando: str, extra: list[str] = ()):
         import tempfile
 
         with tempfile.TemporaryDirectory(dir=cfg.dados) as t:
             arq, sai = Path(t) / "certidao.pdf", Path(t) / "r.json"
             arq.write_bytes(dados)
-            args = ["papero_licita.cli", "certidao", str(arq), "-o", str(sai)]
+            args = ["papero_licita.cli", comando, str(arq), "-o", str(sai), *extra]
             if cfg.ocr_paginas and ocr.disponivel():
                 args += ["--ocr", "30"]
             try:
@@ -839,7 +1050,8 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
                 raise HTTPException(422, "a leitura demorou demais; digite os dados") from x
             if r.returncode or not sai.exists():
                 raise HTTPException(422, "não consegui ler este arquivo; digite os dados")
-            return json.loads(sai.read_text(encoding="utf-8"))[:30]
+            r = json.loads(sai.read_text(encoding="utf-8"))
+            return r[:30] if isinstance(r, list) else r
 
     # --- licitações
     @app.get("/api/empresas/{empresa}/licitacoes")

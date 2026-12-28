@@ -4,23 +4,17 @@
 
 from __future__ import annotations
 
-import math
 import re
 from collections import Counter
 from datetime import date, timedelta
 
 from . import gestao
+from .assunto import nucleo, raizes
 from .contratos import Indice
 from .modelo import dobrar
 
 DE, ATE = 20, 240  # dias a partir de hoje
 UFS = "AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split()
-_COMUNS = set("""contratacao empresa especializada prestacao servicos servico fornecimento aquisicao atender necessidades municipio municipal secretaria
-prefeitura objeto presente contrato registro precos futura eventual conforme termo referencia condicoes especificacoes estabelecidas edital anexos pregao eletronico
-publica publico orgao demandas diversas diversos sistema visando estado federal administracao pessoa juridica quantidades exigencias instrumento realizacao execucao
-materiais material incluindo mediante atendimento demanda decorrente processo licitacao dispensa ficam fazem parte todos todas sobre entre unidades unidade setor saude
-educacao fundo geral manutencao locacao equipamentos produtos atividades necessarios necessarias destinados destinadas referente valor lote itens item""".split())  # fmt: skip
-_PALAVRA = re.compile(r"[a-z]{5,}")
 
 
 def limpar(d: dict) -> dict:
@@ -94,17 +88,15 @@ def com_termos(c: dict, termos: list[dict] | None, hoje: date) -> dict | None:
 
 
 def sugerir(indice: Indice, objetos: list[str], n: int = 8) -> list[str]:
-    """Palavras que a empresa repete nos contratos dela e que são raras nos dos outros."""
-    meus = Counter(p for o in objetos for p in set(_PALAVRA.findall(dobrar(o))) - _COMUNS)
-    if not meus:
-        return []
-    with indice.abre() as b:
-        fora = [r[0] for r in b.execute("select objeto from contratos limit 20000")]
-    todos = Counter(p for o in fora for p in set(_PALAVRA.findall(dobrar(o or ""))))
-    como = {}
-    for o in objetos:  # devolve com acento, como está escrito no contrato
-        for p in re.findall(r"[^\W\d_]{5,}", o.lower()):
-            como.setdefault(dobrar(p), p)
-    minimo = 2 if len(objetos) >= 4 else 1
-    nota = {p: k * math.log((len(fora) + 1) / (todos[p] + 1)) for p, k in meus.items() if k >= minimo}
-    return [como.get(p, p) for p in sorted(nota, key=lambda p: -nota[p])[:n]]
+    """Do que tratam os contratos da empresa: as palavras do núcleo do objeto que se repetem nos dela e são raras
+    nos dos outros. Contratos com o mesmo texto contam uma vez."""
+    unicos = list({nucleo(o): o for o in objetos if o}.values())
+    vezes, forma = Counter(), {}
+    for o in unicos:
+        for k, p in raizes(o).items():
+            vezes[k] += 1
+            forma.setdefault(k, p)
+    peso = indice.peso()
+    minimo = 2 if len(unicos) >= 4 else 1
+    nota = {k: v * peso(k) for k, v in vezes.items() if v >= minimo and len(forma[k]) >= 5}
+    return [forma[k] for k in sorted(nota, key=lambda k: -nota[k])[:n]]

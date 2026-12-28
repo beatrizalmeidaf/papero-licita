@@ -186,8 +186,10 @@ def criar_app(cfg: Config) -> FastAPI:
             raise HTTPException(409, "saia da equipe antes de apagar a sua conta")
         if u["assinatura"]:
             raise HTTPException(409, "cancele a assinatura antes de apagar a conta")
+        emps = [e["id"] for e in gestao.empresas(u["id"])]
         for i in banco.apagar_conta(u["id"]):
             fila.remover(i)
+        vigia.apagar_pdfs(emps)
         resp.delete_cookie(COOKIE, path="/", secure=cfg.https, httponly=True)
         return {"ok": True}
 
@@ -312,9 +314,21 @@ def criar_app(cfg: Config) -> FastAPI:
         emp = (x or {}).get("empresa") or (emps[0]["id"] if len(emps) == 1 else None)
         if not x or not emp:
             return prazo
-        ps = gestao.papeis(emp)
-        return {**prazo, "mesa": {k: x[k] for k in ("decisao", "responsavel", "nota", "acompanha", "conferida", "pncp")},
-                "cruzado": empresa.gestao.cruzar(x["tipos"], ps, empresa.gestao.dia(x["sessao"]), empresa.hoje()) if ps else {}}  # fmt: skip
+        ps, ats = gestao.papeis(emp), gestao.atestados(emp)
+        cruz = None
+        arq = fila.pasta(a["id"]) / "relatorio.json"
+        if a["estado"] == "pronta" and ats and arq.exists():
+            rel = json.loads(arq.read_text(encoding="utf-8"))
+            pede = [q["fonte"]["trecho"] for q in (rel.get("atestado") or {}).get("quantidades", [])]
+            do_que = (rel.get("contratacao") or {}).get("objeto") or str(((rel.get("fatos") or {}).get("objeto") or {}).get("valor") or a["nome"])
+            cruz = empresa.atestados.cruzar(rel.get("atestado"), do_que, ats, empresa.hoje(), vigia.indice.peso() if vigia.indice else lambda k: 1.0, pede)
+            nomes = {x["id"]: x for x in ats}
+            cruz["lista"] = [{**x, **{k: nomes[x["id"]][k] for k in ("orgao", "objeto", "inicio", "fim", "quantidades", "arquivo")}} for x in cruz["lista"]]
+        cruzado = empresa.gestao.cruzar(x["tipos"], ps, empresa.gestao.dia(x["sessao"]), empresa.hoje()) if ps else {}
+        if cruz and any(a["nivel"] == "parece" for a in cruz["lista"]) and "atestado" in x["tipos"]:
+            cruzado["atestado"] = {"situacao": "confira", "validade": None, "nome": "", "direto": False}
+        return {**prazo, "tem_atestados": len(ats), "atestados": cruz, "mesa": {k: x[k] for k in ("decisao", "responsavel", "nota", "acompanha", "conferida", "pncp")},
+                "cruzado": cruzado}  # fmt: skip
 
     @app.delete("/api/analises/{i}")
     def apagar(a: dict = Depends(minha)):
