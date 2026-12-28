@@ -1,8 +1,12 @@
 'use strict';
 const $=s=>document.querySelector(s),T=$('#tela');
-let EU,R,A,vendo,relogio,aba='docs',filtro={q:'',falta:false};
+let EU,R,A,vendo,relogio,volta=0,aba='docs',filtro={q:'',falta:false};
 function el(tag,at={},...f){const e=document.createElement(tag);for(const[k,v]of Object.entries(at)){if(k.startsWith('on'))e[k]=v;else if(k==='class')e.className=v;else if(k in{checked:1,value:1,disabled:1})e[k]=v;else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}e.append(...f.flat(9).filter(x=>x!=null&&x!==false));return e}
-async function api(m,u,b,h={}){const cru=b instanceof Blob;let r;
+// a resposta de uma tela que a pessoa já deixou (ou de outra empresa) nunca chega a desenhar
+async function api(m,u,b,h){const v=volta;let j,e;try{j=await pedir(m,u,b,h)}catch(x){e=x}
+  if(m==='GET'&&v!==volta)return new Promise(()=>{});if(e)throw e;return j}
+const naTela=p=>location.pathname===p&&!!++volta;
+async function pedir(m,u,b,h={}){const cru=b instanceof Blob;let r;
   try{r=await fetch('/api/'+u,{method:m,body:b===undefined?undefined:cru?b:JSON.stringify(b),headers:{'X-Papero':'1',...(b!==undefined&&!cru?{'Content-Type':'application/json'}:{}),...h}})}catch{throw Error('sem conexão com o servidor')}
   const j=await r.json().catch(()=>({}));if(!r.ok){const e=Error(typeof j.detail==='string'?j.detail:'algo deu errado; tente de novo');e.codigo=r.status;throw e}return j}
 const recado=t=>{const r=$('#recado');r.textContent=t;r.hidden=false;clearTimeout(recado.t);recado.t=setTimeout(()=>r.hidden=true,5000)};
@@ -23,7 +27,7 @@ function moldura(){const u=EU.usuario,ex=EU.exemplos.length>0&&nv('/exemplos','E
     el('nav',{'aria-label':'Principal'},u?[el('a',{class:'nv',href:'/hoje','aria-current':noInicio()&&'page'},'Hoje'),nv('/licitacoes','Licitações'),nv('/contratos','Contratos'),nv('/documentos','Documentos'),nv('/conta','Conta')]:[ex,cp,pn,nv('/entrar','Entrar'),el('a',{class:'bt p so',href:'/entrar'},'Testar grátis')]));
   $('#rodape').hidden=EU.local;$('#rodape').replaceChildren(...[EU.responsavel&&el('span',{},EU.responsavel),EU.contato&&el('a',{href:'mailto:'+EU.contato},EU.contato),lk('/privacidade','Privacidade'),lk('/termos','Termos de uso')].filter(Boolean))}
 
-async function rota(){clearTimeout(relogio);vendo=null;
+async function rota(){clearTimeout(relogio);volta++;vendo=null;
   try{if(!EU)await quem()}catch(e){return por('estreita',el('p',{class:'erro'},'Não consegui abrir: '+e.message),el('button',{onclick:rota},'Tentar de novo'))}
   moldura();const p=location.pathname,u=EU.usuario;document.title='Papero Licita';scrollTo(0,0);
   const m=p.match(/^\/a\/([\w-]+)$/),ct=p.match(/^\/contratos\/([\w-]+)$/),TE={'/licitacoes':licitacoesTela,'/contratos':contratosTela,'/documentos':documentosTela};
@@ -108,7 +112,7 @@ function entrar(){document.title='Entrar | Papero Licita';let email='';const cai
   const dois=()=>{const i=el('input',{type:'text',id:'cod',inputmode:'numeric',autocomplete:'one-time-code',maxlength:7,required:true}),b=el('button',{class:'p'},'Entrar'),f=el('form',{class:'col',onsubmit:tenta(async()=>{await api('POST','entrar',{email,codigo:i.value});await quem();ir('/')},b)},el('label',{for:'cod'},'Código de 6 dígitos'),i,b,aviso);
     i.oninput=()=>{if(i.value.replace(/\D/g,'').length===6)f.requestSubmit()};
     caixa.replaceChildren(el('h1',{},'Confira seu e-mail'),el('p',{class:'fraco'},`Enviamos o código para ${email}. Ele vale por 10 minutos.`),f,el('button',{class:'lk',onclick:um},'Usar outro e-mail ou pedir outro código'));aviso.hidden=true;i.focus()};um()}
-async function conta(){const u=EU.usuario,P=EU.planos[u.plano],mais=await contaEmpresa();document.title='Conta | Papero Licita';if(EU.local)return por('texto',el('h1',{},'Conta'),mais);por('texto',el('h1',{},'Conta'),el('div',{class:'col'},el('p',{},u.email),el('p',{},`Plano ${P?.nome||u.plano}: ${u.usadas} de ${u.total} análises usadas`+(u.plano==='teste'?'.':' neste mês.')),
+async function conta(){if(!naTela('/conta'))return;const u=EU.usuario,P=EU.planos[u.plano],mais=await contaEmpresa();document.title='Conta | Papero Licita';if(EU.local)return por('texto',el('h1',{},'Conta'),mais);por('texto',el('h1',{},'Conta'),el('div',{class:'col'},el('p',{},u.email),el('p',{},`Plano ${P?.nome||u.plano}: ${u.usadas} de ${u.total} análises usadas`+(u.plano==='teste'?'.':' neste mês.')),
     el('div',{class:'lin'},u.membro?null:u.assinante?(EU.portal?el('button',{onclick:ops(async()=>{location.href=(await api('GET','portal')).url})},'Cancelar ou trocar o cartão'):el('p',{},'Para mudar a assinatura, escreva para '+EU.contato+'.')):el('a',{class:'bt',href:'/planos'},'Ver planos'),el('button',{onclick:ops(async()=>{await api('POST','sair');await quem();ir('/')})},'Sair'))),mais,
   !u.membro&&el('div',{class:'col'},el('h2',{},'Apagar a conta'),el('p',{class:'fraco'},'Apaga o e-mail, as empresas, os documentos e todas as análises. Não dá para desfazer.'),el('div',{},el('button',{class:'perigo',onclick:ops(async()=>{if(!confirm('Apagar a conta e todas as análises? Não dá para desfazer.'))return;await api('DELETE','conta');await quem();ir('/');recado('Conta apagada')})},'Apagar minha conta'))))}
 const secoes=(t,s)=>{document.title=t+' | Papero Licita';por('texto',el('h1',{},t),s.map(([h,...p])=>el('section',{class:'col'},el('h2',{},h),p.map(x=>el('p',{},x)))))};
@@ -130,7 +134,7 @@ async function comecar(arqs,pncp){const st=$('#etapa'),bs=T.querySelectorAll('bu
     await api('POST',`analises/${id}/iniciar`,{pncp,empresa:EMP?.id});await quem();ir('/a/'+id)}
   catch(e){st.hidden=true;bs.forEach(b=>b.disabled=false);throw e}}
 const inicia=ops(comecar);
-async function painel(){document.title='Papero Licita';let L;try{L=await api('GET','analises')}catch(e){return por('estreita',el('p',{class:'erro'},e.message))}
+async function painel(){if(!noInicio()&&location.pathname!=='/licitacoes')return;document.title='Papero Licita';let L;try{L=await api('GET','analises')}catch(e){return por('estreita',el('p',{class:'erro'},e.message))}
   const u=EU.usuario,arqs=el('input',{type:'file',multiple:true,hidden:true,accept:ACEITA,onchange:e=>e.target.files.length&&inicia([...e.target.files],'')}),end=el('input',{type:'text',id:'end',placeholder:'https://pncp.gov.br/app/editais/…',autocomplete:'off'});
   const alvo=el('div',{id:'alvo'},el('p',{},'Arraste para cá o ZIP ou os arquivos da licitação'),el('button',{class:'p',onclick:()=>arqs.click()},'Escolher arquivos'),arqs,el('p',{class:'fraco peq'},`PDF, Word, Excel, ZIP, RAR ou 7Z, até ${EU.max_mb} MB`+(EU.local?'. Os arquivos ficam neste computador.':'')));
   alvo.ondragover=e=>{e.preventDefault();alvo.classList.add('sobre')};alvo.ondragleave=()=>alvo.classList.remove('sobre');alvo.ondrop=e=>{e.preventDefault();alvo.classList.remove('sobre');if(e.dataTransfer.files.length)inicia([...e.dataTransfer.files],'')};
@@ -143,7 +147,7 @@ async function painel(){document.title='Papero Licita';let L;try{L=await api('GE
   if(L.some(a=>a.estado==='fila'||a.estado==='lendo')){const vez=()=>{if(!noInicio()&&location.pathname!=='/licitacoes')return;end.value||end.disabled||T.contains(document.activeElement)?relogio=setTimeout(vez,3000):painel()};relogio=setTimeout(vez,3000)}}
 
 /* ---------- análise */
-async function analise(id){try{A=await api('GET','analises/'+id)}catch(e){if(e.codigo===404&&!EU.usuario)return ir('/entrar');return por('estreita',el('p',{class:'erro'},e.message),lk('/','Voltar'))}
+async function analise(id){if(!naTela('/a/'+id))return;try{A=await api('GET','analises/'+id)}catch(e){if(e.codigo===404&&!EU.usuario)return ir('/entrar');return por('estreita',el('p',{class:'erro'},e.message),lk('/','Voltar'))}
   if(A.estado==='falhou')return por('estreita',el('h1',{},'Não deu para ler este pacote'),el('p',{class:'erro'},A.erro),!EU.local&&el('p',{class:'fraco'},'Esta tentativa não foi descontada do seu plano.'),el('a',{class:'bt p',href:'/'},'Tentar com outros arquivos'));
   if(A.estado!=='pronta'){const seg=Math.round(Date.now()/1e3-A.criado);por('estreita',el('div',{class:'espera',role:'status'},el('h1',{},A.estado==='fila'?'Na fila':'Lendo os documentos'),el('progress',{}),el('p',{class:'fraco'},seg>45?'Este pacote é grande e está demorando mais. Você pode sair desta página: a análise continua e fica na sua lista.':'Costuma levar poucos segundos.')));relogio=setTimeout(()=>location.pathname==='/a/'+id&&analise(id),900);return}
   R=await api('GET',`analises/${id}/relatorio`);aba=R.exigencias.some(e=>e.situacao==='exigido')||!(R.regras||[]).length?'docs':'reg';filtro={q:'',falta:false};tela()}

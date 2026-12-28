@@ -31,7 +31,7 @@ function formEmpresa(){const i=el('input',{type:'text',id:'cnpj',inputmode:'nume
 /* ---------- hoje */
 const TIPO={contrato:'Contratos',acabou:'Contratos',conferir:'Contratos',garantia:'Contratos',reajuste:'Reajuste',papel:'Documentos',sessao:'Licitações',decidir:'Licitações'};
 let soTipo='';
-async function hoje(){if(!await empresas())return painel();
+async function hoje(){if(!naTela(location.pathname==='/'?'/':'/hoje'))return;if(!await empresas())return painel();
   const D=await api('GET','painel/'+EMP.id),pr=D.empresa.progresso;document.title='Hoje | Papero Licita';
   const abertos=D.agenda.filter(i=>!i.resolvido),n=k=>abertos.filter(i=>i.nivel===k).length;
   const lista=el('div',{class:'col'});
@@ -57,7 +57,7 @@ async function hoje(){if(!await empresas())return painel();
 const EST={vigente:['Em vigor','ok'],a_iniciar:['A iniciar',''],encerrado:['Encerrado',''],rescindido:['Rescindido','er'],sem_data:['Sem data','av'],incerto:['Confira se foi prorrogado','av']};
 const FC={vigor:['Em vigor',c=>['vigente','sem_data','incerto'].includes(c.s.estado)&&c.eh_contrato&&!c.fora],ini:['A iniciar',c=>c.s.estado==='a_iniciar'&&c.eh_contrato&&!c.fora],acabam:['Acabam em 120 dias',c=>c.s.estado==='vigente'&&c.eh_contrato&&!c.fora&&faltam(c.s.alerta)>=0&&faltam(c.s.alerta)<=120],reaj:['Reajuste a conferir',c=>c.s.reajuste&&c.eh_contrato&&!c.fora&&(c.s.reajuste.passado||c.s.reajuste.data&&faltam(c.s.reajuste.data)<=45)],conf:['A conferir',c=>c.s.conferir.length>0&&c.eh_contrato&&!c.fora&&c.s.estado!=='rescindido'],fim:['Encerrados',c=>['encerrado','rescindido'].includes(c.s.estado)&&c.eh_contrato&&!c.fora],emp:['Empenhos e notas',c=>!c.eh_contrato&&!c.fora],fora:['Ocultos',c=>c.fora]};
 let fc='vigor',qc='';
-async function contratosTela(){if(!await empresas())return semEmpresa('Contratos');document.title='Contratos | Papero Licita';
+async function contratosTela(){if(!naTela('/contratos'))return;if(!await empresas())return semEmpresa('Contratos');document.title='Contratos | Papero Licita';
   const D=await api('GET',`empresas/${EMP.id}/contratos`),C=D.contratos.sort((a,b)=>(a.s.fim||'9999')<(b.s.fim||'9999')?-1:1),corpo=el('div',{class:'col'});if(!C.some(FC[fc][1]))fc=Object.keys(FC).find(k=>C.some(FC[k][1]))||'vigor';
   const visiveis=()=>{const q=qc.toLowerCase();let v=C.filter(c=>FC[fc][1](c)&&(!q||[c.orgao,c.unidade,c.objeto,c.numero,c.municipio,c.ajustes.responsavel].join(' ').toLowerCase().includes(q)));return fc==='fim'||fc==='emp'?v.reverse():v};
   const linha=c=>{const s=c.s,cedo=s.alerta&&s.alerta!==s.fim,quando=s.estado==='incerto'?s.talvez:cedo&&s.alerta;return el('tr',{},cel('Contrato',lk('/contratos/'+c.id,c.orgao),el('p',{class:'fraco peq dois'},[c.numero&&'nº '+c.numero,objeto(c.objeto||'')].filter(Boolean).join(' · ')),c.ajustes.responsavel&&el('p',{class:'fraco peq'},'Com '+c.ajustes.responsavel)),
@@ -75,7 +75,7 @@ async function contratosTela(){if(!await empresas())return semEmpresa('Contratos
 function novoContrato(){const n=$('#novo');if(n.firstChild)return n.replaceChildren();const c={orgao:el('input',{type:'text',required:true}),numero:el('input',{type:'text'}),inicio:el('input',{type:'date'}),fim:el('input',{type:'date',required:true}),valor:el('input',{type:'text',inputmode:'decimal'}),objeto:el('input',{type:'text'})};
   n.replaceChildren(el('form',{class:'ficha',onsubmit:ops(async e=>{e.preventDefault();const v=c.valor.value.replace(/[^\d,.]/g,'');await api('POST',`empresas/${EMP.id}/contratos`,{...Object.fromEntries(Object.entries(c).map(([k,i])=>[k,i.value])),valor:v.includes(',')?v.replace(/\./g,'').replace(',','.'):v.replace(/\.(?=\d{3}(\D|$))/g,'')});recado('Contrato adicionado');contratosTela()})},
     el('h2',{},'Contrato que não está no PNCP'),el('div',{class:'campos'},campo('Órgão',c.orgao),campo('Número',c.numero),campo('Início da vigência',c.inicio),campo('Fim da vigência',c.fim),campo('Valor (R$)',c.valor),campo('Objeto',c.objeto)),el('div',{class:'lin'},el('button',{class:'p'},'Salvar'),el('button',{type:'button',onclick:()=>n.replaceChildren()},'Cancelar'))));c.orgao.focus()}
-async function contratoTela(id){let c;try{c=await api('GET','contratos/'+id)}catch(e){if(e.codigo===401)throw e;return por('estreita',el('p',{class:'erro'},maius(e.message)),lk('/contratos','Voltar'))}
+async function contratoTela(id){if(!naTela('/contratos/'+id))return;let c;try{c=await api('GET','contratos/'+id)}catch(e){if(e.codigo===401)throw e;return por('estreita',el('p',{class:'erro'},maius(e.message)),lk('/contratos','Voltar'))}
   const s=c.s,j=c.ajustes;document.title=c.orgao.slice(0,50)+' | Papero Licita';
   const muda=ops(async d=>{await api('PUT','contratos/'+id,d);await contratoTela(id);recado('Salvo')});
   const lendo=c.leitura_estado==='fila'||c.leitura_estado==='lendo',onde=f=>`${nomeArq(f.documento)}, ${f.local||'página '+f.pagina}`;
@@ -99,7 +99,7 @@ const DEC=[['','Decidir'],['vamos','Vamos disputar'],['talvez','Em estudo'],['na
 const FL={abertas:['Em aberto',x=>x.decisao!=='nao'&&!(faltam(x.sessao)<0)],vamos:['Vamos disputar',x=>x.decisao==='vamos'],nao:['Não vamos',x=>x.decisao==='nao'],passadas:['Já passaram',x=>x.decisao!=='nao'&&faltam(x.sessao)<0]};
 let fl='abertas';
 const conta_=(x,...s)=>Object.values(x.cruzado||{}).filter(v=>v.direto&&s.includes(v.situacao)).length,devendo=x=>conta_(x,'vencido','vence_antes'),semCadastro=x=>conta_(x,'falta');
-async function licitacoesTela(){if(!await empresas())return painel();document.title='Licitações | Papero Licita';
+async function licitacoesTela(){if(!naTela('/licitacoes'))return;if(!await empresas())return painel();document.title='Licitações | Papero Licita';
   const D=await api('GET',`empresas/${EMP.id}/licitacoes`),L=D.licitacoes.sort((a,b)=>(a.sessao||'9999')<(b.sessao||'9999')?-1:1),corpo=el('div',{class:'col'}),u=EU.usuario;if(!L.some(FL[fl][1]))fl=Object.keys(FL).find(k=>L.some(FL[k][1]))||'abertas';
   const salva=(x,d)=>ops(async()=>{await api('PUT','licitacoes/'+x.id,d);Object.assign(x,d);pinta()})();
   const linha=x=>{const r=x.resumo,d=faltam(x.sessao),n=devendo(x),k=semCadastro(x),foi=x.estado!=='pronta';return el('tr',{},
@@ -132,7 +132,7 @@ const SIT={ok:['ok','em dia'],vencido:['er','venceu em'],vence_antes:['er','venc
 function selo(tipo){const c=(A.cruzado||{})[tipo];if(!c||c.situacao==='falta'&&!c.direto)return null;const[k,t]=SIT[c.situacao];return el('span',{class:'et '+k},c.validade&&c.situacao!=='ok'&&c.situacao!=='confira'?`${t} ${diaBR(c.validade)}`:c.situacao==='ok'&&c.validade?`em dia até ${diaBR(c.validade)}`:t)}
 
 /* ---------- documentos */
-async function documentosTela(){if(!await empresas())return semEmpresa('Documentos da empresa');document.title='Documentos | Papero Licita';
+async function documentosTela(){if(!naTela('/documentos'))return;if(!await empresas())return semEmpresa('Documentos da empresa');document.title='Documentos | Papero Licita';
   const D=await api('GET',`empresas/${EMP.id}/papeis`),P=D.papeis,B=D.tipos.filter(t=>t.prazo),rasc=el('div',{class:'col'}),arqs=el('input',{type:'file',multiple:true,hidden:true,accept:'.pdf',onchange:e=>{ler([...e.target.files]);e.target.value=''}});
   const G=[...new Set(D.tipos.map(t=>t.grupo))].filter(g=>GR[g]);
   const lista=atual=>{const s=el('select',{required:true},el('option',{value:''},'Escolha'),G.map(g=>el('optgroup',{label:GR[g]},D.tipos.filter(t=>t.grupo===g).map(t=>el('option',{value:t.tipo},t.nome)))));s.value=atual||'';return s};
