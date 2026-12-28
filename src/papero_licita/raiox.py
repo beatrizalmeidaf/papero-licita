@@ -1,0 +1,84 @@
+"""O que dá para dizer de uma empresa só com o CNPJ: contratos em vigor e os que fizeram ano sem reajuste publicado.
+
+O valor por mês é uma estimativa: o último aniversário, pelo índice, com o valor do contrato dividido por igual
+nos meses da vigência. Serve para mostrar o tamanho do assunto; a conta de verdade é a de `reajuste.conta`."""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from decimal import Decimal
+
+from . import gestao, reajuste
+from .modelo import dobrar
+
+CONFERIR = 12  # contratos com os aditivos consultados na hora
+
+
+# serviço com mão de obra dedicada costuma pedir repactuação, por planilha e convenção coletiva, e não índice de preços
+_MAO = re.compile(r"dedicacao exclusiva|mao[ -]de[ -]obra|postos? de (?:trabalho|servico)|terceiriza|limpeza[^.]{0,40}(?:conservacao|predia)|\basseio|vigilancia (?!sanit|epidem|em saude|ambiental)|\bportaria\b(?! n)|porteir|vigilante|recepcionista|copeir|zelador|motorista|apoio administrativo")
+
+
+def mao_de_obra(c: dict) -> bool:
+    return bool(_MAO.search(dobrar(c.get("objeto") or "")))
+
+
+def meses_de(contrato: dict) -> int:
+    a, b = gestao.dia(contrato.get("inicio")) or gestao.dia(contrato.get("assinatura")), gestao.dia(contrato.get("fim"))
+    return max(1, round((b - a).days / 30.4375)) if a and b and b > a else 0
+
+
+def fez_ano(s: dict, hoje: date) -> date | None:
+    """O último aniversário que já passou sem reajuste publicado."""
+    r = s.get("reajuste") or {}
+    return r["data"] if r.get("data") and r["data"] <= hoje else r.get("passado")
+
+
+def estimar(contrato: dict, s: dict, meses: dict[str, Decimal] | None, hoje: date) -> dict | None:
+    """Quanto o reajuste do último aniversário somaria por mês. None se falta dado, se o índice caiu ou
+    se o serviço parece ter mão de obra dedicada."""
+    ano, n, valor = fez_ano(s, hoje), meses_de(contrato), contrato.get("valor")
+    if not ano or not n or not valor or valor <= 0 or not meses or mao_de_obra(contrato):
+        return None
+    c = reajuste.conta(meses, gestao.mais_anos(ano, -1), valor, hoje)
+    if c.get("motivo") or c["percentual"] <= 0:
+        return None
+    return {"percentual": c["percentual"], "mes": round(c["diferenca"] / n, 2)}
+
+
+def candidatos(linhas: list[dict], hoje: date) -> list[dict]:
+    """Os que, sem olhar os aditivos, fizeram ano sem reajuste: do maior valor ao menor."""
+    vs = [c for c in linhas if fez_ano(gestao.situacao(c, None, {}, hoje), hoje)]
+    return sorted(vs, key=lambda c: (-(c.get("valor") or 0), c["controle"]))[:CONFERIR]
+
+
+def chave(c: dict) -> tuple:
+    """O que faz de duas publicações o mesmo contrato. Há órgão que publica cada autorização de fornecimento com o
+    valor da ata inteira: mesma compra, valor e datas, números diferentes. Somar todas multiplicaria o valor."""
+    return (c["cnpj"][:8], c.get("orgao_cnpj"), c.get("compra"), c.get("valor"), c.get("assinatura"), c.get("fim")) if c.get("compra") and c.get("valor") else (c["controle"],)
+
+
+def em_vigor(linhas: list[dict], hoje: date) -> list[dict]:
+    """Os contratos em vigor, com as publicações repetidas juntas: `vezes` diz quantas eram."""
+    vistos: dict[tuple, dict] = {}
+    for c in sorted(linhas, key=lambda c: c["controle"]):
+        if gestao.eh_contrato(c) and not c.get("receita") and gestao.situacao(c, None, {}, hoje)["estado"] == "vigente":
+            vistos.setdefault(chave(c), {**c, "vezes": 0})["vezes"] += 1
+    return list(vistos.values())
+
+
+def resumir(linhas: list[dict], termos: dict[str, list[dict] | None], meses: dict[str, Decimal] | None, hoje: date) -> dict:
+    out = []
+    for c in linhas:
+        ts = termos.get(c["controle"])
+        s = gestao.situacao(c, ts, {}, hoje)
+        if s["estado"] != "vigente":  # rescindido por um termo que só agora foi lido
+            continue
+        ano, prox = fez_ano(s, hoje), (s["reajuste"] or {}).get("data")
+        out.append({k: c.get(k) for k in ("controle", "orgao", "objeto", "valor", "inicio")} | {
+            "fim": s["fim"].isoformat(), "conferido": ts is not None, "fez_ano": ano and ano.isoformat(), "proximo": prox.isoformat() if prox and prox > hoje else None,
+            "vezes": c.get("vezes", 1), "mao": mao_de_obra(c), "estimativa": estimar(c, s, meses, hoje) if ts is not None else None, "conferir": s["conferir"][:1]})  # fmt: skip
+    out.sort(key=lambda x: (not (x["fez_ano"] and x["conferido"]), -((x["estimativa"] or {}).get("mes") or 0), x["fim"], x["controle"]))
+    certos = [x for x in out if x["fez_ano"] and x["conferido"]]
+    return {"em_vigor": len(out), "valor": round(sum(x["valor"] or 0 for x in out), 2), "fizeram_ano": len(certos), "por_mes": round(sum((x["estimativa"] or {}).get("mes") or 0 for x in certos), 2),
+            "por_conferir": sum(bool(x["fez_ano"]) and not x["conferido"] for x in out), "contratos": out[:60]}  # fmt: skip

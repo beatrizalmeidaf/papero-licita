@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -61,6 +62,15 @@ class Config:
     max_pacote: int = 200 * MB
     contratos: str = ""  # índice de contratos do PNCP; "nao" desliga
     contratos_desde: str = "2024-01-01"
+    whatsapp: str = ""  # número de vendas, só dígitos com 55: vira o botão "Falar no WhatsApp"
+    # avisos por WhatsApp (Cloud API da Meta); sem os cinco campos, a opção não aparece
+    zap_token: str = ""
+    zap_id: str = ""  # Phone number ID
+    zap_numero: str = ""  # o mesmo número, só dígitos com 55
+    zap_segredo: str = ""  # App secret, confere quem chama o webhook
+    zap_verifica: str = ""  # palavra que a Meta devolve ao cadastrar o webhook
+    zap_modelo: str = "resumo_semanal"
+    zap_api: str = "https://graph.facebook.com/v23.0"
     planos: dict[str, Plano] = field(default_factory=_planos)
 
     @property
@@ -88,6 +98,14 @@ class Config:
             contratos=e("PAPERO_CONTRATOS", "") or str(Path(e("PAPERO_DADOS", "dados_web")) / "contratos.db"),
             contratos_desde=e("PAPERO_CONTRATOS_DESDE", "2024-01-01"),
             ocr_paginas=int(e("PAPERO_OCR_PAGINAS", "400")),
+            whatsapp=re.sub(r"\D", "", e("PAPERO_WHATSAPP", "")),
+            zap_token=e("PAPERO_ZAP_TOKEN", ""),
+            zap_id=e("PAPERO_ZAP_ID", ""),
+            zap_numero=re.sub(r"\D", "", e("PAPERO_ZAP_NUMERO", "")),
+            zap_segredo=e("PAPERO_ZAP_SEGREDO", ""),
+            zap_verifica=e("PAPERO_ZAP_VERIFICA", ""),
+            zap_modelo=e("PAPERO_ZAP_MODELO", "") or "resumo_semanal",
+            zap_api=(e("PAPERO_ZAP_API", "") or "https://graph.facebook.com/v23.0").rstrip("/"),
         )
         falta = [
             n
@@ -100,6 +118,9 @@ class Config:
         ]  # fmt: skip
         if c.https and falta:
             raise SystemExit("faltam para abrir na internet: " + ", ".join(falta))
+        zap = [c.zap_token, c.zap_id, c.zap_numero, c.zap_segredo, c.zap_verifica]
+        if any(zap) and not all(zap):
+            raise SystemExit("para os avisos por WhatsApp, preencha os cinco: PAPERO_ZAP_TOKEN, _ID, _NUMERO, _SEGREDO e _VERIFICA")
         if c.llm and not c.modelo:
             raise SystemExit("PAPERO_LLM está preenchido e PAPERO_LLM_MODELO não")
         if any(p.link for p in c.planos.values()) and not c.segredo_pagamento:

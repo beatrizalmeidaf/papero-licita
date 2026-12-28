@@ -49,6 +49,14 @@ def serie(indice: str, guarda: Path) -> dict[str, Decimal]:
     return {k: Decimal(v) for k, v in velho["meses"].items()}
 
 
+def guardada(indice: str, guarda: Path) -> dict[str, Decimal] | None:
+    """A série já baixada, sem ir à rede: para telas que não podem esperar o Banco Central."""
+    try:
+        return {k: Decimal(v) for k, v in json.loads((guarda / f"indice-{indice}.json").read_text(encoding="utf-8"))["meses"].items()}
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def contar_de(base: date, ultimo: date | None) -> date:
     """O aniversário de onde a conta parte: a data-base, ou o do último reajuste publicado."""
     n = 0

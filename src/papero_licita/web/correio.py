@@ -45,6 +45,14 @@ def enviar_avisos(cfg: Config, email: str, avisos: list[dict]) -> None:
     _enviar(cfg, email, m, f"avisos para {email}: {len(avisos)}")
 
 
+def enviar_interesse(cfg: Config, d: dict) -> None:
+    """O pedido de contato deixado na página, para quem vende."""
+    m = EmailMessage()
+    m["Subject"] = "Pedido de contato: " + " ".join(d["nome"].split())[:80]
+    m.set_content(f"Nome: {d['nome']}\nContato: {d['contato']}\nCNPJ: {d['cnpj'] or 'não informado'}\n\n{d['recado']}\n")
+    _enviar(cfg, cfg.contato, m, "pedido de contato")
+
+
 def enviar_convite(cfg: Config, email: str, de: str) -> None:
     m = EmailMessage()
     m["Subject"] = "Convite para o Papero Licita"

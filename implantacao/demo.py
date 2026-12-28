@@ -7,6 +7,7 @@ import html
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -16,10 +17,12 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 
+from papero_licita import reajuste
+from papero_licita.contratos import Indice
 from papero_licita.relatorio_pdf import pdf
 from papero_licita.web.config import _planos
 from papero_licita.web.fila import resumir, titulo
-from recorte import recortar
+from recorte import por_cnpj, recortar
 
 AQUI = Path(__file__).resolve().parent
 TELAS = AQUI.parent / "src" / "papero_licita" / "web" / "telas"
@@ -95,7 +98,7 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
     from fastapi.testclient import TestClient
 
     from papero_licita import abertas
-    from papero_licita.contratos import CAMPOS, Indice
+    from papero_licita.contratos import CAMPOS
     from papero_licita.web import empresa
     from papero_licita.web.app import criar_app
     from papero_licita.web.config import Config
@@ -117,6 +120,8 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
                 if ls:
                     b.executemany(f"insert into {tabela} values({','.join('?' * len(ls[0]))})", ls)
             b.executemany("insert into termos values(?,?,?)", [(x["contrato"]["controle"], json.dumps(x["termos"]), time.time()) for x in do_radar["contratos"]])
+        for k in reajuste.SERIES:
+            reajuste.serie(k, Path(t))
         app = criar_app(Config(Path(t), local=True, contratos=str(indice.arquivo)))
         with TestClient(app, base_url="http://127.0.0.1", headers={"X-Papero": "1"}) as c:
             g, banco = app.state.gestao, app.state.vigia.banco
@@ -185,7 +190,7 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
                 guarda("c-" + i, {**ver(f"contratos/{i}"), "leitura": "1"})
             for a, i in nomes.items():
                 p = saida.parent / i / "analise.json"
-                p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), **{k: v for k, v in ver(f"analises/{a}").items() if k in ("mesa", "cruzado", "limite_pedido", "sessao", "atestados", "tem_atestados")}}, ensure_ascii=False), encoding="utf-8")
+                p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), **{k: v for k, v in ver(f"analises/{a}").items() if k in ("mesa", "cruzado", "sinal", "limite_pedido", "sessao", "atestados", "tem_atestados")}}, ensure_ascii=False), encoding="utf-8")
     usuario = {"email": "ana@exemplo.com.br", "dono": "ana@exemplo.com.br", "membro": False, "assinante": False, "plano": "empresa", "usadas": len(exemplos), "total": 400}
     return {"hoje": dia.isoformat(), "demo": {"aviso": AVISO, "usuario": usuario}, "contratos": list(ids.values())}
 
@@ -195,7 +200,9 @@ def _linhas(banco, sql: str) -> list:
         return b.execute(sql).fetchall()
 
 
-def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
+def main(destino: str, *pacotes: str) -> None:
+    dominio = os.environ.get("PAPERO_DEMO_DOMINIO", "")  # com domínio próprio, o site fica na raiz
+    base = "" if dominio else "/papero-licita"
     saida = Path(destino)
     if saida.exists() and any(saida.iterdir()):
         raise SystemExit(f"{saida} não está vazia")
@@ -203,11 +210,15 @@ def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
     with ThreadPoolExecutor(3) as varios:
         exemplos = list(varios.map(lambda x: exemplo(Path(x[1]), x[0], saida / "dados" / x[0]), zip(ids, pacotes)))
     eu = {
-        "local": False, "contato": "", "responsavel": "", "exemplos": exemplos, "llm": True, "ocr": 400, "max_mb": 200, "portal": False, "usuario": None,
+        "local": False, "contato": "", "responsavel": "", "raiox": True, "fale": False, "whatsapp": re.sub(r"\D", "", os.environ.get("PAPERO_WHATSAPP", "")), "exemplos": exemplos, "llm": True, "ocr": 400, "max_mb": 200, "portal": False, "usuario": None,
         "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "cnpjs": p.cnpjs, "pessoas": p.pessoas, "api": p.api, "aberto": False, "llm": p.llm} for k, p in _planos().items()},
     }  # fmt: skip
     real = os.environ.get("PAPERO_INDICE") or sys.exit("diga em PAPERO_INDICE onde está o índice do PNCP")
     recortar(real, saida / "dados" / "busca", date.today())
+    print(por_cnpj(real, saida / "dados" / "cnpj", date.today()), "contratos na consulta por CNPJ")
+    with tempfile.TemporaryDirectory() as t:
+        ipca = {k: str(v) for k, v in reajuste.serie("IPCA", Path(t)).items()}
+    (saida / "dados" / "cnpj" / "base.json").write_text(json.dumps({"ipca": ipca, "cobertura": Indice(Path(real)).cobertura()}), encoding="utf-8")
     extra = painel(saida / "dados" / "painel", exemplos, date.today(), real)
     contratos = extra.pop("contratos")
     eu |= extra
@@ -224,13 +235,12 @@ def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
     js = trocar(js, "lk('/privacidade','Privacidade'),lk('/termos','Termos de uso')", "el('span',{},'Demonstração, sem cadastro e sem envio de arquivos'),el('a',{href:REPO},'Código no GitHub')")  # fmt: skip
     # aberta pelo painel, a licitação usa a data inventada dele
     js = trocar(js, "itens=[];document.title=A.nome", "itens=[],DP=EU.usuario&&A.sessao;if(DP){F.sessao=null;c.encerramento=DP}document.title=A.nome")
-    js = trocar(js, "    el('section',{class:'casos'},[['Sem planilha", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,muted:true,width:1280,height:800,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração do painel em vídeo, sem som'}),el('figcaption',{class:'fraco peq'},'O painel de exemplo em um minuto, sem som, com legendas.')),
-    el('section',{class:'casos'},[['Sem planilha""")
+    js = trocar(js, "    el('section',{class:'faixa'},el('div',{class:'col'},el('h2',{},'E no próximo edital", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,muted:true,width:1920,height:1080,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração do painel em vídeo, sem som'}),el('figcaption',{class:'fraco peq'},'43 segundos, sem som.')),
+    el('section',{class:'faixa'},el('div',{class:'col'},el('h2',{},'E no próximo edital""")
     # sem cadastro nem envio, a chamada é ver os exemplos
-    js = trocar(js, "el('a',{class:'bt p',href:'/entrar'},`Testar com ${t} editais grátis`),X.length>0&&el('a',{class:'bt',href:'/exemplos'},'Ver licitações analisadas')", "el('a',{class:'bt p',href:'/hoje'},'Abrir o painel de exemplo'),el('a',{class:'bt',href:'/exemplos'},`Ver ${X.length} licitações analisadas`)")  # fmt: skip
-    js = trocar(js, "'Não pede cartão. Você entra com um código enviado por e-mail.'", "'Demonstração. O envio de arquivos ainda não está aberto.'")  # fmt: skip
+    js = trocar(js, "el('a',{class:'bt'+(EU.raiox?'':' p'),href:'/entrar'},`Testar com ${t} editais grátis`),X.length>0&&el('a',{class:'bt',href:'/exemplos'},'Ver licitações analisadas')", "el('a',{class:'bt',href:'/hoje'},'Abrir o painel de exemplo'),el('a',{class:'bt',href:'/exemplos'},`Ver ${X.length} licitações analisadas`)")  # fmt: skip
     js = trocar(js, ",nv('/entrar','Entrar'),el('a',{class:'bt p so',href:'/entrar'},'Testar grátis')", "")
-    js = trocar(js, "el('a',{class:'bt',href:'/entrar'},'Começar')", "el('span',{class:'bt parado'},'Em breve')")
+    js = trocar(js, "el('a',{class:'bt',href:'/entrar'},'Começar')", "EU.whatsapp?el('a',{class:'bt',target:'_blank',rel:'noopener',href:oi()},'Falar no WhatsApp'):el('span',{class:'bt parado'},'Em breve')")
     js = trocar(js, ",lk('/entrar','Analise o seu de graça')", ",el('a',{href:EU.exemplos.find(e=>e.id===A.id).pncp,target:'_blank',rel:'noopener'},'Ver no PNCP')")  # fmt: skip
     (saida / "app.js").write_text(js, encoding="utf-8")
     emp = (TELAS / "empresa.js").read_text(encoding="utf-8").replace("location.pathname", "caminho()")
@@ -261,6 +271,8 @@ def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
         (saida / "revisao").mkdir()
         shutil.copy(revisao, saida / "revisao" / "index.html")
     (saida / ".nojekyll").touch()
+    if dominio:
+        (saida / "CNAME").write_text(dominio + "\n", encoding="utf-8")
     print(sum(1 for _ in saida.rglob("*.webp")), "páginas,", sum(f.stat().st_size for f in saida.rglob("*") if f.is_file()) // 1000, "kB em", saida)
 
 

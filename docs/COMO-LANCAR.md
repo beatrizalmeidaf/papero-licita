@@ -132,6 +132,27 @@ docker compose exec app python -c "import sqlite3; sqlite3.connect('/dados/paper
 
 **Integração.** `PAPERO_API_PLANOS` diz quais planos têm chaves e webhook (de fábrica, `teste,empresa`). O webhook só aceita endereços públicos.
 
+**Contato.** O formulário da página inicial manda o pedido para `PAPERO_CONTATO` e guarda uma cópia por um ano. Com `PAPERO_WHATSAPP`, aparece também o botão “Falar no WhatsApp”.
+
+**Resumo por WhatsApp (opcional).** Segunda de manhã, cada pessoa que ativou recebe o que mais pesa na semana, com o reajuste em primeiro. Usa a API oficial da Meta, que cobra por mensagem ([preços](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing?locale=pt_BR)). Foi testado só com uma Meta simulada: mande um resumo para você antes de oferecer.
+
+1. Crie a conta do WhatsApp Business na Meta, com um número que não esteja em uso no aplicativo.
+2. Crie o modelo `resumo_semanal`, categoria utilidade, idioma português (BR). O texto tem três campos:
+
+   ```text
+   Resumo da semana do Papero Licita para {{1}}:
+
+   {{2}}
+
+   No painel: {{3}}.
+   Para não receber mais, responda SAIR.
+   ```
+
+   Acrescente um botão de site com endereço dinâmico: `https://SEU-DOMINIO/{{1}}`.
+3. Preencha no `.env`: `PAPERO_ZAP_TOKEN` (token permanente), `PAPERO_ZAP_ID` (Phone number ID), `PAPERO_ZAP_NUMERO` (com 55), `PAPERO_ZAP_SEGREDO` (App secret) e `PAPERO_ZAP_VERIFICA` (uma palavra sua).
+4. Cadastre o webhook `https://SEU-DOMINIO/api/zap/webhook` com essa palavra e assine o campo `messages`.
+5. No painel, em Conta, ative e mande a mensagem que ele abre no WhatsApp. É ela que prova que o número é da pessoa. “SAIR” desliga.
+
 **Avisos.** As licitações em aberto são conferidas no PNCP de 4 em 4 horas, e de hora em hora na véspera e no dia. Os e-mails saem pelo mesmo SMTP do login: confira o limite diário do seu plano de envio.
 
 **Limites.** É um processo só: não suba duas cópias sobre os mesmos dados. Pacote com milhares de páginas leva mais de um minuto. Página escaneada soma cerca de 1 s de processador cada; `PAPERO_OCR_PAGINAS` limita quantas são lidas por licitação (400 de fábrica; 0 desliga).
@@ -195,6 +216,14 @@ export PAPERO_INDICE=/caminho/contratos.db              # de onde sai o recorte 
 python implantacao/demo.py pagina PACOTE [PACOTE ...]   # pastas baixadas do PNCP, com processo.json
 ```
 
-O vídeo sai de `implantacao/video.py`, com a demonstração aberta num endereço local. Grave de novo quando as telas mudarem.
+A consulta por CNPJ da demonstração usa um recorte do índice: publique de novo quando ele andar. `PAPERO_WHATSAPP` mostra o botão de contato.
+
+**Domínio próprio na demonstração.** Rode com `PAPERO_DEMO_DOMINIO=licita.exemplo.com.br`: as páginas passam para a raiz e o arquivo `CNAME` sai junto. No Registro.br, aponte um `CNAME` do subdomínio para `beatrizalmeidaf.github.io`. O final do vídeo também passa a mostrar o domínio.
+
+O vídeo sai de `implantacao/video.py`, com a demonstração aberta num endereço local. Grave de novo quando as telas mudarem:
+
+```bash
+FONTE=/caminho/Inter.ttf python implantacao/video.py http://127.0.0.1:8765/papero-licita docs/video
+```
 
 O conteúdo de `pagina` vai para a branch `gh-pages`. Ela é só de leitura: não recebe arquivos nem cria conta.

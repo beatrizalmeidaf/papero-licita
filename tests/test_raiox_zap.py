@@ -1,0 +1,220 @@
+"""O CNPJ na página inicial, o sinal da licitação, o pedido de contato e os avisos no WhatsApp."""
+import hashlib
+import hmac
+import json
+import re
+import time
+from datetime import date, datetime
+from decimal import Decimal
+
+import pytest
+from test_empresa import painel, registro  # noqa: F401
+from test_web import entrar, site  # noqa: F401
+
+from papero_licita import gestao as G
+from papero_licita import raiox as X
+from papero_licita.web import correio, empresa, zap
+from papero_licita.web.config import Config
+
+HOJE = date(2026, 12, 28)
+UM = {f"{a}-{m:02}": Decimal(1) for a in (2024, 2025, 2026) for m in range(1, 13)}  # 1% todo mês
+ANO = float(((Decimal("1.01") ** 12 - 1) * 100).quantize(Decimal("0.0001")))
+
+
+def c(n=1, assinatura="2025-11-10", inicio="2025-11-10", fim="2027-11-10", valor=240000.0, **k):
+    return {"controle": f"c{n}", "cnpj": "1" * 14, "orgao": "PREFEITURA X", "objeto": "Manutenção de elevadores", "tipo": "Contrato (termo inicial)", "assinatura": assinatura, "inicio": inicio, "fim": fim, "valor": valor, "receita": 0, **k}
+
+
+def termo(assinado, texto="", **k):
+    return {"tipoTermoContratoNome": "Termo Aditivo", "dataAssinatura": assinado, "objetoTermoContrato": texto, **k}
+
+
+def test_estimativa_divide_pelos_meses_da_vigencia():
+    r = X.resumir([c()], {"c1": []}, UM, HOJE)
+    x = r["contratos"][0]
+    assert x["fez_ano"] == "2026-11-10" and x["estimativa"] == {"percentual": ANO, "mes": round(round(240000 * ANO / 100, 2) / 24, 2)}
+    assert r["fizeram_ano"] == 1 and r["por_mes"] == x["estimativa"]["mes"]
+
+
+def test_dois_aniversarios_contam_so_o_ultimo():
+    r = X.resumir([c(assinatura="2024-10-01", inicio="2024-10-01", fim="2027-10-01")], {"c1": []}, UM, HOJE)
+    assert r["contratos"][0]["fez_ano"] == "2026-10-01" and r["contratos"][0]["estimativa"]["percentual"] == ANO
+
+
+def test_sem_aditivo_lido_nao_afirma_nada():
+    r = X.resumir([c()], {"c1": None}, UM, HOJE)
+    assert r["fizeram_ano"] == 0 and r["por_mes"] == 0 and r["por_conferir"] == 1 and r["contratos"][0]["estimativa"] is None
+
+
+def test_mao_de_obra_dedicada_nao_recebe_conta_por_indice():
+    x = X.resumir([c(objeto="Serviços contínuos de limpeza e conservação predial")], {"c1": []}, UM, HOJE)
+    assert x["fizeram_ano"] == 1 and x["por_mes"] == 0 and x["contratos"][0]["mao"]
+    for o, sim in (("Vigilância armada", 1), ("Kit de vigilância sanitária", 0), ("Aquisição conforme Portaria nº 5", 0), ("Material de limpeza", 0), ("Manutenção de elevadores", 0), ("Portaria e recepção", 1)):
+        assert X.mao_de_obra({"objeto": o}) == bool(sim), o
+
+
+def test_reajuste_publicado_ou_rescisao_tiram_da_conta():
+    assert X.resumir([c()], {"c1": [termo("2026-11-20", "Reajuste pelo IPCA")]}, UM, HOJE)["fizeram_ano"] == 0
+    assert X.resumir([c()], {"c1": [termo("2026-11-20", tipoTermoContratoNome="Termo de Rescisão")]}, UM, HOJE)["em_vigor"] == 0
+
+
+def test_indice_que_falta_ou_caiu_nao_vira_numero():
+    assert X.resumir([c(assinatura="2025-12-20")], {"c1": []}, {k: v for k, v in UM.items() if k != "2026-12"}, HOJE)["contratos"][0]["estimativa"] is None
+    assert X.resumir([c()], {"c1": []}, {k: Decimal(-1) for k in UM}, HOJE)["por_mes"] == 0
+
+
+def test_vigor_ignora_empenho_receita_e_vencido():
+    cs = [c(1), c(2, tipo="Empenho"), c(3, receita=1), c(4, fim="2026-12-01")]
+    assert [x["controle"] for x in X.em_vigor(cs, HOJE)] == ["c1"]
+
+
+def test_mesma_compra_publicada_varias_vezes_conta_uma():
+    rep = {"cnpj": "1" * 14, "orgao_cnpj": "2", "compra": "x-1-1/2025"}
+    r = X.em_vigor([c(1, **rep), c(2, **rep), c(3, **{**rep, "compra": "x-1-2/2025"}), c(4, **rep, assinatura="2025-11-11")], HOJE)
+    assert [(x["controle"], x["vezes"]) for x in r] == [("c1", 2), ("c3", 1), ("c4", 1)]
+
+
+# --- na página, sem conta
+def test_raiox_sem_conta(painel, monkeypatch):  # noqa: F811
+    painel.cookies.clear()
+    monkeypatch.setattr(empresa, "hoje", lambda: HOJE)
+    r = painel.get("/api/raiox/11222333000181")
+    assert r.status_code == 200 and r.json()["em_vigor"] == 2 and "ALFA" not in r.text
+    assert painel.get("/api/raiox/11222333000180").status_code == 400
+    assert [painel.get("/api/raiox/11222333000181").status_code for _ in range(31)][-1] == 429
+
+
+def test_pedido_de_contato(site, monkeypatch):  # noqa: F811
+    foi = []
+    monkeypatch.setattr(correio, "_enviar", lambda cfg, email, m, resumo: foi.append((email, m, resumo)))
+    d = {"nome": "Ana\nBcc: x@y.z", "contato": "(62) 99999-0000", "cnpj": "", "recado": "oi"}
+    assert site.post("/api/interesse", json=d).status_code == 404 and not site.get("/api/eu").json()["fale"]
+    site.cfg.contato = "vendas@licita.teste"
+    assert site.post("/api/interesse", json=d).status_code == 200
+    email, m, resumo = foi[0]
+    assert email == "vendas@licita.teste" and m["Bcc"] is None and "99999" not in resumo
+    assert site.post("/api/interesse", json={**d, "contato": "123"}).status_code == 400
+
+
+# --- o sinal
+def lic(**k):
+    return {"estado": "pronta", "sessao": "2027-01-10", "limite_pedido": "2027-01-06", "tipos": ["fgts", "atestado"], "resumo": {"documentos": 9, "divergencias": 0, "pontos": []}, "cruzado": {"fgts": {"situacao": "ok", "direto": True}}, **k}
+
+
+CONTA = {"tipo": "quantidade", "pede": 28500, "unidade": "m²", "tem": 18000, "situacao": "falta"}
+
+
+def test_sinal_do_vermelho_ao_verde():
+    s = G.sinal(lic(), [CONTA], 3, 2, HOJE)
+    assert s["cor"] == "vermelho" and s["motivos"][0]["texto"].startswith("Faltam 10.500 m²") and s["motivos"][0]["grave"]
+    assert G.sinal(lic(), [], 3, 2, HOJE)["cor"] == "verde"
+    s = G.sinal(lic(cruzado={"fgts": {"situacao": "vence_antes", "direto": True}}), [], 3, 2, HOJE)
+    assert s["cor"] == "amarelo" and "Confira 1 ponto antes" in s["titulo"]
+    assert G.sinal(lic(cruzado={"fgts": {"situacao": "vence_antes", "direto": True}}, sessao="2026-12-30"), [], 3, 2, HOJE)["cor"] == "vermelho"
+    assert G.sinal(lic(), None, 0, 0, HOJE)["cor"] == "cinza"
+    assert G.sinal(lic(sessao="2026-12-01"), [CONTA], 3, 2, HOJE) is None
+
+
+def test_sinal_verde_exige_ter_o_que_comparar():
+    assert G.sinal(lic(cruzado={}), None, 0, 2, HOJE)["cor"] == "amarelo"
+    assert G.sinal(lic(), None, 3, 0, HOJE)["cor"] == "amarelo"  # pede atestado e não há nenhum
+    assert G.sinal(lic(resumo={"documentos": 0}), [], 3, 2, HOJE)["cor"] == "amarelo"
+
+
+def test_sinal_nunca_diz_que_esta_habilitada():
+    for x in (lic(), lic(resumo={"documentos": 1, "divergencias": 2, "pontos": ["visita"]})):
+        assert not re.search(r"\bapt[ao]|habilitada|atende", json.dumps(G.sinal(x, [CONTA], 3, 2, HOJE), ensure_ascii=False))
+
+
+# --- WhatsApp
+@pytest.fixture
+def zapeado(painel, monkeypatch):  # noqa: F811
+    cf = painel.cfg
+    cf.zap_token, cf.zap_id, cf.zap_numero, cf.zap_segredo, cf.zap_verifica = "t", "1", "556230000000", "s3", "palavra"
+    painel.mandou = []
+    monkeypatch.setattr(zap, "_manda", lambda cfg, corpo: painel.mandou.append(corpo))
+    return painel
+
+
+def chega(s, texto, de="556299990000", segredo="s3"):
+    corpo = json.dumps({"entry": [{"changes": [{"value": {"messages": [{"from": de, "type": "text", "text": {"body": texto}}]}}]}]}).encode()
+    return s.post("/api/zap/webhook", content=corpo, headers={"X-Papero": "", "X-Hub-Signature-256": "sha256=" + hmac.new(segredo.encode(), corpo, hashlib.sha256).hexdigest()}).status_code
+
+
+def liga(s, de="556299990000"):
+    url = s.post("/api/zap").json()["url"]
+    assert url.startswith("https://wa.me/556230000000?text=")
+    codigo = re.search(r"\d{8}$", url)[0]
+    assert chega(s, "Quero receber. Código " + codigo, de) == 200
+    return codigo
+
+
+def test_zap_liga_so_com_o_codigo_e_sai(zapeado):
+    assert zapeado.get("/api/equipe").json()["zap"] == ""
+    assert chega(zapeado, "código 12345678") == 200 and "venceu" in zapeado.mandou[-1]["text"]["body"]
+    codigo = liga(zapeado)
+    assert zapeado.get("/api/equipe").json()["zap"] == "0000"
+    assert chega(zapeado, codigo, "556288887777") == 200 and zapeado.get("/api/equipe").json()["zap"] == "0000"  # vale uma vez
+    chega(zapeado, "quero sair mais cedo hoje")
+    assert zapeado.get("/api/equipe").json()["zap"] == "0000"
+    chega(zapeado, "Sair.")
+    assert zapeado.get("/api/equipe").json()["zap"] == ""
+
+
+def test_webhook_do_zap_recusa_quem_nao_assina(zapeado):
+    assert chega(zapeado, "sair", segredo="outro") == 403
+    q = {"hub.mode": "subscribe", "hub.verify_token": "palavra", "hub.challenge": "42"}
+    assert zapeado.get("/api/zap/webhook", params=q).text == "42"
+    assert zapeado.get("/api/zap/webhook", params={**q, "hub.verify_token": "x"}).status_code == 403
+    zapeado.cfg.zap_token = ""
+    assert chega(zapeado, "sair") == 403 and zapeado.post("/api/zap").status_code == 404
+
+
+def test_resumo_vai_na_segunda_uma_vez(zapeado, monkeypatch):
+    liga(zapeado)
+    v = zapeado.app_.state.vigia
+    agora = [datetime(2027, 1, 4, 8, 5, tzinfo=empresa.BRASILIA)]  # segunda-feira
+
+    class Relogio(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return agora[0]
+
+    monkeypatch.setattr(empresa, "datetime", Relogio)
+    monkeypatch.setattr(empresa.time, "time", lambda: agora[0].timestamp())
+    zapeado.mandou.clear()
+    v._zaps()
+    v._zaps()
+    assert len(zapeado.mandou) == 1
+    m = zapeado.mandou[0]["template"]
+    corpo = [p["text"] for p in m["components"][0]["parameters"]]
+    assert corpo[0] == "ALFA LTDA" and len(corpo) == 3 and not any("\n" in t or "  " in t for t in corpo)
+    assert m["components"][1]["parameters"][0]["text"].startswith("contratos/")
+    agora[0] = datetime(2027, 1, 5, 8, 5, tzinfo=empresa.BRASILIA)
+    v._zaps()
+    assert len(zapeado.mandou) == 1
+
+
+def test_resumo_poe_o_reajuste_com_valor_na_frente():
+    i = lambda **k: {"tipo": "papel", "nivel": "urgente", "dias": 1, "empresa": "ALFA", "titulo": "ALFA: FGTS vence", "texto": "x", "link": "/documentos", "mes": None, **k}
+    r = empresa.resumo_da_semana([i(), i(tipo="reajuste", nivel="previsto", titulo="ALFA: contrato fez ano", mes=2481.0, link="/contratos/a"), i(nivel="previsto")])
+    assert r[1].startswith("contrato fez ano. Seriam cerca de R$ 2.481,00") and r[2] == "mais 1 aviso" and r[3] == "/contratos/a"
+    assert empresa.resumo_da_semana([]) is None
+
+
+def test_zap_pela_metade_nao_liga(monkeypatch):
+    monkeypatch.setenv("PAPERO_ZAP_TOKEN", "x")
+    with pytest.raises(SystemExit):
+        Config.do_ambiente()
+
+
+def test_painel_mostra_quanto_o_reajuste_vale(painel, monkeypatch):  # noqa: F811
+    g, cf = painel.app_.state.gestao, painel.cfg
+    (cf.dados / "indice-IPCA.json").write_text(json.dumps({"quando": time.time(), "meses": {k: str(v) for k, v in UM.items()}}))
+    monkeypatch.setattr(empresa, "hoje", lambda: HOJE)
+    i = painel.get(f"/api/empresas/{painel.emp}/contratos").json()["contratos"][0]["id"]
+    with g.banco.abre() as b:
+        b.execute("update carteira set base=?, termos='[]' where id=?", (json.dumps({**c(), "controle": "00394460000141-2-000001/2026"}), i))
+    p = painel.get(f"/api/painel/{painel.emp}").json()
+    assert p["reajuste"]["contratos"] >= 1 and p["reajuste"]["mes"] == round(round(240000 * ANO / 100, 2) / 24, 2)
+    assert any("Pelo IPCA (confira o índice no contrato), seriam cerca de R$" in a["texto"] for a in p["agenda"])

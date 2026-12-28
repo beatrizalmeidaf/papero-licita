@@ -72,7 +72,7 @@ progress{accent-color:var(--ac);height:.5rem;width:7rem}
 @media print{#topo,#rodape,.abas,.filtro,#ver,.acoes{display:none!important}.fonte .cita{display:block}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 /* painel da empresa */
-.mostra{background:var(--sup);border:1px solid var(--linha);border-radius:12px;overflow:hidden;box-shadow:0 10px 34px #0f2a2012}.mostra figcaption{display:flex;justify-content:space-between;align-items:center;padding:.9rem 1.1rem;border-bottom:1px solid var(--linha)}.mostra .prazo{grid-template-columns:5.6rem minmax(0,1fr)}.heroi .mostra p{font-size:.875rem}.faixa .caso{max-width:40rem}
+.faixa .caso{max-width:40rem}
 select,textarea,input[type=date]{font:inherit;color:inherit;width:100%;min-width:0;min-height:2.75rem;padding:.5rem .8rem;border:1px solid var(--fraco);border-radius:7px;background:var(--sup)}textarea{resize:vertical}
 .cabeca{align-items:flex-end}.cabeca>div:first-child{min-width:0}select.empresa{width:auto;max-width:100%;margin-top:.3rem;min-height:2.25rem;padding:.25rem .6rem}
 .resumo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--linha)}.resumo a{color:var(--tx);text-decoration:none;display:grid;gap:.1rem;padding:1rem 1.2rem 1rem 0}.resumo a:hover span{text-decoration:underline}.resumo b{font-size:1.75rem;line-height:1.15;letter-spacing:-.03em}.resumo span{color:var(--fraco)}
@@ -114,3 +114,14 @@ button.peq{min-height:2.25rem;padding:.3rem .8rem}button.lk.peq{min-height:0;pad
 .com-marca{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.2rem .7rem}.cabeca>div:first-child{max-width:100%}
 .so-ve .entrada,.so-ve .marca-l{display:none}
 @media(max-width:44rem){.feito{grid-template-columns:minmax(0,1fr)}}
+/* página inicial e sinal */
+.raio{display:grid;gap:.6rem}.raio input{font-size:1.15rem;min-height:3.1rem;font-variant-numeric:tabular-nums}.raio button{min-height:3.1rem;white-space:nowrap;padding-inline:1.3rem}
+.conta-ex{background:var(--sup);border:1px solid var(--linha);border-radius:12px;padding:1.6rem;display:grid;gap:1.1rem;box-shadow:0 10px 34px #0f2a2012}.conta-ex dl{display:grid;gap:.6rem}.conta-ex dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.1rem 1rem;border-bottom:1px solid var(--linha);padding-bottom:.6rem}.conta-ex dt{color:var(--fraco)}.conta-ex dd{font-weight:600}.heroi .conta-ex p.peq{font-size:.95rem}
+.grana,.heroi p.grana{font-size:clamp(1.9rem,4.4vw,3rem);font-weight:700;letter-spacing:-.035em;line-height:1.1;color:var(--ac)}.grana small{font-size:1rem;font-weight:400;letter-spacing:0;color:var(--fraco)}
+.resultado{scroll-margin-top:5rem;gap:1.2rem}.resultado:focus{outline:0}.manchete{display:grid;gap:.4rem}.manchete h2{font-size:1.6rem}
+.achado{display:grid;grid-template-columns:minmax(0,1fr) 11rem 14rem;gap:.3rem 1.5rem;padding:.95rem 1.2rem;border-top:1px solid var(--linha)}.achado:first-child{border:0}.lista>.mais{width:100%;border:0;border-top:1px solid var(--linha);border-radius:0;color:var(--ac)}
+.farol{background:var(--sup);border:1px solid var(--linha);border-radius:11px;padding:1.1rem 1.3rem;display:grid;gap:.6rem;align-content:start}.farol b{font-size:1.1rem}.farol ul{display:grid;gap:.4rem;list-style:none;padding:0}.farol li{display:grid;grid-template-columns:1rem minmax(0,1fr)}.farol li::before{content:"•"}.farol li .lk{justify-self:start}.farol .grave{font-weight:600}.farol .grave .lk{font-weight:600}
+.luz{display:inline-block;flex:none;width:.9rem;height:.9rem;border-radius:50%;background:var(--fraco)}.vermelho .luz{background:var(--er)}.amarelo .luz{background:#e0a100}.verde .luz{background:var(--ac)}.cinza .luz{background:none;border:2px solid var(--fraco)}.luzes{display:flex;gap:.5rem;align-items:center;white-space:nowrap}
+.rotina{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9rem 2.5rem}.rotina b{display:block}
+@media(max-width:62rem){.rotina{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:44rem){.rotina,.achado{grid-template-columns:minmax(0,1fr)}.raio button{width:100%}}

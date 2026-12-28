@@ -21,6 +21,8 @@ Anexo ao contrato entre **[RAZÃO SOCIAL, CNPJ]** ("Operadora") e **[RAZÃO SOCI
 | Contratos assinados, publicados no PNCP | Signatários citados | Ler prazo, reajuste e garantia | Enquanto a empresa estiver no painel |
 | PDF de atestado | Quem assina o atestado | Mostrar o original e cruzar com o edital | Até apagar o atestado, a empresa ou a conta |
 | PDF de certidão | Quem consta nela | Ler tipo e validade | Apagado logo depois da leitura; ficam só o tipo e a validade |
+| Número de WhatsApp | Pessoas da equipe que ativarem | Mandar o resumo da semana | Até a pessoa desligar ou apagar a conta |
+| Nome, contato, CNPJ e recado do formulário | Quem pede contato | Responder | 1 ano |
 | Responsável e anotações | Pessoas indicadas pela Controladora | Organizar o trabalho | Até apagar o registro ou a conta |
 | Histórico de mudanças | Pessoas da equipe | Saber quem fez o quê | 2 anos, ou até apagar a conta |
 
@@ -34,6 +36,7 @@ Anexo ao contrato entre **[RAZÃO SOCIAL, CNPJ]** ("Operadora") e **[RAZÃO SOCI
 |---|---|---|---|
 | [HOSPEDAGEM] | Servidor e cópias de segurança | Todos os dados do serviço | [PAÍS] |
 | [SERVIÇO DE E-MAIL] | Entrega de códigos e avisos | E-mail e texto dos avisos | [PAÍS] |
+| [META, se o WhatsApp for ligado] | Entrega do resumo da semana | Número, nome da empresa e texto do resumo | [PAÍS] |
 | [PROVEDOR DE LLM, se ligado] | Revisão dos alertas | Só os trechos do edital ligados a cada alerta | [PAÍS] |
 
 3.1. A empresa de pagamento recebe da própria Controladora os dados do cartão, que não passam pela Operadora.

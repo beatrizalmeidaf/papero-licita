@@ -43,7 +43,48 @@ async function procura(qual){
   const grupos=new Map;for(const[uf,l,a]of achados){const k=[l[1],l[7],dobra(l[4]).slice(0,80)].join('|'),g=grupos.get(k)||[];g.push([uf,l,a]);grupos.set(k,g)}
   const L=[...grupos.values()].map(g=>{g.sort((a,b)=>(b[1][5]||0)-(a[1][5]||0));const[uf,l,a]=g[0],soma=Math.round(g.reduce((s,x)=>s+(x[1][5]||0),0)*100)/100||null;return{...comum(uf,l,a),valor:soma,unidade:'',nome:'omitido na demonstração',inicio:l[6],fim:l[7],dias:Math.round((new Date(l[7]+'T12:00')-dia)/864e5),conferido:false,conferir:[],aditivos:0,mais:g.length-1,segue:false,plano:null}}).filter(x=>x.valor==null||x.valor>=BUSCA.minimo).sort((a,b)=>a.fim<b.fim?-1:1);
   return{...base,total:L.length,itens:L.slice(0,200)}}
+/* o CNPJ na página inicial. As mesmas contas de gestao.py e raiox.py (conferidas uma contra a outra em benchmark/confere_raiox.py):
+   os contratos vêm do recorte publicado aqui; os aditivos, do PNCP, na hora. */
+const RX=(()=>{
+  const dia=v=>{v=String(v||'').slice(0,10);return/^\d{4}-\d\d-\d\d$/.test(v)&&!isNaN(new Date(v+'T12:00Z'))&&new Date(v+'T12:00Z').toISOString().startsWith(v)?v:null};
+  const mais=(d,n)=>new Date(Date.parse(d+'T12:00Z')+n*864e5).toISOString().slice(0,10),entre=(a,b)=>Math.round((Date.parse(b+'T12:00Z')-Date.parse(a+'T12:00Z'))/864e5);
+  const anos=(d,n)=>{const[a,m,x]=d.split('-').map(Number),u=new Date(Date.UTC(a+n,m,0)).getUTCDate();return`${String(a+n).padStart(4,'0')}-${String(m).padStart(2,'0')}-${String(Math.min(x,u)).padStart(2,'0')}`};
+  const br=d=>d.split('-').reverse().join('/'),PRO=/prorrog|vigencia|prazo (do contrato|contratual|de execucao)|renova(cao|r)\b|dilacao/,REA=/reajust|repactua|\bipca\b|\binpc\b|\bigp-?m\b|reequilibrio/,RES=/rescis|extincao|distrato/;
+  const texto=(t,...ks)=>dobra(ks.map(k=>String(t[k]||'')).join(' '));
+  function noTexto(x,novo,ass){const ds=[...x.matchAll(/\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b/g)].map(m=>dia(`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`)).filter(Boolean).sort(),d=ds.at(-1),p=d&&Math.abs(entre(d,novo));return d&&p>3&&p<=200&&d>(ass?mais(ass,60):'0001-03-02')?d:null}
+  function vigencia(c,ts){let fim=dia(c.fim),resc=null,duv=[],pend=null;
+    const ord=t=>[String(t.dataAssinatura||t.dataPublicacaoPncp||'').slice(0,10),t.sequencialTermoContrato||0];
+    for(const t of[...(ts||[])].sort((a,b)=>{const[x,m]=ord(a),[y,n]=ord(b);return x<y?-1:x>y?1:m-n})){
+      const nome=`${t.tipoTermoContratoNome||'termo'} ${t.numeroTermoContrato||t.sequencialTermoContrato||''}`.trim(),x=texto(t,'objetoTermoContrato','informativoObservacao','informacaoComplementar'),novo=dia(t.dataVigenciaFim),ass=dia(t.dataAssinatura),diz=!!t.qualificacaoVigencia;
+      if(RES.test(dobra(t.tipoTermoContratoNome||''))){resc=novo||ass||dia(t.dataPublicacaoPncp);continue}
+      if(novo&&(!fim||novo>=fim)){if(diz||PRO.test(x)){fim=novo;duv=[];pend=null;const d=noTexto(x,novo,ass);if(d)duv.push([`o ${nome} tem ${br(novo)} no campo da data, mas ${br(d)} no texto`,d])}else if(novo!==fim)duv.push([`o ${nome} traz a data ${br(novo)}, mas não diz que prorroga`,novo])}
+      else if(novo&&diz)duv.push([`o ${nome} traz uma data anterior, ${br(novo)}`,novo]);
+      else if(!novo&&diz){duv.push([`o ${nome} muda o prazo, mas o PNCP não traz a nova data`,null]);pend=ass||fim}
+      else if(!novo&&fim&&ass&&entre(ass,fim)>=-30&&entre(ass,fim)<=90&&!t.qualificacaoAcrescimoSupressao&&dobra(nome).includes('aditivo'))duv.push([`o ${nome} foi assinado perto do fim e não traz data: pode ser prorrogação`,null])}
+    return{fim,resc,conferir:duv.map(d=>d[0])}}
+  function reajuste(c,ts,v,hoje){const base=dia(c.assinatura)||dia(c.inicio),fim=v.fim;if(!base||!fim||v.resc||fim<mais(anos(base,1),30))return null;let ult=null;
+    for(const t of ts||[]){const d=dia(t.dataAssinatura);if(d&&d<=hoje&&(t.qualificacaoReajuste||REA.test(texto(t,'objetoTermoContrato','informativoObservacao')))&&(!ult||d>ult))ult=d}
+    let n=1;while(anos(base,n)<mais(hoje,-60))n++;let prox=anos(base,n),pas=n>1?anos(base,n-1):null;const tratado=a=>!!ult&&ult>=mais(a,-120);
+    if(prox<=mais(hoje,120)&&tratado(prox)){prox=anos(base,n+1);pas=null}if(pas&&tratado(pas))pas=null;return{data:mais(prox,30)<=fim?prox:null,passado:pas}}
+  const fez=(r,hoje)=>!r?null:r.data&&r.data<=hoje?r.data:r.passado;
+  function estima(c,ano,I,hoje){const a=dia(c.inicio)||dia(c.assinatura),b=dia(c.fim),n=a&&b&&b>a?Math.max(1,Math.round(entre(a,b)/30.4375)):0;if(!ano||!n||!(c.valor>0)||c.mao)return null;
+    const de=anos(ano,-1);if(anos(de,1)>hoje)return null;const[y,m]=de.split('-').map(Number);let f=1;for(let k=1;k<=12;k++){const j=y*12+m-1+k,x=I[`${Math.floor(j/12)}-${String(j%12+1).padStart(2,'0')}`];if(x==null)return null;f*=1+x/100}
+    const pct=Math.round((f-1)*1e6)/1e4,dif=Math.round(c.valor*f*100)/100-c.valor;return pct<=0?null:{percentual:pct,mes:Math.round(dif/n*100)/100}}
+  function resumir(cs,termos,I,hoje){const out=[];for(const c of cs){const ts=termos[c.controle]??null,v=vigencia(c,ts);if(v.resc&&v.resc<=hoje||!v.fim||v.fim<hoje||dia(c.inicio)>hoje)continue;const r=reajuste(c,ts,v,hoje),ano=fez(r,hoje);
+      out.push({controle:c.controle,orgao:c.orgao,objeto:c.objeto,valor:c.valor,inicio:c.inicio,fim:v.fim,conferido:!!ts,fez_ano:ano,vezes:c.vezes||1,mao:!!c.mao,proximo:r?.data>hoje?r.data:null,estimativa:ts?estima(c,ano,I,hoje):null,conferir:v.conferir.slice(0,1)})}
+    const k=x=>[x.fez_ano&&x.conferido?0:1,-(x.estimativa?.mes||0),x.fim,x.controle];out.sort((a,b)=>{const p=k(a),q=k(b);for(let i=0;i<4;i++)if(p[i]!==q[i])return p[i]<q[i]?-1:1;return 0});
+    const ok=out.filter(x=>x.fez_ano&&x.conferido),s=(L,f)=>Math.round(L.reduce((t,x)=>t+(f(x)||0),0)*100)/100;
+    return{em_vigor:out.length,valor:s(out,x=>x.valor),fizeram_ano:ok.length,por_mes:s(ok,x=>x.estimativa?.mes),por_conferir:out.filter(x=>x.fez_ano&&!x.conferido).length,contratos:out.slice(0,60)}}
+  const candidatos=(cs,hoje)=>cs.filter(c=>fez(reajuste(c,null,vigencia(c,null),hoje),hoje)).sort((a,b)=>(b.valor||0)-(a.valor||0)||(a.controle<b.controle?-1:1)).slice(0,12);
+  const valido=n=>{if(!/^\d{14}$/.test(n)||/^(\d)\1+$/.test(n))return false;for(const k of[12,13]){const p=(k===12?[]:[6]).concat([5,4,3,2,9,8,7,6,5,4,3,2]);let s=0;for(let i=0;i<k;i++)s+=n[i]*p[i];if(+n[k]!==(s%11<2?0:11-s%11))return false}return true};
+  async function um(k){const m=k.match(/^(\d{14})-2-(\d+)\/(\d{4})$/);if(!m)return null;const fim=new AbortController,t=setTimeout(()=>fim.abort(),12e3);
+    try{const r=await busca(`https://pncp.gov.br/api/pncp/v1/orgaos/${m[1]}/contratos/${m[3]}/${+m[2]}/termos`,{signal:fim.signal});if(!r.ok)return null;const x=await r.text(),L=x?JSON.parse(x):[];return Array.isArray(L)?L:null}catch{return null}finally{clearTimeout(t)}}
+  async function ver(n){const hoje=new Date(Date.now()-108e5).toISOString().slice(0,10),J=u=>busca(`${BASE}/dados/cnpj/${u}.json`).then(r=>{if(!r.ok)throw Error(u);return r.json()}),[B,S]=await Promise.all([J('base'),J(n.slice(5,8))]);
+    const cs=(S[n.slice(0,8)]||[]).map(([controle,orgao,objeto,valor,assinatura,inicio,fim,vezes,mao])=>({controle,orgao,objeto,valor,assinatura,inicio,fim,vezes,mao})).filter(c=>c.fim>=hoje),fila=candidatos(cs,hoje),termos={};
+    await Promise.all([0,1,2].map(async()=>{for(let c;c=fila.shift();)termos[c.controle]=await um(c.controle)}));return{...resumir(cs,termos,B.ipca,hoje),cobertura:B.cobertura}}
+  return{valido,ver,resumir}})();
 window.fetch=(u,o)=>{const me=(o&&o.method)||'GET';
+  const rx=me==='GET'&&u.match(/^\/api\/raiox\/(\d*)$/);if(rx)return RX.valido(rx[1])?RX.ver(rx[1]).then(x=>new Response(JSON.stringify(x)),()=>new Response('{"detail":"não consegui baixar os contratos; tente de novo"}',{status:502})):Promise.resolve(new Response('{"detail":"confira o CNPJ: os dígitos não batem"}',{status:400}));
   if(me!=='GET'&&/^\/api\/(resolver|licitacoes\/[\w-]+)$/.test(u))return Promise.resolve(new Response('{"ok":true}'));
   if(me==='PUT'&&/\/abertas$/.test(u)||me==='PUT'&&/\/radar$/.test(u)&&/seguir/.test(o.body))return Promise.resolve(new Response('{"ok":true}'));
   if(me==='PUT'&&/\/radar$/.test(u)){BUSCA=JSON.parse(o.body);return Promise.resolve(new Response('{"ok":true}'))}

@@ -7,12 +7,30 @@ import json
 import sys
 from collections import defaultdict
 from datetime import date, timedelta
+from itertools import groupby
 from pathlib import Path
 
-from papero_licita import abertas, gestao, radar
+from papero_licita import abertas, gestao, radar, raiox
 from papero_licita.contratos import Indice
 
 CORTE = 500  # letras do objeto
+
+
+def por_cnpj(arquivo: str, destino: Path, hoje: date) -> int:
+    """Os contratos em vigor de cada empresa, em mil arquivos pelo fim da raiz do CNPJ. Sem nome de fornecedor:
+    quem consulta já tem o número. Os aditivos a página pega na hora, no PNCP."""
+    destino.mkdir(parents=True)
+    baldes: dict[str, dict[str, list]] = defaultdict(dict)
+    n = 0
+    with Indice(Path(arquivo)).abre() as b:
+        ls = b.execute("select * from contratos where fim>=? and coalesce(receita,0)=0 order by substr(cnpj,1,8)", (hoje.isoformat(),))
+        for raiz, grupo in groupby(map(dict, ls), key=lambda c: c["cnpj"][:8]):
+            if cs := raiox.em_vigor(list(grupo), hoje):
+                baldes[raiz[-3:]][raiz] = [[c["controle"], (c["orgao"] or "")[:90], gestao.encurtar(c["objeto"] or "", 110), c["valor"], c["assinatura"], c["inicio"], c["fim"], c["vezes"], int(raiox.mao_de_obra(c))] for c in cs]
+                n += len(cs)
+    for k in range(1000):
+        (destino / f"{k:03}.json").write_text(json.dumps(baldes.get(f"{k:03}", {}), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return n
 
 
 def recortar(arquivo: str, destino: Path, hoje: date) -> dict:

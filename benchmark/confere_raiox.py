@@ -1,0 +1,51 @@
+"""A conta por CNPJ existe duas vezes: em Python, no servidor, e em JavaScript, na demonstração. Este programa roda as
+duas sobre os mesmos contratos e aditivos reais do índice e aponta qualquer diferença.
+
+python benchmark/confere_raiox.py http://127.0.0.1:8765/papero-licita INDICE [quantos]
+"""
+
+import json
+import os
+import random
+import sys
+import tempfile
+from datetime import date, timedelta
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+from papero_licita import raiox, reajuste
+from papero_licita.contratos import Indice
+
+
+def main(url: str, indice: str, quantos: str = "3000") -> None:
+    i, sorte = Indice(Path(indice)), random.Random(1)
+    with i.abre() as b:
+        com = [(dict(r), json.loads(r["termos"])) for r in b.execute("select c.*, t.termos from termos t join contratos c on c.controle=t.controle")]
+        sem = [(dict(r), sorte.choice([None, []])) for r in b.execute("select * from contratos where fim>='2026-06-01' and coalesce(receita,0)=0 limit 200000")]
+    casos = com + sorte.sample(sem, max(0, int(quantos) - len(com)))
+    for c, _ in casos:
+        c["mao"] = raiox.mao_de_obra(c)  # na demonstração, o recorte já traz pronto
+    with tempfile.TemporaryDirectory() as t:
+        ipca = reajuste.serie("IPCA", Path(t))
+    # cada contrato é visto em três datas, para cair antes, em cima e depois de aniversários e vencimentos
+    dias = [date.today() + timedelta(n) for n in (0, -40, -200)]
+    with sync_playwright() as p:
+        pg = p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None).new_page()
+        pg.goto(url + "/")
+        ruins = anos = numeros = 0
+        for dia in dias:
+            aqui = [raiox.resumir([c], {c["controle"]: ts}, ipca, dia) for c, ts in casos]
+            la = pg.evaluate("([L, I, h]) => L.map(([c, t]) => RX.resumir([c], {[c.controle]: t}, I, h))", [[[c, ts] for c, ts in casos], {k: str(v) for k, v in ipca.items()}, dia.isoformat()])
+            for (c, _), a, b in zip(casos, aqui, la):
+                anos, numeros = anos + a["fizeram_ano"], numeros + (a["por_mes"] > 0)
+                if json.loads(json.dumps(a)) != b and not (abs(a["por_mes"] - b["por_mes"]) <= 0.011 and [x["fim"] for x in a["contratos"]] == [x["fim"] for x in b["contratos"]] and [x["fez_ano"] for x in a["contratos"]] == [x["fez_ano"] for x in b["contratos"]] and [x["conferir"] for x in a["contratos"]] == [x["conferir"] for x in b["contratos"]]):
+                    ruins += 1
+                    if ruins <= 5:
+                        print(dia, c["controle"], "\n  python:", a, "\n  js:    ", b)
+        print(f"{len(casos) * len(dias)} contas ({len(com)} contratos com aditivos lidos), {anos} com aniversário sem reajuste, {numeros} com valor por mês: {ruins} diferentes")
+        raise SystemExit(bool(ruins))
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

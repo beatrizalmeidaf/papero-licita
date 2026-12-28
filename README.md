@@ -5,14 +5,16 @@
   </picture>
 </p>
 
-<h3 align="center">Contratos, editais e certidões, com os prazos num lugar só.</h3>
+<h3 align="center">Seu contrato com o governo fez um ano. Você pediu o reajuste?</h3>
 
 <p align="center">
-  Digite o CNPJ e veja seus contratos do PNCP, com aditivos, vencimento e reajuste.<br>
-  Cole os editais e veja o que cada um exige, qual certidão sua vence antes e o que mudou, com a página.
+  Digite o CNPJ e veja quais contratos fizeram um ano sem reajuste publicado e quanto isso pode valer por mês.<br>
+  No próximo edital, veja antes o que pode tirar você da disputa, com a página.
 </p>
 
 <p align="center">
+  <a href="https://beatrizalmeidaf.github.io/papero-licita/"><b>Consultar um CNPJ</b></a>
+  &nbsp;·&nbsp;
   <a href="https://beatrizalmeidaf.github.io/papero-licita/hoje/"><b>▶ Abrir o painel de exemplo</b></a>
   &nbsp;·&nbsp;
   <a href="https://beatrizalmeidaf.github.io/papero-licita/exemplos/"><b>7 licitações analisadas</b></a>
@@ -37,16 +39,17 @@
 
 <p align="center">
   <a href="https://beatrizalmeidaf.github.io/papero-licita/hoje/">
-    <img src="docs/video/painel.gif" alt="Demonstração: a tela Hoje, os contratos, a conta do reajuste com o ofício, o radar, as licitações e o trecho do edital marcado na página" width="880">
+    <img src="docs/video/painel.gif" alt="Demonstração: contratos que fizeram um ano, a conta do reajuste e o ofício, dois valores diferentes no mesmo edital, a soma dos atestados e o que falta antes da disputa" width="880">
   </a>
   <br>
-  <sub>Empresa inventada, com 20 contratos reais de fornecedores diferentes. Clique para abrir o painel ou <a href="docs/video/video.mp4">veja o vídeo</a> (51 s, sem som).</sub>
+  <sub>Empresa inventada, com 20 contratos reais de fornecedores diferentes. Clique para abrir o painel ou <a href="docs/video/video.mp4">veja o vídeo</a> (43 s, sem som).</sub>
 </p>
 
 | | |
 |---|---|
 | **Hoje** | Uma lista por data: certidão que vence, sessão, contrato que acaba, reajuste a conferir. Também por e-mail e na sua agenda. |
 | **Contratos** | Vêm do PNCP pelo CNPJ, com filiais e aditivos. Do contrato assinado, o programa lê índice, data-base, garantia e pagamento, com a página. |
+| **Vale disputar?** | Um sinal por licitação, que cruza o edital com seus atestados e certidões e lista o que resolver antes. Não diz se a empresa está habilitada. |
 | **Reajuste** | Percentual e valor pelo IPCA, INPC, IGP-M, IGP-DI ou IPCA-E, com índices do Banco Central, e o ofício ao órgão já escrito. |
 | **Licitações abertas** | As do seu ramo com proposta em aberto no PNCP, achadas pelo objeto e pelos itens, com destaque para o órgão que já é cliente e para as parecidas com seus contratos. As novas chegam por e-mail. |
 | **Radar** | Contratos do seu ramo, hoje com outras empresas, que acabam nos próximos 8 meses, e se o órgão já pôs a compra no plano anual dele. |

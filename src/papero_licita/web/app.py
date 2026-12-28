@@ -94,7 +94,7 @@ def criar_app(cfg: Config) -> FastAPI:
         if host not in permitidos:
             r = JSONResponse({"detail": "endereço desconhecido"}, 403)
         # cabeçalho próprio: outro site não consegue mandar sem a nossa permissão
-        elif req.method not in ("GET", "HEAD") and req.url.path != "/api/pagamento" and not req.url.path.startswith("/api/v1/") and req.headers.get("x-papero") != "1":  # fmt: skip
+        elif req.method not in ("GET", "HEAD") and req.url.path not in ("/api/pagamento", "/api/zap/webhook") and not req.url.path.startswith("/api/v1/") and req.headers.get("x-papero") != "1":  # fmt: skip
             r = JSONResponse({"detail": "pedido recusado"}, 403)
         else:
             r = await seguir(req)
@@ -146,6 +146,7 @@ def criar_app(cfg: Config) -> FastAPI:
         return {
             "local": cfg.local,
             "contato": cfg.contato, "responsavel": cfg.responsavel, "exemplos": [{"id": a["id"], "nome": a["nome"], **json.loads(a["resumo"])} for a in prontos],
+            "fale": bool(cfg.contato), "whatsapp": cfg.whatsapp, "raiox": bool(vigia.indice),
             "llm": bool(cfg.llm), "ocr": com_ocr, "max_mb": cfg.max_pacote // 1_000_000, "portal": bool(cfg.portal),
             "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "cnpjs": p.cnpjs, "pessoas": p.pessoas, "api": p.api, "aberto": bool(p.link), "llm": bool(cfg.llm and p.llm)} for k, p in cfg.planos.items()},
             "usuario": {"email": u["meu_email"], "dono": u["email"], "membro": u["membro"], "papel": u["papel"], "todas": u["so"] is None, "assinante": bool(u["assinatura"]), **banco.uso(u)} if u else None,
@@ -325,20 +326,15 @@ def criar_app(cfg: Config) -> FastAPI:
         if not x or not emp:
             return prazo
         ps, ats = gestao.papeis(emp), gestao.atestados(emp)
-        cruz = None
-        arq = fila.pasta(a["id"]) / "relatorio.json"
-        if a["estado"] == "pronta" and ats and arq.exists():
-            rel = json.loads(arq.read_text(encoding="utf-8"))
-            pede = [q["fonte"]["trecho"] for q in (rel.get("atestado") or {}).get("quantidades", [])]
-            do_que = (rel.get("contratacao") or {}).get("objeto") or str(((rel.get("fatos") or {}).get("objeto") or {}).get("valor") or a["nome"])
-            cruz = empresa.atestados.cruzar(rel.get("atestado"), do_que, ats, empresa.hoje(), vigia.indice.peso() if vigia.indice else lambda k: 1.0, pede)
-            nomes = {x["id"]: x for x in ats}
+        if cruz := vigia.cruzar_atestados(a, ats):
+            cruz, nomes = dict(cruz), {x["id"]: x for x in ats}
             cruz["outros"] = [{k: x[k] for k in ("id", "orgao", "objeto", "inicio", "fim", "quantidades", "arquivo")} for x in ats if x["id"] not in {y["id"] for y in cruz["lista"]}][:200]
             cruz["lista"] = [{**x, **{k: nomes[x["id"]][k] for k in ("orgao", "objeto", "inicio", "fim", "quantidades", "arquivo")}} for x in cruz["lista"]]
         cruzado = empresa.gestao.cruzar(x["tipos"], ps, empresa.gestao.dia(x["sessao"]), empresa.hoje()) if ps else {}
         if cruz and any(a["nivel"] == "parece" for a in cruz["lista"]) and "atestado" in x["tipos"]:
             cruzado["atestado"] = {"situacao": "confira", "validade": None, "nome": "", "direto": False}
-        return {**prazo, "tem_atestados": len(ats), "atestados": cruz, "mesa": {k: x[k] for k in ("decisao", "responsavel", "nota", "acompanha", "conferida", "pncp")},
+        x["cruzado"] = cruzado
+        return {**prazo, "sinal": vigia.sinal(x, ps, ats) if x["decisao"] != "nao" else None, "tem_atestados": len(ats), "atestados": cruz, "mesa": {k: x[k] for k in ("decisao", "responsavel", "nota", "acompanha", "conferida", "pncp")},
                 "cruzado": cruzado}  # fmt: skip
 
     @app.delete("/api/analises/{i}")

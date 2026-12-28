@@ -152,8 +152,8 @@ def rotas(app, metodos):
                 yield m, r.path
 
 
-ABERTAS_A_TODOS = {"/api/codigo", "/api/entrar", "/api/pagamento", "/api/sair", "/api/conta"}
-SO_DELE = {"/api/avisos", "/api/avisos/lidos", "/api/agenda", "/api/analises/{i}/email", "/api/equipe/aceitar"}
+ABERTAS_A_TODOS = {"/api/interesse", "/api/zap/webhook", "/api/codigo", "/api/entrar", "/api/pagamento", "/api/sair", "/api/conta"}
+SO_DELE = {"/api/zap", "/api/avisos", "/api/avisos/lidos", "/api/agenda", "/api/analises/{i}/email", "/api/equipe/aceitar"}
 
 
 def test_quem_so_ve_nao_muda_nada_em_rota_nenhuma(cheio, monkeypatch):
