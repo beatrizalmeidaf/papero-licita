@@ -90,7 +90,9 @@ class Indice:
         self._peso = None
         b = sqlite3.connect(self.arquivo, timeout=60)
         b.execute("pragma journal_mode=wal")
-        b.executescript(ESQUEMA)
+        from .abertas import ESQUEMA as ABERTAS  # ela usa este módulo
+
+        b.executescript(ESQUEMA + ABERTAS)
         b.close()
 
     @contextmanager

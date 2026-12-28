@@ -6,6 +6,7 @@ python implantacao/demo.py DESTINO PACOTE_DO_PNCP [PACOTE_DO_PNCP ...]
 import html
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -18,6 +19,7 @@ from pathlib import Path
 from papero_licita.relatorio_pdf import pdf
 from papero_licita.web.config import _planos
 from papero_licita.web.fila import resumir, titulo
+from recorte import recortar
 
 AQUI = Path(__file__).resolve().parent
 TELAS = AQUI.parent / "src" / "papero_licita" / "web" / "telas"
@@ -85,13 +87,14 @@ ATESTADOS = [
     ("Execução de pavimentação asfáltica, terraplanagem e drenagem de vias urbanas", "Município de Exemplo do Norte", -1100, -500, [(18000, "m²")], True),
     ("Serviços de portaria e controle de acesso", "Universidade de Exemplo", -1090, -5, [(65, "postos")], False),
 ]
-AVISO = "Painel de exemplo. Os contratos são reais, publicados no PNCP, mas de empresas diferentes, reunidos aqui numa empresa inventada. No radar e nos preços, os nomes dos fornecedores foram omitidos. As certidões, os atestados, os responsáveis e as datas das licitações também são inventados."
+AVISO = "Painel de exemplo. Os contratos são reais, publicados no PNCP, mas de empresas diferentes, reunidos aqui numa empresa inventada. No radar e nos preços, os nomes dos fornecedores foram omitidos. A busca funciona com as suas palavras, sobre um recorte do PNCP do dia indicado. As certidões, os atestados, os responsáveis e as datas das licitações também são inventados."
 
 
-def painel(saida: Path, exemplos: list[dict], dia: date) -> dict:
+def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
     """As respostas do painel, dadas pelo próprio servidor a uma conta de exemplo."""
     from fastapi.testclient import TestClient
 
+    from papero_licita import abertas
     from papero_licita.contratos import CAMPOS, Indice
     from papero_licita.web import empresa
     from papero_licita.web.app import criar_app
@@ -108,6 +111,11 @@ def painel(saida: Path, exemplos: list[dict], dia: date) -> dict:
         indice = Indice(Path(t) / "contratos.db")
         with indice.abre() as b:
             b.executemany(f"insert into contratos values({','.join('?' * len(CAMPOS))})", [[x["contrato"][k] for k in CAMPOS] for x in do_radar["contratos"]])
+            for tabela, colunas in (("abertas", abertas.CAMPOS), ("abertas_itens", None), ("voltas", None)):
+                with Indice(Path(real)).abre() as r:
+                    ls = [tuple(x) for x in r.execute(f"select {', '.join(colunas) if colunas else '*'} from {tabela}")]
+                if ls:
+                    b.executemany(f"insert into {tabela} values({','.join('?' * len(ls[0]))})", ls)
             b.executemany("insert into termos values(?,?,?)", [(x["contrato"]["controle"], json.dumps(x["termos"]), time.time()) for x in do_radar["contratos"]])
         app = criar_app(Config(Path(t), local=True, contratos=str(indice.arquivo)))
         with TestClient(app, base_url="http://127.0.0.1", headers={"X-Papero": "1"}) as c:
@@ -153,13 +161,15 @@ def painel(saida: Path, exemplos: list[dict], dia: date) -> dict:
 
             ver = lambda u: c.get("/api/" + u).raise_for_status().json()
             guarda("empresas", ver("empresas"))
+            g.campos("empresas", e, radar=json.dumps(do_radar["busca"], ensure_ascii=False))
             guarda("painel", ver(f"painel/{e}"))
             guarda("contratos", ver(f"empresas/{e}/contratos"))
-            g.campos("empresas", e, radar=json.dumps(do_radar["busca"], ensure_ascii=False))
+            clientes = sorted({x["base"]["orgao_cnpj"] for x in reais if x["base"].get("orgao_cnpj")})
+            guarda("abertas", {**ver(f"empresas/{e}/abertas"), "clientes": clientes})
             # plano anual e preços: lidos do PNCP uma vez e guardados, para a página não depender da rede
             mercado = json.loads((AQUI / "mercado_exemplo.json").read_text(encoding="utf-8"))
             r = ver(f"empresas/{e}/radar")
-            guarda("radar", {**r, "conferindo": False, "itens": [{**x, "plano": mercado["planos"].get(x["controle"])} for x in r["itens"]]})
+            guarda("radar", {**r, "clientes": clientes, "conferindo": False, "itens": [{**x, "plano": mercado["planos"].get(x["controle"])} for x in r["itens"]]})
             for n, x in enumerate(mercado["precos"].values()):
                 guarda(f"precos-{n}" if n else "precos", x)
             guarda("atestados", ver(f"empresas/{e}/atestados"))
@@ -194,9 +204,11 @@ def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
         exemplos = list(varios.map(lambda x: exemplo(Path(x[1]), x[0], saida / "dados" / x[0]), zip(ids, pacotes)))
     eu = {
         "local": False, "contato": "", "responsavel": "", "exemplos": exemplos, "llm": True, "ocr": 400, "max_mb": 200, "portal": False, "usuario": None,
-        "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "cnpjs": p.cnpjs, "pessoas": p.pessoas, "aberto": False, "llm": p.llm} for k, p in _planos().items()},
+        "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "cnpjs": p.cnpjs, "pessoas": p.pessoas, "api": p.api, "aberto": False, "llm": p.llm} for k, p in _planos().items()},
     }  # fmt: skip
-    extra = painel(saida / "dados" / "painel", exemplos, date.today())
+    real = os.environ.get("PAPERO_INDICE") or sys.exit("diga em PAPERO_INDICE onde está o índice do PNCP")
+    recortar(real, saida / "dados" / "busca", date.today())
+    extra = painel(saida / "dados" / "painel", exemplos, date.today(), real)
     contratos = extra.pop("contratos")
     eu |= extra
     for e in exemplos:
@@ -240,11 +252,14 @@ def main(destino: str, *pacotes: str, base: str = "/papero-licita") -> None:
         pag = trocar(pag, f'"/{a}"', f'"{base}/{a}"')
     pag = trocar(pag, f'<script src="{base}/empresa.js">', f'<script src="{base}/demo.js"></script>\n<script src="{base}/empresa.js">')  # fmt: skip
     pag = trocar(pag, '<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">')
-    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "exemplos", "comparativo", "entrar", "hoje", "licitacoes", "radar", "contratos", "documentos", "atestados", "precos", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
+    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "exemplos", "comparativo", "entrar", "hoje", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "precos", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
         (saida / r).parent.mkdir(parents=True, exist_ok=True)
         (saida / r).write_text(pag, encoding="utf-8")
     for f in (AQUI.parent / "docs" / "video").glob("video.*"):
         shutil.copy(f, saida / f.name)
+    if revisao := os.environ.get("PAPERO_REVISAO"):  # página do especialista, feita por benchmark/revisao.py
+        (saida / "revisao").mkdir()
+        shutil.copy(revisao, saida / "revisao" / "index.html")
     (saida / ".nojekyll").touch()
     print(sum(1 for _ in saida.rglob("*.webp")), "páginas,", sum(f.stat().st_size for f in saida.rglob("*") if f.is_file()) // 1000, "kB em", saida)
 

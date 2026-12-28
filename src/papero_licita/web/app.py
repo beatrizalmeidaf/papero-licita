@@ -94,7 +94,7 @@ def criar_app(cfg: Config) -> FastAPI:
         if host not in permitidos:
             r = JSONResponse({"detail": "endereço desconhecido"}, 403)
         # cabeçalho próprio: outro site não consegue mandar sem a nossa permissão
-        elif req.method not in ("GET", "HEAD") and req.url.path != "/api/pagamento" and req.headers.get("x-papero") != "1":  # fmt: skip
+        elif req.method not in ("GET", "HEAD") and req.url.path != "/api/pagamento" and not req.url.path.startswith("/api/v1/") and req.headers.get("x-papero") != "1":  # fmt: skip
             r = JSONResponse({"detail": "pedido recusado"}, 403)
         else:
             r = await seguir(req)
@@ -111,20 +111,23 @@ def criar_app(cfg: Config) -> FastAPI:
         u = banco.usuario_local() if cfg.local else banco.usuario(s) if s else None
         return gestao.como_conta(u) if u else None
 
-    def pessoa(u: dict | None = Depends(quem)) -> dict:
+    def pessoa(req: Request, u: dict | None = Depends(quem)) -> dict:
+        """Toda rota da conta passa por aqui: quem só vê não muda nada, nem numa rota que ainda vai ser escrita."""
         if not u:
             raise HTTPException(401, "entre na sua conta")
+        if u["papel"] == "ve" and req.method not in ("GET", "HEAD") and not empresa.LIVRES.match(req.url.path):
+            raise HTTPException(403, "seu acesso é só para ver; peça a quem administra a conta")
         return u
 
     def minha(i: str, u: dict = Depends(pessoa)) -> dict:
         a = banco.analise(i)
-        if not a or a["usuario"] != u["id"]:
+        if not gestao.pode_ver(a, u):
             raise HTTPException(404, "análise não encontrada")
         return a
 
     def visivel(i: str, u: dict | None = Depends(quem)) -> dict:
         a = banco.analise(i)
-        if not a or not (i in exemplos or (u and a["usuario"] == u["id"])):
+        if not a or not (i in exemplos or (u and gestao.pode_ver(a, u))):
             raise HTTPException(404, "análise não encontrada")
         return a
 
@@ -134,7 +137,7 @@ def criar_app(cfg: Config) -> FastAPI:
 
     gestao, vigia = empresa.ligar(app, cfg, banco, fila, pessoa, freia)
     app.state.gestao, app.state.vigia = gestao, vigia
-    app.state.quem_e = lambda req: pessoa(quem(req))
+    app.state.quem_e = lambda req: pessoa(req, quem(req))
 
     # --- conta
     @app.get("/api/eu")
@@ -144,8 +147,8 @@ def criar_app(cfg: Config) -> FastAPI:
             "local": cfg.local,
             "contato": cfg.contato, "responsavel": cfg.responsavel, "exemplos": [{"id": a["id"], "nome": a["nome"], **json.loads(a["resumo"])} for a in prontos],
             "llm": bool(cfg.llm), "ocr": com_ocr, "max_mb": cfg.max_pacote // 1_000_000, "portal": bool(cfg.portal),
-            "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "cnpjs": p.cnpjs, "pessoas": p.pessoas, "aberto": bool(p.link), "llm": bool(cfg.llm and p.llm)} for k, p in cfg.planos.items()},
-            "usuario": {"email": u["meu_email"], "dono": u["email"], "membro": u["membro"], "assinante": bool(u["assinatura"]), **banco.uso(u)} if u else None,
+            "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "cnpjs": p.cnpjs, "pessoas": p.pessoas, "api": p.api, "aberto": bool(p.link), "llm": bool(cfg.llm and p.llm)} for k, p in cfg.planos.items()},
+            "usuario": {"email": u["meu_email"], "dono": u["email"], "membro": u["membro"], "papel": u["papel"], "todas": u["so"] is None, "assinante": bool(u["assinatura"]), **banco.uso(u)} if u else None,
         }  # fmt: skip
 
     @app.post("/api/codigo")
@@ -241,10 +244,13 @@ def criar_app(cfg: Config) -> FastAPI:
 
     @app.get("/api/analises")
     def lista(u: dict = Depends(pessoa)):
-        return [ficha(a) for a in banco.lista(u["id"])]
+        return [ficha(a) for a in banco.lista(u["id"]) if gestao.pode_ver(a, u)]
 
     @app.post("/api/analises")
-    def nova(u: dict = Depends(pessoa)):
+    def nova(u: dict = Depends(pessoa), d: dict = Body(default={})):
+        emp = d.get("empresa") if d.get("empresa") in {e["id"] for e in gestao.empresas(u["id"], u["so"])} else None
+        if u["so"] is not None and not emp:
+            raise HTTPException(400, "escolha a empresa desta licitação")
         freia(f"nova:{u['id']}", 60, 3600)
         s = banco.uso(u)
         if s["total"] is not None and s["usadas"] >= s["total"]:
@@ -253,12 +259,15 @@ def criar_app(cfg: Config) -> FastAPI:
             fila.remover(velha)
         i = banco.nova(u["id"], "Análise nova")
         (fila.pasta(i) / "pacote").mkdir(parents=True)
+        if emp:
+            with banco.abre() as b:
+                b.execute("insert or ignore into mesa(analise,empresa) values(?,?)", (i, emp))
         return {"id": i}
 
     @app.put("/api/analises/{i}/arquivos")
     async def enviar(req: Request, i: str):
         u = await run_in_threadpool(quem, req)
-        a = await run_in_threadpool(minha, i, await run_in_threadpool(pessoa, u))
+        a = await run_in_threadpool(minha, i, await run_in_threadpool(pessoa, req, u))
         if a["estado"] != "recebendo":
             raise HTTPException(409, "essa análise já começou")
         pacote = fila.pasta(i) / "pacote"
@@ -294,10 +303,11 @@ def criar_app(cfg: Config) -> FastAPI:
                 raise HTTPException(409, "essa análise já começou")
         except SemSaldo as e:
             raise HTTPException(402, "suas análises acabaram") from e
-        emp = d.get("empresa") if d.get("empresa") in {e["id"] for e in gestao.empresas(u["id"])} else None
+        emp = d.get("empresa") if d.get("empresa") in {e["id"] for e in gestao.empresas(u["id"], u["so"])} else None
         with banco.abre() as b:
             b.execute("insert or ignore into mesa(analise,empresa) values(?,?)", (a["id"], emp))
         fila.por(a["id"])
+        gestao.anotar(u["id"], u["meu_email"], "mandou analisar " + ("a licitação " + endereco.split("/editais/")[-1] if endereco else "um pacote de arquivos"), emp or "", f"/a/{a['id']}")
         return {"ok": True}
 
     @app.get("/api/analises/{i}")
@@ -332,15 +342,24 @@ def criar_app(cfg: Config) -> FastAPI:
                 "cruzado": cruzado}  # fmt: skip
 
     @app.delete("/api/analises/{i}")
-    def apagar(a: dict = Depends(minha)):
+    def apagar(a: dict = Depends(minha), u: dict = Depends(pessoa)):
+        with banco.abre() as b:
+            m = b.execute("select empresa from mesa where analise=?", (a["id"],)).fetchone()
         fila.remover(a["id"])
+        gestao.anotar(u["id"], u["meu_email"], "apagou a análise “" + empresa.gestao.encurtar(a["nome"], 90) + "”", m and m["empresa"] or "")
         return {"ok": True}
 
     @app.put("/api/analises/{i}/marcas")
-    def marcar(a: dict = Depends(minha), d: dict = Body()):
+    def marcar(a: dict = Depends(minha), u: dict = Depends(pessoa), d: dict = Body()):
         from ..habilitacao import TIPOS
 
-        banco.marcar(a["id"], {k: bool(v) for k, v in d.items() if k in TIPOS})
+        velho, novo = json.loads(a["marcas"]), {k: bool(v) for k, v in d.items() if k in TIPOS}
+        banco.marcar(a["id"], novo)
+        mudou = [("marcou " if novo.get(k) else "desmarcou ") + empresa.rotulo(k) for k in TIPOS if bool(velho.get(k)) != bool(novo.get(k))]
+        if mudou:
+            with banco.abre() as b:
+                m = b.execute("select empresa from mesa where analise=?", (a["id"],)).fetchone()
+            gestao.anotar(u["id"], u["meu_email"], f"licitação “{empresa.gestao.encurtar(a['nome'], 80)}”: " + ", ".join(mudou[:8]), m and m["empresa"] or "", f"/a/{a['id']}")
         return {"ok": True}
 
     def _relatorio(a: dict) -> Path:

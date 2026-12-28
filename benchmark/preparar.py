@@ -4,6 +4,7 @@ python preparar.py dados/pncp CACHE
 """
 
 import pickle
+import shutil
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -15,6 +16,7 @@ def ler(par):
     origem, destino = par
     with open(destino / f"{origem.name}.pkl", "wb") as f:
         pickle.dump(abrir(origem, processos=1), f)
+    shutil.copy(origem / "processo.json", destino / f"{origem.name}.json")  # o que o PNCP diz, para os alertas
     return origem.name
 
 

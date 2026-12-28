@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -12,16 +13,17 @@ import threading
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import requests
 from fastapi import Body, Depends, HTTPException, Request, Response
 
-from .. import atestados, gestao, ocr, pca, pncp, precos, radar, reajuste
+from .. import abertas, atestados, gestao, ocr, pca, pncp, precos, radar, reajuste
+from ..assunto import trocas
 from ..contratos import CAMPOS, Indice, cnpj_valido, coletar
 from ..habilitacao import TIPOS
-from . import correio
+from . import correio, integra
 from .banco import BRASILIA, Banco, SemSaldo, email_valido
 from .config import Config
 from .fila import Fila, resumir, titulo
@@ -44,9 +46,19 @@ create table if not exists avisos(id integer primary key, conta integer not null
   enviado integer not null default 0, unique(conta, chave));
 create table if not exists resolvidos(conta integer not null references usuarios on delete cascade, chave text not null, quem text not null, quando real not null, primary key(conta, chave));
 create table if not exists equipe(conta integer not null references usuarios on delete cascade, email text not null, criado real not null, primary key(conta, email));
+create table if not exists historico(id integer primary key, conta integer not null references usuarios on delete cascade, quando real not null, quem text not null, empresa text not null default '', fez text not null, link text not null default '');
+create index if not exists historico_conta on historico(conta, id);
+create table if not exists vistas(empresa text not null references empresas on delete cascade, controle text not null, estado text not null, quem text not null default '', quando real not null, primary key(empresa, controle));
 """  # fmt: skip
-DECISOES = ("", "vamos", "talvez", "nao")
+NOME_DECISAO = {"": "sem decisão", "vamos": "vamos disputar", "talvez": "em estudo", "nao": "não vamos"}
+DECISOES = tuple(NOME_DECISAO)
+NOME_MESA = {"decisao": "decisão", "responsavel": "responsável", "nota": "anotação", "acompanha": "mudanças no PNCP"}
+NOME_AJUSTE = {"fim": "fim da vigência", "reajuste": "data-base do reajuste", "garantia_ate": "garantia até", "vigente": "em vigor", "responsavel": "responsável", "nota": "anotação"}
 AJUSTES = {"fim": "data", "reajuste": "data", "garantia_ate": "data", "vigente": "sim", "responsavel": "texto", "nota": "texto"}
+PAPEIS = {"admin": "Administra", "edita": "Edita", "ve": "Só vê"}
+# o que quem só vê pode mandar: sair, os próprios avisos, a própria saída da equipe
+LIVRES = re.compile(r"/api/(?:sair|avisos|avisos/lidos|agenda|analises/[\w-]+/email|equipe/aceitar|equipe/[^/]+@[^/]+)$")
+HISTORICO_DIAS = 730
 MAX_LEITURAS = 150  # contratos em vigor lidos por empresa
 
 
@@ -76,16 +88,21 @@ class Gestao:
                     b.execute("alter table usuarios add column " + coluna)
             if "radar" not in {r["name"] for r in b.execute("pragma table_info(empresas)")}:
                 b.execute("alter table empresas add column radar text not null default '{}'")
+            for tabela, coluna in (("equipe", "papel text not null default 'edita'"), ("equipe", "empresas text not null default ''"), ("avisos", "empresa text not null default ''")):
+                if coluna.split()[0] not in {r["name"] for r in b.execute(f"pragma table_info({tabela})")}:
+                    b.execute(f"alter table {tabela} add column {coluna}")
 
     # --- quem é quem: o membro da equipe vê os dados da conta de quem o convidou
     def como_conta(self, u: dict) -> dict:
-        u = {**u, "meu_id": u["id"], "meu_email": u["email"], "membro": False}
+        """`papel`: o que a pessoa pode fazer. `so`: as únicas empresas que ela vê, ou None se vê todas."""
+        u = {**u, "meu_id": u["id"], "meu_email": u["email"], "membro": False, "papel": "dono", "so": None}
         if u.get("conta_de"):
             with self.banco.abre() as b:
                 d = b.execute("select * from usuarios where id=?", (u["conta_de"],)).fetchone()
-                ainda = d and b.execute("select 1 from equipe where conta=? and email=?", (d["id"], u["email"])).fetchone()
+                ainda = d and b.execute("select papel, empresas from equipe where conta=? and email=?", (d["id"], u["email"])).fetchone()
             if ainda:
-                return {**dict(d), "meu_id": u["id"], "meu_email": u["email"], "membro": True, "avisos": u["avisos"]}
+                return {**dict(d), "meu_id": u["id"], "meu_email": u["email"], "membro": True, "avisos": u["avisos"],
+                        "papel": ainda["papel"], "so": frozenset(json.loads(ainda["empresas"])) if ainda["empresas"] else None}
         return u
 
     def convites(self, email: str, uid: int) -> list[dict]:
@@ -95,14 +112,29 @@ class Gestao:
 
     def equipe(self, conta: int) -> list[dict]:
         with self.banco.abre() as b:
-            return [{"email": r["email"], "aceito": bool(r["conta_de"] == conta)} for r in b.execute(
-                "select e.email, m.conta_de from equipe e left join usuarios m on m.email=e.email where e.conta=? order by e.criado", (conta,))]  # fmt: skip
+            return [{"email": r["email"], "aceito": bool(r["conta_de"] == conta), "papel": r["papel"], "empresas": json.loads(r["empresas"] or "[]")} for r in b.execute(
+                "select e.email, e.papel, e.empresas, m.conta_de from equipe e left join usuarios m on m.email=e.email where e.conta=? order by e.criado", (conta,))]  # fmt: skip
 
-    def convidar(self, conta: int, email: str, limite: int) -> bool:
+    def convidar(self, conta: int, email: str, limite: int, papel: str = "edita", empresas: list[str] = ()) -> bool:
         with self.banco.abre() as b:
             if b.execute("select count(*) from equipe where conta=? and email<>?", (conta, email)).fetchone()[0] + 1 >= limite:
                 raise SemSaldo
-            return b.execute("insert or ignore into equipe values(?,?,?)", (conta, email, time.time())).rowcount > 0
+            return b.execute("insert or ignore into equipe(conta,email,criado,papel,empresas) values(?,?,?,?,?)", (conta, email, time.time(), papel, json.dumps(empresas) if empresas else "")).rowcount > 0
+
+    def mudar_papel(self, conta: int, email: str, papel: str, empresas: list[str]) -> bool:
+        with self.banco.abre() as b:
+            return b.execute("update equipe set papel=?, empresas=? where conta=? and email=?", (papel, json.dumps(empresas) if empresas else "", conta, email)).rowcount > 0
+
+    # --- quem fez o quê
+    def anotar(self, conta: int, quem: str, fez: str, empresa: str = "", link: str = "") -> None:
+        with self.banco.abre() as b:
+            b.execute("insert into historico(conta,quando,quem,empresa,fez,link) values(?,?,?,?,?,?)", (conta, time.time(), quem, empresa or "", fez[:400], link))
+
+    def historico(self, u: dict, link: str = "", antes: int = 0, n: int = 100) -> list[dict]:
+        with self.banco.abre() as b:
+            so = "" if u["so"] is None else f" and empresa in ({','.join('?' * len(u['so']))})"
+            return [dict(r) for r in b.execute(f"select id, quando, quem, empresa, fez, link from historico where conta=? and (?='' or link=?) and (?=0 or id<?){so} order by id desc limit ?",
+                                              (u["id"], link, link, antes, antes, *(u["so"] or ()), n))]  # fmt: skip
 
     def desligar(self, conta: int, email: str) -> None:
         with self.banco.abre() as b:
@@ -120,9 +152,19 @@ class Gestao:
             return True
 
     # --- empresas
-    def empresas(self, conta: int) -> list[dict]:
+    def empresas(self, conta: int, so: frozenset | None = None) -> list[dict]:
         with self.banco.abre() as b:
-            return [dict(r) for r in b.execute("select * from empresas where conta=? order by criado", (conta,))]
+            return [dict(r) for r in b.execute("select * from empresas where conta=? order by criado", (conta,)) if so is None or r["id"] in so]
+
+    def pode_ver(self, a: dict | None, u: dict) -> bool:
+        """A análise é da conta e de uma empresa que a pessoa vê. Sem empresa definida, só quem vê todas."""
+        if not a or a["usuario"] != u["id"]:
+            return False
+        if u["so"] is None:
+            return True
+        with self.banco.abre() as b:
+            r = b.execute("select coalesce((select empresa from mesa where analise=?), (select empresa from carteira where leitura=?)) e", (a["id"], a["id"])).fetchone()
+        return r["e"] in u["so"]
 
     def nova_empresa(self, conta: int, cnpj: str, nome: str, limite: int) -> str:
         with self.banco.abre() as b:
@@ -217,10 +259,10 @@ class Gestao:
             i["resolvido"] = i["chave"] in feitos
         return itens
 
-    def avisar(self, conta: int, chave: str, nivel: str, titulo: str, texto: str, link: str, enviado: bool = False) -> None:
+    def avisar(self, conta: int, chave: str, nivel: str, titulo: str, texto: str, link: str, enviado: bool = False, empresa: str = "") -> None:
         with self.banco.abre() as b:
-            b.execute("insert or ignore into avisos(conta,chave,criado,nivel,titulo,texto,link,enviado) values(?,?,?,?,?,?,?,?)",
-                      (conta, chave, time.time(), nivel, titulo[:300], texto[:1500], link, int(enviado)))  # fmt: skip
+            b.execute("insert or ignore into avisos(conta,chave,criado,nivel,titulo,texto,link,enviado,empresa) values(?,?,?,?,?,?,?,?,?)",
+                      (conta, chave, time.time(), nivel, titulo[:300], texto[:1500], link, int(enviado), empresa or ""))  # fmt: skip
 
     def avisar_da_agenda(self, conta: int, empresa: str, primeira: bool = False) -> None:
         """Cada prazo avisa uma vez por faixa (120, 60, 30 e 15 dias, por exemplo), não todo dia."""
@@ -228,12 +270,12 @@ class Gestao:
         de = next((e["nome"] + ": " for e in es if e["id"] == empresa), "") if len(es) > 1 else ""
         for i in self.agenda(conta, empresa):
             if i["faixa"] and not i["resolvido"]:
-                self.avisar(conta, f"{i['chave']}:{i['faixa']}", i["nivel"], de + i["titulo"], i["texto"], i["link"], enviado=primeira)
+                self.avisar(conta, f"{i['chave']}:{i['faixa']}", i["nivel"], de + i["titulo"], i["texto"], i["link"], enviado=primeira, empresa=empresa)
 
-    def novidades(self, conta: int) -> list[dict]:
-        """Só o que veio de fora: mudança em licitação ou contrato. Os prazos já estão na agenda."""
+    def novidades(self, conta: int, so: frozenset | None = None) -> list[dict]:
+        """Só o que veio de fora: licitação nova, mudança em licitação ou contrato. Os prazos já estão na agenda."""
         with self.banco.abre() as b:
-            return [dict(r) for r in b.execute("select id,criado,nivel,titulo,texto,link from avisos where conta=? and lido=0 and (chave like 'mudou:%' or chave like 'termo:%') order by criado desc limit 50", (conta,))]  # fmt: skip
+            return [dict(r) for r in b.execute("select id,criado,nivel,titulo,texto,link,empresa from avisos where conta=? and lido=0 and (chave like 'mudou:%' or chave like 'termo:%' or chave like 'novas:%' or chave like 'gancho:%') order by criado desc limit 50", (conta,)) if so is None or r["empresa"] in so]  # fmt: skip
 
 
 def data_da_disputa(resumo: dict, hoje_: date) -> tuple[str | None, str, str | None]:
@@ -285,13 +327,16 @@ class Vigia:
         self._nos_precos: set[str] = set()
         self._sem_preco: dict[str, tuple[float, int]] = {}  # buscas que terminaram com falha: não insiste a cada consulta da tela
         self._fim = threading.Event()
+        self._consulta = threading.Lock()  # contratos e licitações abertas dividem o mesmo limite de pedidos do PNCP
         self._em_curso: dict[str, dict] = {}
+        self.integra = integra.Integra(banco)
         self.planos_em: dict[str, float] = {}
 
     def comecar(self) -> None:
         threading.Thread(target=self._ronda, daemon=True).start()
         if self.indice and not self.cfg.local:
             threading.Thread(target=self._indexar, daemon=True).start()
+            threading.Thread(target=self._colher, daemon=True).start()
 
     def parar(self) -> None:
         self._fim.set()
@@ -334,7 +379,7 @@ class Vigia:
                             if t.get("sequencialTermoContrato") not in ja:
                                 texto = " ".join(str(t.get("informativoObservacao") or t.get("objetoTermoContrato") or "").split())[:400]
                                 self.g.avisar(e["conta"], f"termo:{c['id']}:{t.get('sequencialTermoContrato')}", "atento",
-                                              f"{t.get('tipoTermoContratoNome') or 'Termo novo'} no contrato com {c['orgao']}", texto, f"/contratos/{c['id']}")  # fmt: skip
+                                              f"{t.get('tipoTermoContratoNome') or 'Termo novo'} no contrato com {c['orgao']}", texto, f"/contratos/{c['id']}", empresa=empresa)  # fmt: skip
                     self.g.campos("carteira", c["id"], termos=json.dumps(ts, ensure_ascii=False), termos_em=quando)
                 self._em_curso[empresa] = {"feitos": n + 1, "total": len(cs)}
             # com falha, a ronda volta em 1 hora em vez de 20; o que já foi conferido vem do cache
@@ -443,7 +488,7 @@ class Vigia:
                 log.exception("releitura %s", i)
                 resumo = " Não consegui reler os arquivos: a análise que você vê é da versão anterior."
             marca = hashlib.sha256(json.dumps(depois, sort_keys=True).encode()).hexdigest()[:16]
-            self.g.avisar(a["usuario"], f"mudou:{i}:{marca}", "urgente", "Mudou: " + gestao.encurtar(a["nome"]), ". ".join(mudou) + "." + resumo, f"/a/{i}")
+            self.g.avisar(a["usuario"], f"mudou:{i}:{marca}", "urgente", "Mudou: " + gestao.encurtar(a["nome"]), ". ".join(mudou) + "." + resumo, f"/a/{i}", empresa=m["empresa"])
             self.g.campos("mesa", i, mudou=time.time())
         self.g.campos("mesa", i, foto=json.dumps(depois, ensure_ascii=False), conferida=time.time())
         return mudou
@@ -480,7 +525,7 @@ class Vigia:
 
     def _ronda(self) -> None:
         while not self._fim.is_set():
-            for passo in (self._licitacoes, self._empresas, self._emails, self.varrer_atestados):
+            for passo in (self._licitacoes, self._empresas, self._webhooks, self._emails, self.varrer_atestados):
                 if self._fim.is_set():
                     return
                 try:
@@ -531,6 +576,49 @@ class Vigia:
             if i not in self._em_curso:
                 self.por_empresa(i)
 
+    def _webhooks(self) -> None:
+        with self.banco.abre() as b:
+            b.execute("delete from historico where quando<?", (time.time() - HISTORICO_DIAS * 86400,))
+        if not self.cfg.local:
+            self.integra.entregar(self.cfg.url)
+
+    def _colher(self) -> None:
+        """A lista inteira das licitações abertas, de 4 em 4 horas; depois os itens das que chegaram e os avisos."""
+        while not self._fim.is_set():
+            comeco = time.monotonic()
+            try:
+                with self._consulta:
+                    abertas.coletar(self.indice, avisa=log.info, parar=self._fim)
+                self.avisar_abertas()
+                # os itens da primeira carga levam horas: avisa de novo a cada lote, sem segurar a próxima volta
+                while time.monotonic() - comeco < 4 * 3600 and not self._fim.is_set() and abertas.ler_itens(self.indice, 1500, log.info, parar=self._fim):
+                    self.avisar_abertas()
+            except Exception:
+                log.exception("licitações abertas")
+            self._fim.wait(max(600, 4 * 3600 - (time.monotonic() - comeco)))
+
+    def avisar_abertas(self) -> None:
+        """Um aviso por volta com as licitações novas de cada empresa. O que já estava aberto quando a busca foi salva
+        aparece na tela, mas não vira aviso."""
+        with self.banco.abre() as b:
+            es = [dict(r) for r in b.execute("select * from empresas")]
+        for e in es:
+            try:
+                busca = radar.limpar(json.loads(e["radar"]))
+                if not busca["palavras"]:
+                    continue
+                achados = abertas.procurar(self.indice, busca)
+                with self.banco.abre() as b:
+                    ja = {x[0] for x in b.execute("select controle from vistas where empresa=?", (e["id"],))}
+                    novos = [x for x in achados if x["controle"] not in ja]
+                    b.executemany("insert or ignore into vistas(empresa,controle,estado,quando) values(?,?,'avisada',?)", [(e["id"], x["controle"], time.time()) for x in novos])
+                if novos:
+                    nome = f"{e['nome']}: " if len([x for x in es if x["conta"] == e["conta"]]) > 1 else ""
+                    texto = "\n".join(f"{gestao.encurtar(x['objeto'])} ({x['orgao']}, {x['uf']}; propostas até {gestao.br(gestao.dia(x['fim']))})" for x in novos[:8]) + (f"\nE mais {len(novos) - 8}." if len(novos) > 8 else "")
+                    self.g.avisar(e["conta"], f"novas:{e['id']}:{int(time.time())}", "atento", nome + (f"{len(novos)} licitações novas do seu ramo" if len(novos) > 1 else "Licitação nova do seu ramo"), texto, "/abertas", empresa=e["id"])
+            except Exception:
+                log.exception("avisos de abertas %s", e["id"])
+
     def _emails(self) -> None:
         """Um resumo por dia, às 7h. Mudança em licitação sai na hora."""
         if self.cfg.local:
@@ -542,15 +630,19 @@ class Vigia:
             with self.banco.abre() as b:
                 dono = dict(b.execute("select * from usuarios where id=?", (conta,)).fetchone())
                 novos = [dict(r) for r in b.execute("select * from avisos where conta=? and enviado=0 order by nivel<>'urgente', criado", (conta,))]
-                para = [r["email"] for r in b.execute("select email from usuarios where avisos=1 and (id=? or (conta_de=? and email in (select email from equipe where conta=?)))", (conta, conta, conta))]
+                para = [(r["email"], json.loads(r["empresas"]) if r["empresas"] else None) for r in b.execute(
+                    "select u.email, e.empresas from usuarios u left join equipe e on e.conta=? and e.email=u.email and u.conta_de=e.conta where u.avisos=1 and (u.id=? or e.conta is not null)", (conta, conta))]  # fmt: skip
             ja = datetime.fromtimestamp(dono["resumo_em"], BRASILIA).date() == agora.date()
             if ja or not 7 <= agora.hour < 21:
                 novos = [n for n in novos if n["chave"].startswith("mudou:") and n["nivel"] == "urgente"]
             if not novos:
                 continue
-            for email in para:
+            for email, so in para:
+                meus = [n for n in novos if so is None or n["empresa"] in so]
+                if not meus:
+                    continue
                 try:
-                    correio.enviar_avisos(self.cfg, email, novos)
+                    correio.enviar_avisos(self.cfg, email, meus)
                 except OSError:
                     log.exception("e-mail de avisos")
                     return  # tenta de novo na próxima ronda
@@ -561,20 +653,20 @@ class Vigia:
 
     def _indexar(self) -> None:
         """Primeiro o que é de hoje, depois o passado, devagar. O que falhar volta na próxima volta."""
-        from datetime import timedelta
-
         calado = lambda t: log.info(t)
         while not self._fim.is_set():
             try:
                 h = hoje()
                 for modo in ("contratos", "contratos/atualizacao"):
-                    coletar(self.indice, h - timedelta(days=4), h, modo, avisa=calado)
+                    with self._consulta:
+                        coletar(self.indice, h - timedelta(days=4), h, modo, avisa=calado)
                 desde = date.fromisoformat(self.cfg.contratos_desde)
                 d = h - timedelta(days=5)
                 volta = time.monotonic()
                 while d >= desde and not self._fim.is_set() and time.monotonic() - volta < 6 * 3600:
                     if not self.indice.lido("contratos", d.isoformat()):
-                        coletar(self.indice, d, d, avisa=calado)
+                        with self._consulta:
+                            coletar(self.indice, d, d, avisa=calado)
                     d -= timedelta(days=1)
             except Exception:
                 log.exception("índice")
@@ -618,7 +710,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         return 10**6 if u["plano"] == "local" else getattr(plano(u), campo)
 
     def minha_empresa(empresa: str, u: dict = Depends(pessoa)) -> dict:
-        e = next((e for e in g.empresas(u["id"]) if e["id"] == empresa), None)
+        e = next((e for e in g.empresas(u["id"], u["so"]) if e["id"] == empresa), None)
         if not e:
             raise HTTPException(404, "empresa não encontrada")
         return e
@@ -627,14 +719,35 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         assert tabela in ("carteira", "papeis", "atestados")
         with banco.abre() as b:
             r = b.execute(f"select t.* from {tabela} t join empresas e on e.id=t.empresa where t.id=? and e.conta=?", (i, u["id"])).fetchone()
-        if not r:
+        if not r or u["so"] is not None and r["empresa"] not in u["so"]:
             raise HTTPException(404, "não encontrado")
         return dict(r)
+
+    def analise_minha(i: str, u: dict) -> dict:
+        a = banco.analise(i)
+        if not g.pode_ver(a, u):
+            raise HTTPException(404, "análise não encontrada")
+        return a
 
     def so_dono(u: dict = Depends(pessoa)) -> dict:
         if u["membro"]:
             raise HTTPException(403, "só quem criou a conta pode fazer isso")
         return u
+
+    def quem_administra(u: dict = Depends(pessoa)) -> dict:
+        if u["papel"] not in ("dono", "admin"):
+            raise HTTPException(403, "só quem administra a conta pode fazer isso")
+        return u
+
+    def fez(u: dict, o_que: str, empresa: str = "", link: str = "") -> None:
+        g.anotar(u["id"], u["meu_email"], o_que, empresa, link)
+
+    def aspas(v, n: int = 90) -> str:
+        return "“" + gestao.encurtar(str(v or ""), n) + "”"
+
+    def nome_contrato(r: dict) -> str:
+        x = json.loads(r["base"])
+        return f"contrato {x.get('numero') or ''} com {x.get('orgao') or 'órgão não informado'}".replace("  ", " ")
 
     def uma_data(v) -> str | None:
         if v in (None, ""):
@@ -649,11 +762,13 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
 
     @app.get("/api/empresas")
     def empresas(u: dict = Depends(pessoa)):
-        return [ficha_empresa(e) for e in g.empresas(u["id"])]
+        return [ficha_empresa(e) for e in g.empresas(u["id"], u["so"])]
 
     @app.post("/api/empresas")
     def nova_empresa(u: dict = Depends(pessoa), d: dict = Body()):
         freia(f"empresa:{u['id']}", 40, 3600)
+        if u["so"] is not None:
+            raise HTTPException(403, "seu acesso é só a algumas empresas; peça a quem administra a conta para adicionar outra")
         n = cnpj_valido(str(d.get("cnpj") or ""))
         if not n:
             raise HTTPException(400, "confira o CNPJ: os dígitos não batem")
@@ -666,14 +781,16 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         except SemSaldo as e:
             raise HTTPException(402, "seu plano não permite mais empresas") from e
         g.guardar_contratos(i, achados)
+        fez(u, f"adicionou a empresa {nome}", i)
         v.por_empresa(i, primeira=True)
         return {"id": i, "contratos": len(achados)}
 
     @app.delete("/api/empresas/{empresa}")
-    def apagar_empresa(e: dict = Depends(minha_empresa), u: dict = Depends(so_dono)):
+    def apagar_empresa(e: dict = Depends(minha_empresa), u: dict = Depends(quem_administra)):
         for a in g.apagar_empresa(e["id"]):
             fila.remover(a)
         v.apagar_pdfs([e["id"]])
+        fez(u, f"tirou a empresa {e['nome']} do painel", e["id"])
         return {"ok": True}
 
     @app.post("/api/empresas/{empresa}/atualizar")
@@ -686,15 +803,27 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
     def enxuto(c: dict) -> dict:
         return {k: c[k] for k in ("id", "orgao", "unidade", "municipio", "uf", "objeto", "numero", "tipo", "categoria", "valor", "inicio", "assinatura", "cnpj", "s", "ajustes", "dados", "leitura", "fora", "manual", "eh_contrato", "pncp", "termos_em")} | {"n_termos": len(c["termos"] or [])}  # fmt: skip
 
+    def n_abertas(e: dict) -> int | None:
+        """Quantas licitações abertas a busca da empresa acha agora. None se ela ainda não disse o que vende."""
+        busca = radar.limpar(json.loads(e["radar"]))
+        if not v.indice or not busca["palavras"]:
+            return None
+        nao = {r["controle"] for r in vistas(e["id"]) if r["estado"] == "nao"}
+        return sum(x["controle"] not in nao for x in abertas.procurar(v.indice, busca))
+
+    def vistas(empresa: str) -> list:
+        with banco.abre() as b:
+            return b.execute("select * from vistas where empresa=?", (empresa,)).fetchall()
+
     @app.get("/api/painel/{empresa}")
     def painel(e: dict = Depends(minha_empresa), u: dict = Depends(pessoa)):
         ficha = ficha_empresa(e)  # antes dos contratos: se a conferência acabar no meio, a tela pergunta de novo
         cs = [c for c in g.contratos(e["id"]) if not c["fora"]]
         viv = [c for c in cs if c["s"]["estado"] == "vigente" and c["eh_contrato"]]
         papeis = g.papeis(e["id"])
-        lic = [x for x in g.licitacoes(u["id"], e["id"], papeis) if x["decisao"] != "nao" and x["sessao"] and x["sessao"] >= hoje().isoformat()]
+        lic = [x for x in g.licitacoes(u["id"], e["id"], papeis) if (u["so"] is None or x["empresa"]) and x["decisao"] != "nao" and x["sessao"] and x["sessao"] >= hoje().isoformat()]
         return {
-            "empresa": ficha, "agenda": g.agenda(u["id"], e["id"]), "novidades": g.novidades(u["id"]),
+            "empresa": ficha, "agenda": g.agenda(u["id"], e["id"]), "novidades": g.novidades(u["id"], u["so"]), "abertas": n_abertas(e),
             "vigentes": len(viv), "valor": sum(c["valor"] or 0 for c in viv), "sem_conferir": sum(c["termos"] is None and not c["manual"] and c["eh_contrato"] and c["s"]["estado"] in ("vigente", "a_iniciar", "incerto") for c in cs), "lidos": sum(bool(c["dados"]) for c in viv),
             "em_disputa": len(lic), "papeis": len(papeis), "cobertura": v.indice.cobertura() if v.indice else None, "hoje": hoje().isoformat(),
         }  # fmt: skip
@@ -705,7 +834,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         return {"contratos": [enxuto(c) for c in g.contratos(e["id"])], "cobertura": v.indice.cobertura() if v.indice else None, "empresa": ficha}
 
     @app.post("/api/empresas/{empresa}/contratos")
-    def contrato_manual(e: dict = Depends(minha_empresa), d: dict = Body()):
+    def contrato_manual(e: dict = Depends(minha_empresa), u: dict = Depends(pessoa), d: dict = Body()):
         """Contrato que não está no PNCP ou no período do índice."""
         orgao = " ".join(str(d.get("orgao") or "").split())[:160]
         fim = uma_data(d.get("fim"))
@@ -719,6 +848,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         base |= {"controle": "manual:" + secrets.token_urlsafe(9), "cnpj": e["cnpj"], "orgao": orgao, "unidade": "", "objeto": str(d.get("objeto") or "")[:500], "numero": str(d.get("numero") or "")[:60],
                  "tipo": "Contrato", "valor": valor, "inicio": uma_data(d.get("inicio")), "assinatura": uma_data(d.get("inicio")), "fim": fim}  # fmt: skip
         g.guardar_contratos(e["id"], [base])
+        fez(u, f"cadastrou à mão um contrato com {orgao}, até {gestao.br(gestao.dia(fim))}", e["id"])
         return {"ok": True}
 
     @app.get("/api/contratos/{i}")
@@ -735,7 +865,8 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
     @app.put("/api/contratos/{i}")
     def ajustar(i: str, u: dict = Depends(pessoa), d: dict = Body()):
         r = meu("carteira", i, u)
-        aj = json.loads(r["ajustes"])
+        velho = json.loads(r["ajustes"])
+        aj = dict(velho)
         for k, tipo in AJUSTES.items():
             if k in d:
                 aj[k] = uma_data(d[k]) if tipo == "data" else bool(d[k]) if tipo == "sim" else " ".join(str(d[k] or "").split())[:300]
@@ -744,6 +875,12 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         if "fora" in d:
             campos["fora"] = int(bool(d["fora"]))
         g.campos("carteira", i, **campos)
+        mostra = lambda k, x: "vazio" if not x else gestao.br(gestao.dia(x)) if AJUSTES[k] == "data" else "sim" if x is True else aspas(x, 80)
+        mudou = [f"{NOME_AJUSTE[k]}: {mostra(k, velho.get(k))} → {mostra(k, aj.get(k))}" for k in AJUSTES if velho.get(k) != aj.get(k)]
+        if campos.get("fora", r["fora"]) != r["fora"]:
+            mudou.append("ocultou da lista" if campos["fora"] else "voltou a mostrar")
+        if mudou:
+            fez(u, f"{nome_contrato(r)}: " + "; ".join(mudou), r["empresa"], f"/contratos/{i}")
         return {"ok": True}
 
     @app.post("/api/contratos/{i}/ler")
@@ -756,6 +893,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
                 return {"ok": True}
             fila.remover(r["leitura"])
             g.campos("carteira", i, leitura="")
+        fez(u, f"{nome_contrato(r)}: pediu a leitura do contrato assinado", r["empresa"], f"/contratos/{i}")
         v.ja.submit(v.ler_contrato, i, u["id"])
         return {"ok": True}
 
@@ -820,14 +958,18 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             v.planos_em[e["id"]] = time.time()
             v.conferir_radar(e["id"], falta, sem)
         campos = ("controle", "orgao", "unidade", "municipio", "uf", "objeto", "nome", "valor", "inicio", "fim", "dias", "conferido", "conferir", "aditivos", "achou", "mais")
-        return {**out, "total": len(itens), "conferindo": e["id"] in v._no_radar,
+        return {**out, "total": len(itens), "conferindo": e["id"] in v._no_radar, "trocas": faltou(busca, itens, "select distinct objeto from contratos where fim between ? and ?", ((dia + timedelta(radar.DE)).isoformat(), (dia + timedelta(radar.ATE)).isoformat())),
                 "itens": [{**{k: c[k] for k in campos}, "cliente": c["orgao_cnpj"] in clientes, "segue": c["controle"] in segue, "plano": planos.get(chave.get(c["controle"])), "pncp": link_pncp(c["controle"])} for c in itens[:200]]}  # fmt: skip
 
     @app.put("/api/empresas/{empresa}/radar")
-    def mudar_radar(e: dict = Depends(minha_empresa), d: dict = Body()):
+    def mudar_radar(e: dict = Depends(minha_empresa), u: dict = Depends(pessoa), d: dict = Body()):
         r = g.radar(e["id"])
         if "palavras" in d:
             r |= radar.limpar(d)
+            fez(u, "mudou a busca do ramo para " + aspas(", ".join(r["palavras"])) + (" em " + ", ".join(r["ufs"]) if r["ufs"] else ""), e["id"], "/abertas")
+            if v.indice:  # o que já está aberto aparece na tela; aviso, só do que chegar depois
+                with banco.abre() as b:
+                    b.executemany("insert or ignore into vistas(empresa,controle,estado,quando) values(?,?,'avisada',?)", [(e["id"], x["controle"], time.time()) for x in abertas.procurar(v.indice, radar.limpar(r))])
         if c := str(d.get("seguir") or ""):
             r["segue"] = [x for x in r.get("segue") or [] if x["controle"] != c]
             if d.get("sim"):
@@ -838,7 +980,58 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
                     raise HTTPException(409, "limite de 100 contratos no radar")
                 x = radar.com_termos(x, v.indice.termos_guardados([c], 1e9).get(c), hoje()) or x
                 r["segue"].append({k: x[k] for k in ("controle", "orgao", "objeto", "fim")})
+                fez(u, f"passou a acompanhar no radar o contrato de {x['orgao']}", e["id"], "/radar")
+            else:
+                fez(u, "deixou de acompanhar um contrato no radar", e["id"], "/radar")
         g.campos("empresas", e["id"], radar=json.dumps(r, ensure_ascii=False))
+        return {"ok": True}
+
+    def faltou(busca: dict, achados: list[dict], sql: str, args: tuple) -> dict:
+        """Palavras parecidas para as frases que não acharam nada."""
+        frases = [p for p in busca["palavras"] if not any(p in x["achou"] for x in achados)]
+        if not frases or not v.indice:
+            return {}
+        with v.indice.abre() as b:
+            return trocas([r[0] or "" for r in b.execute(sql, args)], frases)
+
+    # --- licitações abertas
+    def achar_abertas(e: dict, u: dict) -> tuple[dict, list[dict]]:
+        busca = radar.limpar(g.radar(e["id"]))
+        achados = abertas.procurar(v.indice, busca) if v.indice else []
+        achados = abertas.com_carteira(achados, [c for c in g.contratos(e["id"]) if c["eh_contrato"]], v.indice.peso()) if achados else []
+        nao = {r["controle"]: r["quem"] for r in vistas(e["id"]) if r["estado"] == "nao"}
+        with banco.abre() as b:
+            mesa = {}
+            for r in b.execute("select a.id, a.endereco, m.empresa, m.decisao from analises a left join mesa m on m.analise=a.id where a.usuario=? and a.estado in ('fila','lendo','pronta') and a.endereco like 'http%'", (u["id"],)):
+                if r["empresa"] in (e["id"], None) and (u["so"] is None or r["empresa"]):
+                    mesa[pncp.identificar(r["endereco"])] = (r["id"], r["decisao"] or "")
+        for x in achados:
+            x["pncp"] = abertas.link(x["controle"])
+            x["analise"], x["decisao"] = mesa.get(pncp.identificar(x["pncp"]), ("", ""))
+            x["nao"], x["nao_quem"] = x["controle"] in nao, nao.get(x["controle"], "")
+            x["modalidade"] = abertas.MODALIDADES.get(x["modalidade"], "")
+        return busca, achados
+
+    @app.get("/api/empresas/{empresa}/abertas")
+    def ver_abertas(e: dict = Depends(minha_empresa), u: dict = Depends(pessoa)):
+        out = {"ufs": radar.UFS, "itens": [], "total": 0, "sugestoes": [], "cobertura": abertas.cobertura(v.indice) if v.indice else None}
+        busca, achados = achar_abertas(e, u)
+        out["busca"] = busca
+        if v.indice and not busca["palavras"]:
+            meus = [c for c in g.contratos(e["id"]) if c["eh_contrato"]]
+            return {**out, "sugestoes": radar.sugerir(v.indice, [c["objeto"] or "" for c in meus]), "minhas_ufs": sorted({c["uf"] for c in meus if c["uf"]})}
+        return {**out, "total": len(achados), "itens": achados[:600], "trocas": faltou(busca, achados, "select objeto from abertas where fim>?", (abertas.agora(),))}
+
+    @app.put("/api/empresas/{empresa}/abertas")
+    def descartar_aberta(e: dict = Depends(minha_empresa), u: dict = Depends(pessoa), d: dict = Body()):
+        c = str(d.get("controle") or "")
+        if not abertas.link(c):
+            raise HTTPException(400, "não reconheci essa licitação")
+        with banco.abre() as b:
+            b.execute("insert or replace into vistas values(?,?,?,?,?)", (e["id"], c, "nao" if d.get("nao") else "avisada", u["meu_email"], time.time()))
+        with v.indice.abre() if v.indice else contextlib.nullcontext() as b:
+            r = b and b.execute("select objeto from abertas where controle=?", (c,)).fetchone()
+        fez(u, ("tirou da lista" if d.get("nao") else "pôs de volta na lista") + f" a licitação aberta {c}" + (f" ({r['objeto'][:80].strip()})" if r and r["objeto"] else ""), e["id"], "/abertas")
         return {"ok": True}
 
     # --- preços
@@ -907,7 +1100,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         return {"atestados": ls, "unidades": list(atestados.UNIDADES), "pedir": pode[:200], "empresa": {"nome": e["nome"], "cnpj": e["cnpj"]}}
 
     @app.post("/api/empresas/{empresa}/atestados")
-    def novo_atestado(e: dict = Depends(minha_empresa), d: dict = Body()):
+    def novo_atestado(e: dict = Depends(minha_empresa), u: dict = Depends(pessoa), d: dict = Body()):
         dados = limpar_atestado(d)
         arq, i, contrato_ = str(d.get("arquivo") or ""), str(d.get("id") or ""), str(d.get("contrato") or "")
         if arq and (not re.fullmatch(rf"{re.escape(e['id'])}\.[\w-]{{16,24}}", arq) or not pdf_atestado(arq.replace(".", "-")).exists()):
@@ -916,6 +1109,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         igual = lambda a: (a["inicio"], a["fim"], sorted((q["unidade"], q["quanto"]) for q in a["quantidades"]))
         if (dados["quantidades"] or dados["inicio"]) and any(a["id"] != i and igual(a) == igual(dados) and atestados.parecenca(a["objeto"], dados["objeto"])[0] >= 0.5 for a in g.atestados(e["id"])):
             raise HTTPException(409, "este atestado já está na lista, com o mesmo período e as mesmas quantidades")
+        novo = not i
         with banco.abre() as b:
             if contrato_ and not b.execute("select 1 from carteira where id=? and empresa=?", (contrato_, e["id"])).fetchone():
                 raise HTTPException(404, "contrato não encontrado")
@@ -927,6 +1121,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
                     raise HTTPException(409, "limite de atestados atingido")
                 i = secrets.token_urlsafe(9)
                 b.execute("insert into atestados values(?,?,?,?,?,?)", (i, e["id"], json.dumps(dados, ensure_ascii=False), arq.replace(".", "-"), contrato_, time.time()))
+        fez(u, ("cadastrou" if novo else "mudou") + " o atestado " + aspas(dados["objeto"]), e["id"], "/atestados")
         return {"id": i}
 
     @app.post("/api/empresas/{empresa}/atestado")
@@ -967,10 +1162,11 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             b.execute("delete from atestados where id=?", (i,))
         if r["arquivo"]:
             pdf_atestado(r["arquivo"]).unlink(missing_ok=True)
+        fez(u, "apagou o atestado " + aspas(json.loads(r["dados"])["objeto"]), r["empresa"], "/atestados")
         return {"ok": True}
 
     @app.put("/api/empresas/{empresa}/responsavel")
-    def responsavel(e: dict = Depends(minha_empresa), d: dict = Body()):
+    def responsavel(e: dict = Depends(minha_empresa), u: dict = Depends(pessoa), d: dict = Body()):
         """Põe a mesma pessoa em vários contratos de uma vez."""
         quem = " ".join(str(d.get("responsavel") or "").split())[:200]
         ids = {str(i) for i in list(d.get("ids") or [])[:5000]}
@@ -980,6 +1176,8 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
                 if r["id"] in ids:
                     aj = {k: x for k, x in {**json.loads(r["ajustes"]), "responsavel": quem}.items() if x}
                     n += b.execute("update carteira set ajustes=? where id=?", (json.dumps(aj, ensure_ascii=False), r["id"])).rowcount
+        if n:
+            fez(u, (f"pôs {quem} como responsável por " if quem else "tirou o responsável de ") + (f"{n} contratos" if n > 1 else "1 contrato"), e["id"], "/contratos")
         return {"mudados": n}
 
     @app.delete("/api/contratos/{i}")
@@ -989,6 +1187,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             raise HTTPException(409, "este contrato vem do PNCP; use Ocultar")
         with banco.abre() as b:
             b.execute("delete from carteira where id=?", (i,))
+        fez(u, "apagou o " + nome_contrato(r), r["empresa"])
         return {"ok": True}
 
     # --- documentos
@@ -997,7 +1196,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         return {"papeis": g.papeis(e["id"]), "tipos": [{"tipo": k, "nome": rotulo(k), "grupo": t[0], "prazo": k in gestao.DIRETOS} for k, t in TIPOS.items() if k not in ("outro_documento", "sicaf")]}
 
     @app.post("/api/empresas/{empresa}/papeis")
-    def novo_papel(e: dict = Depends(minha_empresa), d: dict = Body()):
+    def novo_papel(e: dict = Depends(minha_empresa), u: dict = Depends(pessoa), d: dict = Body()):
         tipo, val = str(d.get("tipo") or ""), uma_data(d.get("validade"))
         if tipo not in TIPOS or tipo in ("outro_documento", "sicaf"):
             raise HTTPException(400, "escolha o tipo do documento")
@@ -1005,13 +1204,16 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             raise HTTPException(400, "informe a validade desta certidão")
         if len(g.papeis(e["id"])) >= 500:
             raise HTTPException(409, "limite de documentos atingido")
-        return {"id": g.novo_papel(e["id"], tipo, " ".join(str(d.get("nome") or "").split()), val, str(d.get("trocar") or ""))}
+        i = g.novo_papel(e["id"], tipo, " ".join(str(d.get("nome") or "").split()), val, str(d.get("trocar") or ""))
+        fez(u, ("trocou" if d.get("trocar") else "cadastrou") + f" o documento {rotulo(tipo)}" + (f", válido até {gestao.br(gestao.dia(val))}" if val else ""), e["id"], "/documentos")
+        return {"id": i}
 
     @app.delete("/api/papeis/{i}")
     def apagar_papel(i: str, u: dict = Depends(pessoa)):
-        meu("papeis", i, u)
+        r = meu("papeis", i, u)
         with banco.abre() as b:
             b.execute("delete from papeis where id=?", (i,))
+        fez(u, "apagou o documento " + rotulo(r["tipo"]), r["empresa"], "/documentos")
         return {"ok": True}
 
     @app.post("/api/empresas/{empresa}/certidao")
@@ -1057,16 +1259,14 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
     @app.get("/api/empresas/{empresa}/licitacoes")
     def licitacoes(e: dict = Depends(minha_empresa), u: dict = Depends(pessoa)):
         ps = g.papeis(e["id"])
-        ls = g.licitacoes(u["id"], e["id"], ps)
+        ls = [x for x in g.licitacoes(u["id"], e["id"], ps) if u["so"] is None or x["empresa"]]
         for x in ls:
             x.pop("marcas")
         return {"licitacoes": ls, "papeis": len(ps), "equipe": [u["email"], *(m["email"] for m in g.equipe(u["id"]) if m["aceito"])]}
 
     @app.put("/api/licitacoes/{i}")
     def decidir(i: str, u: dict = Depends(pessoa), d: dict = Body()):
-        a = banco.analise(i)
-        if not a or a["usuario"] != u["id"]:
-            raise HTTPException(404, "análise não encontrada")
+        a = analise_minha(i, u)
         campos = {}
         if "decisao" in d:
             if d["decisao"] not in DECISOES:
@@ -1079,14 +1279,19 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             campos["acompanha"] = int(bool(d["acompanha"]))
         with banco.abre() as b:
             b.execute("insert or ignore into mesa(analise) values(?)", (i,))
+            velho = dict(b.execute("select * from mesa where analise=?", (i,)).fetchone())
         if campos:
             g.campos("mesa", i, **campos)
+        mostra = lambda k, x: ("acompanha" if x else "não acompanha") if k == "acompanha" else NOME_DECISAO[x] if k == "decisao" else aspas(x, 120) if x else "vazio"
+        mudou = [f"{NOME_MESA[k]}: {mostra(k, velho[k])} → {mostra(k, x)}" for k, x in campos.items() if velho[k] != x]
+        if mudou:
+            fez(u, f"licitação {aspas(a['nome'], 80)}: " + "; ".join(mudou), velho["empresa"], f"/a/{i}")
         return {"ok": True}
 
     @app.post("/api/licitacoes/{i}/conferir")
     def conferir(i: str, u: dict = Depends(pessoa)):
-        a = banco.analise(i)
-        if not a or a["usuario"] != u["id"] or not a["endereco"]:
+        a = analise_minha(i, u)
+        if not a["endereco"]:
             raise HTTPException(404, "essa licitação não veio do PNCP")
         freia(f"conferir:{u['id']}", 30, 3600)
         with banco.abre() as b:
@@ -1108,8 +1313,8 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         if len(ids) > 60:
             raise HTTPException(400, "no máximo 60 licitações por vez")
         emp = d.get("empresa") or None
-        if emp:
-            minha_empresa(emp, u)
+        if emp or u["so"] is not None:
+            minha_empresa(emp or "", u)
         with banco.abre() as b:
             ja = {pncp.identificar(r["endereco"]) for r in b.execute("select endereco from analises where usuario=? and estado in ('fila','lendo','pronta') and endereco<>'' and endereco not like 'contrato:%'", (u["id"],))}
         novas, parou = 0, False
@@ -1129,17 +1334,24 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
                 b.execute("insert or ignore into mesa(analise,empresa) values(?,?)", (i, emp))
             fila.por(i)
             novas += 1
+        if novas:
+            fez(u, f"mandou analisar {novas} licitações do PNCP" if novas > 1 else "mandou analisar a licitação " + endereco.split("/editais/")[1], emp or "", "/licitacoes")
         return {"novas": novas, "repetidas": sum(x in ja for x in ids), "sem_saldo": parou, "total": len(ids)}
 
     # --- avisos, agenda e equipe
     @app.post("/api/resolver")
     def resolver(u: dict = Depends(pessoa), d: dict = Body()):
         chave = str(d.get("chave") or "")[:300]
+        item = next(((e["id"], i) for e in ([minha_empresa(str(d["empresa"]), u)] if d.get("empresa") else g.empresas(u["id"], u["so"])) for i in g.agenda(u["id"], e["id"]) if i["chave"] == chave), None)
+        if not item and not d.get("desfazer"):
+            raise HTTPException(404, "esse prazo não está mais na lista")
         with banco.abre() as b:
             if d.get("desfazer"):
                 b.execute("delete from resolvidos where conta=? and chave=?", (u["id"], chave))
             else:
                 b.execute("insert or replace into resolvidos values(?,?,?,?)", (u["id"], chave, u["meu_email"], time.time()))
+        if item:
+            fez(u, ("reabriu" if d.get("desfazer") else "marcou como resolvido") + ": " + item[1]["titulo"], item[0], item[1]["link"])
         return {"ok": True}
 
     @app.post("/api/avisos/lidos")
@@ -1153,8 +1365,8 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         g.campos("usuarios", u["meu_id"], avisos=int(bool(d.get("ligado"))))
         return {"ok": True}
 
-    def _itens(conta: int) -> list[dict]:
-        out, es = {}, g.empresas(conta)
+    def _itens(conta: int, so: frozenset | None = None) -> list[dict]:
+        out, es = {}, g.empresas(conta, so)
         for e in es:
             for i in g.agenda(conta, e["id"]):  # licitação sem empresa definida aparece em todas
                 if not i["resolvido"] and i["chave"] not in out:
@@ -1165,44 +1377,87 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
     def link_agenda(u: dict = Depends(pessoa)):
         """Endereço secreto para assinar no Google Agenda ou Outlook. Pedir outro cancela o anterior."""
         t = secrets.token_urlsafe(24)
-        g.campos("usuarios", u["id"], agenda=t)
+        g.campos("usuarios", u["meu_id"], agenda=t)
         return {"url": f"{cfg.url}/agenda/{t}.ics"}
 
     @app.get("/agenda/{token}.ics")
     def agenda_ics(token: str, req: Request):
         freia("ics:" + req.client.host, 60, 3600)
         with banco.abre() as b:
-            r = b.execute("select id from usuarios where agenda=? and length(agenda)>20", (token,)).fetchone()
+            r = b.execute("select * from usuarios where agenda=? and length(agenda)>20", (token,)).fetchone()
         if not r:
             raise HTTPException(404, "agenda não encontrada")
-        return Response(ics(_itens(r["id"]), cfg.url), media_type="text/calendar; charset=utf-8")
+        u = g.como_conta(dict(r))
+        return Response(ics(_itens(u["id"], u["so"]), cfg.url), media_type="text/calendar; charset=utf-8")
 
     @app.get("/api/equipe")
     def equipe(u: dict = Depends(pessoa)):
-        return {"dono": u["email"], "membro": u["membro"], "limite": limite(u, "pessoas"), "pessoas": g.equipe(u["id"]) if not u["membro"] else [], "convites": g.convites(u["meu_email"], u["meu_id"]) if not u["membro"] else [], "avisos": bool(u["avisos"])}  # fmt: skip
+        adm = u["papel"] in ("dono", "admin")
+        return {"dono": u["email"], "membro": u["membro"], "papel": u["papel"], "papeis": PAPEIS, "limite": limite(u, "pessoas"), "pessoas": g.equipe(u["id"]) if adm else [],
+                "convites": g.convites(u["meu_email"], u["meu_id"]) if not u["membro"] else [], "avisos": bool(u["avisos"])}  # fmt: skip
+
+    def acesso(d: dict, u: dict) -> tuple[str, list[str]]:
+        papel = str(d.get("papel") or "edita")
+        if papel not in PAPEIS:
+            raise HTTPException(400, "escolha o que a pessoa pode fazer")
+        if papel == "admin" and u["membro"]:
+            raise HTTPException(403, "só quem criou a conta pode dar acesso de administração")
+        minhas = {e["id"] for e in g.empresas(u["id"])}
+        so = [x for x in dict.fromkeys(map(str, d.get("empresas") or [])) if x in minhas]
+        if d.get("empresas") and not so:
+            raise HTTPException(400, "escolha ao menos uma empresa")
+        return papel, [] if papel == "admin" else so
+
+    def diz_acesso(papel: str, so: list[str], u: dict) -> str:
+        nomes = [e["nome"] for e in g.empresas(u["id"]) if e["id"] in so]
+        return PAPEIS[papel].lower() + (", só " + ", ".join(nomes) if nomes else ", todas as empresas")
+
+    def alvo(email: str, u: dict) -> dict:
+        p = next((p for p in g.equipe(u["id"]) if p["email"] == email), None)
+        if not p:
+            raise HTTPException(404, "essa pessoa não está na equipe")
+        if p["papel"] == "admin" and u["membro"] and email != u["meu_email"]:
+            raise HTTPException(403, "só quem criou a conta pode mudar quem administra")
+        return p
 
     @app.post("/api/equipe")
-    def convidar(u: dict = Depends(so_dono), d: dict = Body()):
+    def convidar(u: dict = Depends(quem_administra), d: dict = Body()):
         email = email_valido(str(d.get("email") or ""))
         if not email or email == u["email"]:
             raise HTTPException(400, "confira o e-mail")
+        papel, so = acesso(d, u)
         freia(f"convite:{u['id']}", 30, 86400)
         try:
-            novo = g.convidar(u["id"], email, limite(u, "pessoas"))
+            novo = g.convidar(u["id"], email, limite(u, "pessoas"), papel, so)
         except SemSaldo as x:
             raise HTTPException(402, "seu plano não permite mais pessoas") from x
-        if novo and not cfg.local:
+        if not novo:
+            raise HTTPException(409, "essa pessoa já está na lista; mude o acesso dela ali")
+        fez(u, f"convidou {email} ({diz_acesso(papel, so, u)})")
+        if not cfg.local:
             try:
-                correio.enviar_convite(cfg, email, u["email"])
+                correio.enviar_convite(cfg, email, u["meu_email"])
             except OSError:
                 log.exception("convite")
         return {"ok": True}
 
+    @app.put("/api/equipe/{email}")
+    def mudar_acesso(email: str, u: dict = Depends(quem_administra), d: dict = Body()):
+        if email == u["meu_email"]:
+            raise HTTPException(409, "ninguém muda o próprio acesso")
+        alvo(email, u)
+        papel, so = acesso(d, u)
+        g.mudar_papel(u["id"], email, papel, so)
+        fez(u, f"mudou o acesso de {email} para: {diz_acesso(papel, so, u)}")
+        return {"ok": True}
+
     @app.delete("/api/equipe/{email}")
     def desligar(email: str, u: dict = Depends(pessoa)):
-        if u["membro"] and email != u["meu_email"]:
-            raise HTTPException(403, "só quem criou a conta pode fazer isso")
+        if email != u["meu_email"]:
+            quem_administra(u)
+        alvo(email, u)
         g.desligar(u["id"], email)
+        fez(u, "saiu da equipe" if email == u["meu_email"] else f"tirou {email} da equipe")
         return {"ok": True}
 
     @app.post("/api/equipe/aceitar")
@@ -1211,6 +1466,142 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             raise HTTPException(409, "cancele a sua assinatura antes de entrar na equipe de outra conta")
         if not g.aceitar(u["meu_id"], u["meu_email"], int(d.get("conta") or 0)):
             raise HTTPException(409, "não deu para aceitar: o convite foi cancelado ou você já tem uma equipe")
+        g.anotar(int(d["conta"]), u["meu_email"], "entrou na equipe")
         return {"ok": True}
+
+    # --- histórico
+    @app.get("/api/historico")
+    def historico(link: str = "", antes: int = 0, u: dict = Depends(pessoa)):
+        """Com `link`, o histórico de um contrato ou licitação, que a equipe toda vê. O geral, só quem administra."""
+        if not re.fullmatch(r"/(contratos|a)/[\w-]+", link):
+            quem_administra(u)
+        return {"itens": g.historico(u, link, max(antes, 0), 100), "empresas": {e["id"]: e["nome"] for e in g.empresas(u["id"], u["so"])}, "dias": HISTORICO_DIAS}
+
+    @app.get("/api/historico.csv")
+    def historico_csv(u: dict = Depends(quem_administra)):
+        nomes = {e["id"]: e["nome"] for e in g.empresas(u["id"])}
+        ls = [{"quando": datetime.fromtimestamp(x["quando"], BRASILIA).strftime("%Y-%m-%d %H:%M:%S"), "quem": x["quem"], "empresa": nomes.get(x["empresa"], ""), "o_que": x["fez"]} for x in g.historico(u, n=100_000)]
+        return Response(integra.planilha(ls, ["quando", "quem", "empresa", "o_que"]), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": 'attachment; filename="historico.csv"'})
+
+    # --- integração
+    I = v.integra
+
+    def pode_integrar(u: dict = Depends(quem_administra)) -> dict:
+        if u["plano"] != "local" and not plano(u).api:
+            raise HTTPException(402, "a integração faz parte do plano " + " e ".join(p.nome for p in cfg.planos.values() if p.api and p.preco))
+        return u
+
+    @app.get("/api/integracao")
+    def ver_integracao(u: dict = Depends(quem_administra)):
+        w = I.gancho(u["id"])
+        return {"tem": u["plano"] == "local" or plano(u).api, "chaves": I.chaves(u["id"]), "gancho": w and {k: w[k] for k in ("url", "erro", "desde_erro", "entregue")}, "site": cfg.url, "maximo": integra.MAX_CHAVES}
+
+    @app.post("/api/integracao/chaves")
+    def nova_chave(u: dict = Depends(pode_integrar), d: dict = Body()):
+        nome = " ".join(str(d.get("nome") or "").split())[:60]
+        if not nome:
+            raise HTTPException(400, "dê um nome à chave, como o do sistema que vai usar")
+        chave = I.nova(u["id"], nome, bool(d.get("escreve")), u["meu_email"])
+        if not chave:
+            raise HTTPException(409, "limite de chaves atingido; apague uma que não usa")
+        fez(u, f"criou a chave de acesso {aspas(nome)}" + (", que pode mandar licitações" if d.get("escreve") else ", só leitura"), link="/integracao")
+        return {"chave": chave}
+
+    @app.delete("/api/integracao/chaves/{i}")
+    def apagar_chave(i: str, u: dict = Depends(quem_administra)):
+        nome = I.apagar(u["id"], i)
+        if nome is None:
+            raise HTTPException(404, "chave não encontrada")
+        fez(u, f"apagou a chave de acesso {aspas(nome)}", link="/integracao")
+        return {"ok": True}
+
+    @app.put("/api/integracao/webhook")
+    def ligar_webhook(u: dict = Depends(pode_integrar), d: dict = Body()):
+        """Só liga depois que o endereço recebe um aviso de teste."""
+        freia(f"webhook:{u['id']}", 20, 3600)
+        url = integra.url_valida(str(d.get("url") or ""))
+        if not url:
+            raise HTTPException(400, "informe um endereço https, na porta padrão")
+        segredo = "whs_" + secrets.token_urlsafe(24)
+        try:
+            integra.enviar(url, segredo, {"tipo": "teste", "titulo": "Teste do Papero Licita", "endereco": cfg.url})
+        except integra.EnvioFalhou as x:
+            raise HTTPException(422, f"não liguei: {x}") from x
+        I.ligar(u["id"], url, segredo)
+        fez(u, "ligou o webhook para " + url.split("/")[2], link="/integracao")
+        return {"segredo": segredo}
+
+    @app.delete("/api/integracao/webhook")
+    def desligar_webhook(u: dict = Depends(quem_administra)):
+        I.desligar(u["id"])
+        fez(u, "desligou o webhook", link="/integracao")
+        return {"ok": True}
+
+    # --- consulta por outros sistemas
+    def da_chave(req: Request) -> dict:
+        t = req.headers.get("authorization") or ""
+        freia("v1:" + req.client.host, 1200, 600)
+        r = I.de_quem(t[7:].strip()) if t[:7].lower() == "bearer " else None
+        if not r:
+            raise HTTPException(401, "chave de acesso ausente ou apagada", headers={"WWW-Authenticate": "Bearer"})
+        freia("v1:" + r["chave"], 600, 600)
+        if r["plano"] != "local" and not plano(r).api:
+            raise HTTPException(402, "o plano atual da conta não inclui integração")
+        return {**r, "meu_id": r["id"], "meu_email": f"chave {r['chave_nome']}", "membro": True, "papel": "edita" if r["escreve"] else "ve", "so": None}
+
+    def devolve(ls: list[dict], campos: str, formato: str):
+        cs = campos.split()
+        ls = [{k: x.get(k) for k in cs} for x in ls]
+        return Response(integra.planilha(ls, cs), media_type="text/csv; charset=utf-8") if formato == "csv" else {"itens": ls, "total": len(ls)}
+
+    def empresa_v1(empresa: str, u: dict = Depends(da_chave)) -> dict:
+        return {**minha_empresa(empresa, u), "u": u}
+
+    @app.get("/api/v1/empresas")
+    def v1_empresas(formato: str = "", u: dict = Depends(da_chave)):
+        return devolve(g.empresas(u["id"]), "id cnpj nome", formato)
+
+    @app.get("/api/v1/empresas/{empresa}/contratos")
+    def v1_contratos(formato: str = "", e: dict = Depends(empresa_v1)):
+        ls = []
+        for c in g.contratos(e["id"]):
+            s = c["s"]
+            ls.append({**c, "situacao": s["estado"], "fim": s["fim"] or s.get("talvez"), "dias": s["dias"], "aditivos": len(c["termos"] or []), "aditivos_conferidos": c["termos"] is not None or c["manual"], "a_conferir": s["conferir"],
+                       "reajuste": (s["reajuste"] or {}).get("proximo"), "responsavel": c["ajustes"].get("responsavel"), "anotacao": c["ajustes"].get("nota"), "oculto": c["fora"], "endereco": f"{cfg.url}/contratos/{c['id']}"})  # fmt: skip
+        return devolve(ls, "id controle cnpj numero orgao unidade municipio uf objeto tipo valor assinatura inicio fim situacao dias aditivos aditivos_conferidos a_conferir reajuste responsavel anotacao oculto pncp endereco", formato)
+
+    @app.get("/api/v1/empresas/{empresa}/licitacoes")
+    def v1_licitacoes(formato: str = "", e: dict = Depends(empresa_v1)):
+        ls = [{**x, "orgao": x["resumo"].get("orgao"), "local": x["resumo"].get("local"), "modalidade": x["resumo"].get("modalidade"), "valor_estimado": x["resumo"].get("valor"), "prazo": x["sessao"], "o_que_e_o_prazo": x["o_que"], "decisao": NOME_DECISAO[x["decisao"]],
+               "documentos_exigidos": x["resumo"].get("documentos"), "anotacao": x["nota"], "endereco": f"{cfg.url}/a/{x['id']}"} for x in g.licitacoes(e["conta"], e["id"], g.papeis(e["id"]))]  # fmt: skip
+        return devolve(ls, "id nome estado orgao local modalidade valor_estimado prazo o_que_e_o_prazo limite_pedido documentos_exigidos decisao responsavel anotacao endereco", formato)
+
+    @app.get("/api/v1/empresas/{empresa}/abertas")
+    def v1_abertas(formato: str = "", e: dict = Depends(empresa_v1)):
+        return devolve([x for x in achar_abertas(e, e["u"])[1] if not x["nao"]], "controle orgao unidade municipio uf modalidade objeto valor publicado abre fim achou onde itens cliente parecida portal pncp analise", formato)
+
+    @app.get("/api/v1/empresas/{empresa}/prazos")
+    def v1_prazos(formato: str = "", e: dict = Depends(empresa_v1)):
+        return devolve([{**x, "endereco": cfg.url + x["link"]} for x in g.agenda(e["conta"], e["id"])], "chave tipo data dias nivel titulo texto resolvido endereco", formato)
+
+    @app.get("/api/v1/empresas/{empresa}/documentos")
+    def v1_documentos(formato: str = "", e: dict = Depends(empresa_v1)):
+        return devolve(g.papeis(e["id"]), "id tipo rotulo validade", formato)
+
+    @app.get("/api/v1/licitacoes/{i}")
+    def v1_analise(i: str, u: dict = Depends(da_chave)):
+        """A análise inteira, com página e trecho de cada exigência."""
+        a = analise_minha(i, u)
+        p = fila.pasta(i) / "relatorio.json"
+        return {"id": i, "nome": a["nome"], "estado": a["estado"], "erro": a["erro"], "relatorio": json.loads(p.read_text(encoding="utf-8")) if a["estado"] == "pronta" and p.exists() else None}
+
+    @app.post("/api/v1/licitacoes")
+    def v1_analisar(u: dict = Depends(da_chave), d: dict = Body()):
+        if u["papel"] == "ve":
+            raise HTTPException(403, "esta chave é só leitura")
+        es = d.get("enderecos")
+        if not isinstance(es, list) or not es:
+            raise HTTPException(400, "mande em enderecos a lista de endereços do PNCP")
+        return lote(u, {"texto": "\n".join(map(str, es[:61])), "empresa": d.get("empresa")})
 
     return g, v

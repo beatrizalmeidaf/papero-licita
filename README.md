@@ -48,13 +48,16 @@
 | **Hoje** | Uma lista por data: certidão que vence, sessão, contrato que acaba, reajuste a conferir. Também por e-mail e na sua agenda. |
 | **Contratos** | Vêm do PNCP pelo CNPJ, com filiais e aditivos. Do contrato assinado, o programa lê índice, data-base, garantia e pagamento, com a página. |
 | **Reajuste** | Percentual e valor pelo IPCA, INPC, IGP-M, IGP-DI ou IPCA-E, com índices do Banco Central, e o ofício ao órgão já escrito. |
+| **Licitações abertas** | As do seu ramo com proposta em aberto no PNCP, achadas pelo objeto e pelos itens, com destaque para o órgão que já é cliente e para as parecidas com seus contratos. As novas chegam por e-mail. |
 | **Radar** | Contratos do seu ramo, hoje com outras empresas, que acabam nos próximos 8 meses, e se o órgão já pôs a compra no plano anual dele. |
 | **Preços praticados** | Por quanto compras parecidas foram fechadas: preço de cada item, desconto sobre o estimado, vencedor e link do PNCP. |
 | **Licitações** | Até 60 endereços de uma vez, numa tabela: prazo, valor, documentos, visita, amostra. Cada uma com decisão e responsável. |
 | **Mudança no PNCP** | As licitações em aberto são conferidas de 4 em 4 horas, e de hora em hora perto da sessão. Se o órgão mudar algo, o programa relê e avisa. |
 | **Documentos** | Envie a certidão e ele lê o tipo e a validade. Cada edital mostra o que está em dia, o que vence antes da sessão e o que falta cadastrar. |
 | **Atestados** | Envie os PDFs e ele lê objeto, período e quantidades, para você confirmar. Cada edital mostra o que exige do atestado, com a página, e quanto somam os seus do mesmo assunto. Para os contratos sem atestado, o pedido ao órgão sai pronto. |
-| **Equipe** | Várias pessoas e vários CNPJs na mesma conta, com responsável definido em vários contratos de uma vez. |
+| **Equipe** | Vários CNPJs na mesma conta. Cada pessoa administra, edita ou só vê, em todas as empresas ou em algumas. |
+| **Histórico** | Quem mudou o quê, de quanto para quanto e quando, também em planilha. |
+| **Integração** | API em JSON ou CSV para Power BI, Excel ou ERP, e webhook a cada aviso. [Documentação](docs/API.md). |
 
 **Quando a data é duvidosa, ele diz.** Se o campo do PNCP e o texto do aditivo não batem, o aviso usa a data mais cedo e pede para conferir. Contrato que pode ter sido prorrogado não aparece como encerrado.
 
@@ -98,7 +101,7 @@ Atestados cruzados com o edital e preços de compras passadas existem em algumas
 
 O cruzamento entre edital, anexos e contrato também é raro: na [concorrência do exemplo](https://beatrizalmeidaf.github.io/papero-licita/a/exemplo/), o valor estimado é R$ 28.116.397,65 na página 2 e R$ 28.489.261,25 na página 18.
 
-O que ele **não** faz: procurar licitações e dar lances. A tabela completa, com as fontes, está no [comparativo](https://beatrizalmeidaf.github.io/papero-licita/comparativo/). Não testamos os outros produtos; a comparação é do que cada um anuncia.
+O que ele **não** faz: dar lances e procurar licitações fora do PNCP. A tabela completa, com as fontes, está no [comparativo](https://beatrizalmeidaf.github.io/papero-licita/comparativo/). Não testamos os outros produtos; a comparação é do que cada um anuncia.
 
 ## Onde foi testado
 
@@ -137,7 +140,7 @@ A IA melhora os **alertas**, e só eles. Na lista de documentos as regras já ga
 - **Erros publicados.** De 437 exigências, 24 passaram em branco. Intervalos, ressalvas e falhas conhecidas estão em [Resultados](docs/RESULTADOS.md).
 - **Citação conferida.** Trecho que não existe na página indicada é recusado pelo código, venha da regra ou da IA.
 
-O gabarito foi anotado por IA e **ainda precisa da revisão de um especialista**. Até lá, os números são provisórios.
+O gabarito foi anotado por IA e **ainda precisa da revisão de um especialista**. Até lá, os números são provisórios. A [revisão está pronta para fazer](docs/REVISAO.md): se você trabalha com habilitação, pode ajudar.
 
 ## Como usar
 

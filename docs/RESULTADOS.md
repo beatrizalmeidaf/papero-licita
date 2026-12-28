@@ -170,6 +170,22 @@ Como as datas são tratadas:
 
 Limites: só entra o que o órgão publicou, no período carregado e com CNPJ. Aditivo publicado com atraso aparece com atraso.
 
+## Licitações abertas
+
+A lista vem inteira do PNCP, modalidade por modalidade, e uma volta só vale quando lê pelo menos 98% do que o portal diz ter. Em 28/12/2026, no pregão eletrônico, o PNCP anunciava 11.061 licitações com proposta aberta e a leitura trouxe 11.068 (entraram novas durante a leitura).
+
+A busca procura a palavra no objeto e nos itens. Olhei 12 resultados sorteados de cada busca, só pelo objeto. **Quem julgou foi uma IA, a amostra é pequena** e o número só dá uma ideia:
+
+| Busca | Achadas | Do ramo, na amostra |
+|---|---|---|
+| limpeza predial | 28 | 11 de 12 |
+| vigilância | 84 | 5 de 12 |
+| transporte | 610 | 5 de 12 |
+
+Frase acerta mais que palavra solta. “Vigilância” traz compras da vigilância epidemiológica; “transporte” traz a secretaria de transportes. O filtro **Mais prováveis** fica com as que têm a palavra no começo do objeto ou em um item: em “vigilância”, 10 de 11 sorteadas eram do ramo. As outras continuam na lista, porque entre elas também há alguma que interessa.
+
+Não medi quantas licitações do ramo a busca deixa de achar. Ela não acha sinônimo: “transportadora” não encontra “transporte”, e por isso a tela sugere a troca.
+
 ## Como o erro é contido
 
 1. **Página insegura não vira resposta.** Se a conferência do papero acusa perda de texto, digitalização ou ordem duvidosa, a página é listada e o que vier dela sai como "revisar". A exceção é o parágrafo que o OCR leu com confiança: pode sair como "exigido", com o aviso de que veio de imagem. Arquivo que não abre também é listado.

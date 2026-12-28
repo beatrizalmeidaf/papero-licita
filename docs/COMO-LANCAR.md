@@ -15,11 +15,7 @@ Só passe do passo 2 se umas três pessoas aceitarem pagar. Até lá a demonstra
 
 ## 1. Revisar o gabarito
 
-A anotação está em `benchmark/anotacao_habilitacao.json` e os alertas julgados em `benchmark/julgamento_alertas_*.json`. Peça a quem trabalha com habilitação para conferir os 16 editais do lote `cego4` sem ver a resposta do programa. Corrija o que ele discordar e rode:
-
-```bash
-python benchmark/avaliar.py CACHE_DEZ cego
-```
+Mande a página de revisão a quem trabalha com habilitação e calcule os números com o arquivo que voltar. O passo a passo está em [REVISAO.md](REVISAO.md).
 
 Se mudar alguma regra depois disso, o número deixa de valer: colete um mês novo e meça de novo. Depois atualize `benchmark/imagem.py` e rode-o para refazer a imagem do README.
 
@@ -108,6 +104,8 @@ Confira antes de divulgar:
 - [ ] uma análise por ZIP e outra por endereço do PNCP terminam;
 - [ ] um CNPJ conhecido traz os contratos, com as mesmas datas da página do PNCP;
 - [ ] a conta do reajuste de um contrato bate com a [Calculadora do Cidadão](https://www3.bcb.gov.br/CALCIDADAO/publico/corrigirPorIndice.do?method=corrigirPorIndice), do Banco Central (o servidor precisa alcançar `api.bcb.gov.br`);
+- [ ] a tela de licitações abertas mostra a hora da última leitura e nenhuma modalidade faltando;
+- [ ] uma pessoa com acesso “só vê” não consegue mudar nada;
 - [ ] o radar de um CNPJ conhecido traz contratos do ramo dele;
 - [ ] o resumo por e-mail chega e o link da agenda abre no Google Agenda;
 - [ ] a página abre no celular;
@@ -129,6 +127,10 @@ docker compose exec app python -c "import sqlite3; sqlite3.connect('/dados/paper
 - `PAPERO_CONTRATOS_DESDE` é a data mais antiga. Contrato ainda em vigor publicado antes dela não aparece. Os de serviço contínuo podem durar até 10 anos: para clientes com contratos antigos, recue a data.
 - O índice fica em `/dados/contratos.db`. Não precisa de cópia de segurança, porque pode ser carregado de novo.
 - `PAPERO_CONTRATOS=nao` desliga a busca. Sobra o cadastro à mão.
+
+**Licitações abertas.** O servidor relê a lista inteira do PNCP de 4 em 4 horas e depois lê os itens de cada licitação nova. O PNCP limita os pedidos por máquina: a primeira leitura leva mais de uma hora, e a dos itens, várias. A tela diz o que ainda falta. Usa o mesmo arquivo do índice de contratos.
+
+**Integração.** `PAPERO_API_PLANOS` diz quais planos têm chaves e webhook (de fábrica, `teste,empresa`). O webhook só aceita endereços públicos.
 
 **Avisos.** As licitações em aberto são conferidas no PNCP de 4 em 4 horas, e de hora em hora na véspera e no dia. Os e-mails saem pelo mesmo SMTP do login: confira o limite diário do seu plano de envio.
 
@@ -181,6 +183,7 @@ Enquanto o ganho da IA não estiver confirmado com mais casos, não a use como m
 ## 6. Jurídico
 
 - CNPJ e nota fiscal de serviço: veja com um contador o enquadramento.
+- **Contratos:** há minutas do [acordo de suporte](contratos/suporte.md) e do [acordo de tratamento de dados](contratos/tratamento-de-dados.md). Um advogado precisa revisar as duas. Preencha os colchetes com o que você consegue cumprir: cópia de segurança, monitoramento e horário de atendimento dependem de você, não do programa.
 - Peça a um advogado que revise as páginas de privacidade e termos. Elas descrevem o que o programa faz, mas não passaram por revisão.
 - O contrato precisa dizer que é apoio à leitura e que a decisão é do cliente. O site já diz.
 - **Licença:** o código é público, para uso não comercial. Quem quiser copiar para vender precisa da sua permissão, mas consegue ler tudo. Se isso incomodar, torne o repositório privado antes do lançamento. Na conta gratuita do GitHub, a demonstração no Pages sai do ar junto.
@@ -188,6 +191,7 @@ Enquanto o ganho da IA não estiver confirmado com mais casos, não a use como m
 ## Atualizar a demonstração
 
 ```bash
+export PAPERO_INDICE=/caminho/contratos.db              # de onde sai o recorte da busca
 python implantacao/demo.py pagina PACOTE [PACOTE ...]   # pastas baixadas do PNCP, com processo.json
 ```
 

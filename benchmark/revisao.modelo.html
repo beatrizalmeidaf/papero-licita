@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Revisão por especialista | Papero Licita</title>
+<style>
+:root{--bg:#f5f6f3;--sup:#fff;--tx:#18211d;--fraco:#56635d;--linha:#d6ddd8;--ac:#0b6b4a;--ac-f:#e1eee7;--av:#854700;--av-f:#fbeed6;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#131816;--sup:#1c2320;--tx:#e8edea;--fraco:#a3b0aa;--linha:#343e39;--ac:#5fcfa4;--ac-f:#1e352c;--av:#edb871;--av-f:#3a2c17;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:54rem;margin:0 auto;padding:1.5rem 1rem 6rem;display:grid;gap:1.2rem;grid-template-columns:minmax(0,1fr)}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.25rem;margin:0}p{margin:0}.fraco{color:var(--fraco)}.peq{font-size:.875rem}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:1px solid var(--linha);background:var(--sup);border-radius:7px;padding:.45rem .9rem}button:hover{border-color:var(--ac)}.p{background:var(--ac);border-color:var(--ac);color:var(--bg);font-weight:600}
+input[type=text]{width:100%;padding:.5rem .7rem;border:1px solid var(--fraco);border-radius:7px;background:var(--sup)}label{display:grid;gap:.3rem;font-weight:500}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.barra{position:sticky;top:0;z-index:3;background:var(--sup);border-bottom:1px solid var(--linha);padding:.7rem 1rem;display:flex;gap:.6rem 1rem;align-items:center;flex-wrap:wrap}.barra progress{accent-color:var(--ac);flex:1;min-width:6rem}
+.cx{background:var(--sup);border:1px solid var(--linha);border-radius:10px;padding:1rem 1.1rem;display:grid;gap:.8rem;grid-template-columns:minmax(0,1fr)}
+.lin{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.tr{background:var(--sup);border:1px solid var(--linha);border-radius:9px;padding:.7rem .9rem;display:grid;gap:.5rem;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}.tr.tem{border-color:var(--ac);background:var(--ac-f)}.tr.duv{background:var(--av-f)}
+.chips{display:flex;flex-wrap:wrap;gap:.35rem}.chips button{padding:.2rem .65rem;border-radius:999px;font-size:.875rem}.chips [aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--bg);font-weight:600}
+.grupo{display:grid;gap:.3rem}.escolha{border-top:1px solid var(--linha);padding-top:.7rem;display:grid;gap:.7rem}
+blockquote{margin:0;padding-left:.8rem;border-left:3px solid var(--linha);overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="barra" id="barra"></div><main id="m"></main>
+<script id="dados" type="application/json">/*DADOS*/</script>
+<script>
+'use strict';
+const D=JSON.parse(document.getElementById('dados').textContent),CH='papero-revisao-'+D.lote,NOME=Object.fromEntries(D.tipos.map(t=>[t[0],t[2]]));
+let R;try{R=JSON.parse(localStorage.getItem(CH))}catch{}R=R||{lote:D.lote,quem:{},editais:{},alertas:{}};let onde='inicio',aberto=null;
+const el=(t,a={},...f)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a))k.startsWith('on')?e[k]=v:k==='class'?e.className=v||'':v!=null&&v!==false&&e.setAttribute(k,v===true?'':v);e.append(...f.flat(9).filter(x=>x!=null&&x!==false));return e};
+const salva=()=>{R.salvo=new Date().toISOString();try{localStorage.setItem(CH,JSON.stringify(R))}catch{alert('Este navegador não deixa guardar as respostas. Baixe o arquivo antes de fechar.')}barra()};
+const legivel=v=>Array.isArray(v)?v.map(legivel).join(' '):typeof v==='number'?v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):String(v).replace(/^(\d{4})-(\d\d)-(\d\d)/,'$3/$2/$1');
+const feitos=()=>D.editais.filter(e=>R.editais[e.n]?.pronto).length,julgados=()=>D.alertas.filter(a=>R.alertas[a.id]).length;
+function baixar(){const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(R,null,1)],{type:'application/json'})),download:'respostas-'+D.lote+'.json'});a.click()}
+function barra(){const t=D.editais.length+D.alertas.length;document.getElementById('barra').replaceChildren(el('button',{onclick:()=>vai('inicio')},'Início'),el('progress',{max:t,value:feitos()+julgados(),'aria-label':'Quanto já foi feito'}),el('span',{class:'peq'},`${feitos()} de ${D.editais.length} editais, ${julgados()} de ${D.alertas.length} alertas`),el('button',{class:'p',onclick:baixar},'Baixar respostas'))}
+function vai(p){onde=p;aberto=null;pinta();scrollTo(0,0)}
+function pinta(){const m=document.getElementById('m');m.replaceChildren(...(onde==='inicio'?inicio():onde==='alertas'?alertas():edital(D.editais.find(e=>e.n===onde))));barra()}
+function inicio(){const campo=(k,t,d)=>el('label',{},t,el('input',{type:'text',value:R.quem[k]||'',oninput:e=>{R.quem[k]=e.target.value;salva()}}),d&&el('span',{class:'fraco peq'},d));
+  const arq=el('input',{type:'file',accept:'.json',hidden:true,onchange:async e=>{try{const r=JSON.parse(await e.target.files[0].text());if(r.lote!==D.lote||!r.editais)throw 0;if(!confirm('Trocar as respostas deste navegador pelas do arquivo?'))return;R=r;salva();pinta()}catch{alert('Esse arquivo não é de respostas desta revisão.')}}});
+  return[el('h1',{},'Revisão por especialista'),el('p',{},'Um programa lê editais e lista os documentos de habilitação. A taxa de acerto dele foi medida contra uma lista feita por inteligência artificial. Queremos saber se essa lista está certa, e só quem trabalha com licitação pode dizer.'),
+    el('div',{class:'cx'},el('h2',{},'O que fazer'),el('p',{},el('b',{},'1. Editais. '),'Leia cada trecho e marque os documentos que ele manda o licitante apresentar para se habilitar. Trecho sem exigência fica sem marca. Regra de procedimento (prazo, forma, validade da certidão) não conta como documento.'),el('p',{},el('b',{},'2. Alertas. '),'O programa aponta valores que parecem se contradizer. Diga se os documentos dizem mesmo coisas diferentes.'),el('p',{},'Não precisa fazer tudo: cada edital terminado já conta. Os editais estão em ordem sorteada; siga a ordem. Não consulte a resposta do programa antes de terminar.')),
+    el('div',{class:'cx'},el('h2',{},'Quem está revisando'),campo('nome','Nome ou iniciais'),campo('experiencia','Experiência com licitação','Por exemplo: 8 anos como pregoeira; advogado de fornecedor. Vai publicado junto com o resultado; o nome, só se você quiser.')),
+    el('div',{class:'cx'},el('h2',{},'Editais'),D.editais.map((e,k)=>el('div',{class:'lin'},el('button',{class:!R.editais[e.n]?.pronto&&D.editais.findIndex(x=>!R.editais[x.n]?.pronto)===k&&'p',onclick:()=>vai(e.n)},`Edital ${k+1}`),el('span',{class:'peq fraco'},`${e.clausulas.length} trechos`+(R.editais[e.n]?.pronto?', terminado':R.editais[e.n]?', começado':''))))),
+    el('div',{class:'cx'},el('h2',{},'Alertas'),el('div',{},el('button',{onclick:()=>vai('alertas')},`Julgar ${D.alertas.length} alertas`))),
+    el('div',{class:'cx'},el('h2',{},'Suas respostas'),el('p',{},'Ficam só neste navegador. Baixe o arquivo e mande para quem pediu a revisão. Para continuar em outro computador, abra o arquivo aqui.'),el('div',{class:'lin'},el('button',{onclick:baixar},'Baixar respostas'),el('button',{onclick:()=>arq.click()},'Abrir arquivo'),arq))]}
+function edital(e){const E=R.editais[e.n]=R.editais[e.n]||{trechos:{},pronto:false},grupos=[...new Set(D.tipos.map(t=>t[1]))];
+  const trecho=c=>{const cx=el('div'),des=()=>{const x=E.trechos[c.i]||{docs:[]},muda=f=>{const y=E.trechos[c.i]=E.trechos[c.i]||{docs:[]};f(y);if(!y.docs.length&&!y.fora&&!y.duvida)delete E.trechos[c.i];salva();des()},liga=k=>muda(y=>{y.docs=y.docs.includes(k)?y.docs.filter(d=>d!==k):[...y.docs,k];y.fora=false});
+      cx.className='tr'+(x.duvida?' duv':x.docs.length?' tem':'');
+      cx.replaceChildren(el('p',{},el('span',{class:'fraco peq'},[c.p&&'p. '+c.p,c.item&&'item '+c.item].filter(Boolean).join(', ')+' '),c.t),el('div',{class:'chips'},x.docs.map(k=>el('button',{'aria-pressed':'true',title:'Tirar',onclick:()=>liga(k)},NOME[k]+' ×')),el('button',{onclick:()=>{const a=aberto;aberto=a===des?null:des;if(a&&a!==des)a();des()},'aria-expanded':String(aberto===des)},x.docs.length?'Mudar':'Pede documento'),
+        el('button',{'aria-pressed':String(!!x.fora),title:'Continuação de frase partida, ou documento da proposta e não da habilitação',onclick:()=>muda(y=>{y.fora=!y.fora;if(y.fora)y.docs=[]})},'Não avaliar'),el('button',{'aria-pressed':String(!!x.duvida),onclick:()=>muda(y=>{y.duvida=!y.duvida})},'Dúvida')),
+        aberto===des?el('div',{class:'escolha'},grupos.map(g=>el('div',{class:'grupo'},el('span',{class:'fraco peq'},g),el('div',{class:'chips'},D.tipos.filter(t=>t[1]===g).map(([k,,n])=>el('button',{'aria-pressed':String(x.docs.includes(k)),onclick:()=>liga(k)},n)))))):'')};des();return cx};
+  const k=D.editais.indexOf(e);return[el('h1',{},`Edital ${k+1} de ${D.editais.length}`),el('p',{class:'fraco'},e.nome,'. ',el('a',{href:e.link,target:'_blank',rel:'noopener'},'Ver a licitação no PNCP')),el('p',{},'Marque só o que o trecho manda apresentar para a habilitação. O resto deixe como está.'),...e.clausulas.map(trecho),
+    el('div',{class:'lin'},el('button',{class:'p',onclick:()=>{E.pronto=true;salva();const p=D.editais.find(x=>!R.editais[x.n]?.pronto);vai(p?p.n:'inicio')}},'Terminei este edital'),E.pronto&&el('span',{class:'fraco'},'Já marcado como terminado; o que mudar vale.'))]}
+function alertas(){const op=[['sim','Sim, os valores são diferentes'],['nao','Não, é a mesma coisa ou outro assunto'],['nao_sei','Não sei']];
+  return[el('h1',{},'Alertas'),el('p',{},'Os documentos do mesmo processo dizem mesmo valores diferentes para o mesmo fato? Se houver explicação, como adiamento ou arredondamento, ainda é sim.'),...D.alertas.map((a,n)=>{const cx=el('div',{class:'cx'}),des=()=>cx.replaceChildren(el('h2',{},`${n+1}. ${a.nome}`),...a.valores.map(v=>el('div',{class:'grupo'},el('b',{},legivel(v.valor)),v.fontes.map(f=>el('blockquote',{},f.trecho,el('div',{class:'fraco peq'},f.onde))))),el('div',{class:'chips'},op.map(([k,t])=>el('button',{'aria-pressed':String(R.alertas[a.id]===k),onclick:()=>{R.alertas[a.id]=k;salva();des()}},t))));des();return cx})]}
+pinta();
+</script>
+</body>
+</html>

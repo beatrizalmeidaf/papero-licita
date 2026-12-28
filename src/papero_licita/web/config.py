@@ -18,12 +18,14 @@ class Plano:
     link: str = ""  # link de pagamento
     cnpjs: int = 1  # empresas acompanhadas
     pessoas: int = 1  # quem entra na mesma conta
+    api: bool = False  # chaves de acesso e webhook
     llm: bool = False  # alertas revistos por LLM, se houver um configurado
 
 
 def _planos() -> dict[str, Plano]:
     e = os.environ.get
     com_llm = {p.strip() for p in e("PAPERO_LLM_PLANOS", "teste,escritorio,empresa").split(",") if p.strip()}
+    com_api = {p.strip() for p in e("PAPERO_API_PLANOS", "teste,empresa").split(",") if p.strip()}
     planos = {
         "teste": Plano("Teste grátis", 0, int(e("PAPERO_TESTE_ANALISES", "3")), 30, cnpjs=1, pessoas=2),
         "individual": Plano("Individual", int(e("PAPERO_INDIVIDUAL_PRECO", "49")), int(e("PAPERO_INDIVIDUAL_ANALISES", "20")), 180, e("PAPERO_INDIVIDUAL_LINK", ""), cnpjs=1, pessoas=2),
@@ -32,7 +34,9 @@ def _planos() -> dict[str, Plano]:
     }  # fmt: skip
     if com_llm - planos.keys():
         raise SystemExit("PAPERO_LLM_PLANOS tem plano desconhecido: " + ", ".join(sorted(com_llm - planos.keys())))  # fmt: skip
-    return {k: replace(p, llm=k in com_llm) for k, p in planos.items()}
+    if com_api - planos.keys():
+        raise SystemExit("PAPERO_API_PLANOS tem plano desconhecido: " + ", ".join(sorted(com_api - planos.keys())))
+    return {k: replace(p, llm=k in com_llm, api=k in com_api) for k, p in planos.items()}
 
 
 @dataclass

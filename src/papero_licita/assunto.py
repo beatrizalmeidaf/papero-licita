@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable
 from functools import lru_cache
 
@@ -62,7 +63,10 @@ def raizes(objeto: str) -> dict[str, str]:
 
 def parecenca(a: str, b: str, peso: Callable[[str], float] = lambda k: 1.0) -> tuple[float, list[str]]:
     """De 0 a 1, quanto os dois objetos tratam do mesmo, e as palavras em comum."""
-    x, y = raizes(a), raizes(b)
+    return entre(raizes(a), raizes(b), peso)
+
+
+def entre(x: dict[str, str], y: dict[str, str], peso: Callable[[str], float] = lambda k: 1.0) -> tuple[float, list[str]]:
     comum = [k for k in x if k in y]
     if not comum:
         return 0.0, []
@@ -71,3 +75,31 @@ def parecenca(a: str, b: str, peso: Callable[[str], float] = lambda k: 1.0) -> t
     if len(comum) == 1 and max(len(x), len(y)) > 1:
         nota = min(nota, 0.39)  # uma palavra só não basta para dizer que é o mesmo assunto
     return nota, [x[k] for k in comum]
+
+
+def trocas(textos: list[str], frases: list[str], n: int = 4) -> dict[str, list[tuple[str, int]]]:
+    """Para cada palavra da busca que os textos não usam, ou quase não usam, as que começam parecido e em quantos textos estão:
+    quem escreve "transportadora" quer "transporte". Palavra que algum texto tem só ganha sugestão dez vezes mais comum."""
+    out = {}
+    dobrados = None
+    for p in dict.fromkeys(x for f in frases for x in re.findall(r"[a-z0-9]+", dobrar(f))):
+        if len(p) < 6:
+            continue
+        dobrados = dobrados if dobrados is not None else [dobrar(t) for t in textos]
+        inteira = re.compile(rf"\b{re.escape(p)}")
+        usos = sum(1 for t in dobrados if inteira.search(t))
+        comeca = re.compile(rf"\b{re.escape(p[: max(5, -(-len(p) * 11 // 20))])}[a-z]*")
+        vezes, forma = Counter(), {}
+        for t, original in zip(dobrados, textos):
+            for w in {w for w in comeca.findall(t) if not w.startswith(p)}:
+                vezes[w] += 1
+                if w not in forma:
+                    forma[w] = next((o.lower() for o in re.findall(r"[^\W\d_]+", original) if dobrar(o) == w), w)
+        # forma rara perto da mais usada é texto cortado ou erro de digitação ("transpor")
+        vezes = {w: v for w, v in vezes.items() if v * 20 >= max(vezes.values())}
+        # "transporte" já acha "transportes"
+        soma = {w: sum(v for x, v in vezes.items() if x.startswith(w)) for w in vezes if not any(w != x and w.startswith(x) for x in vezes)}
+        boas = [(forma[w], soma[w]) for w in sorted(soma, key=lambda w: (-soma[w], w)) if soma[w] > max(1, 10 * usos - 1)][:n]
+        if boas or not usos:
+            out[p] = boas
+    return out
