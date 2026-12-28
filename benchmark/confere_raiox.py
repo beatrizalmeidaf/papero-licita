@@ -27,7 +27,8 @@ def main(url: str, indice: str, quantos: str = "3000") -> None:
     for c, _ in casos:
         c["mao"] = raiox.mao_de_obra(c)  # na demonstração, o recorte já traz pronto
     with tempfile.TemporaryDirectory() as t:
-        ipca = reajuste.serie("IPCA", Path(t))
+        series = {k: reajuste.serie(k, Path(t)) for k in reajuste.SERIES}
+    ipca = series["IPCA"]
     # cada contrato é visto em três datas, para cair antes, em cima e depois de aniversários e vencimentos
     dias = [date.today() + timedelta(n) for n in (0, -40, -200)]
     with sync_playwright() as p:
@@ -43,6 +44,19 @@ def main(url: str, indice: str, quantos: str = "3000") -> None:
                     ruins += 1
                     if ruins <= 5:
                         print(dia, c["controle"], "\n  python:", a, "\n  js:    ", b)
+        # a conta que se abre em cada contrato: datas e valores ao acaso, nos sete índices
+        hoje, contas = date.today(), []
+        for _ in range(3000):
+            de = date(2019, 1, 31) + timedelta(sorte.randrange(2900))
+            contas.append((sorte.choice(list(series)), de, round(sorte.uniform(100, 5e7), 2), de + timedelta(sorte.randrange(1500)) if sorte.random() < 0.5 else None))
+        aqui = [{**reajuste.conta(series[k], de, v, hoje), "contar_de": reajuste.contar_de(de, u).isoformat()} for k, de, v, u in contas]
+        la = pg.evaluate("([I, h, L]) => L.map(([k, d, v, u]) => ({...RX.conta(I[k], d, v, h), contar_de: RX.contarDe(d, u)}))", [{k: {m: str(x) for m, x in s.items()} for k, s in series.items()}, hoje.isoformat(), [[k, de.isoformat(), v, u and u.isoformat()] for k, de, v, u in contas]])
+        perto = lambda a, b: a.keys() == b.keys() and all(abs(a[k] - b[k]) <= {"percentual": 1e-4}.get(k, 0.011) if isinstance(a[k], float) else a[k] == b[k] for k in a)
+        for c, a, b in zip(contas, aqui, la):
+            if not perto(a, b):
+                ruins += 1
+                print(c, "\n  python:", a, "\n  js:    ", b)
+        print(f"{len(contas)} contas de reajuste, {sum('percentual' in a for a in aqui)} com resultado")
         print(f"{len(casos) * len(dias)} contas ({len(com)} contratos com aditivos lidos), {anos} com aniversário sem reajuste, {numeros} com valor por mês: {ruins} diferentes")
         raise SystemExit(bool(ruins))
 

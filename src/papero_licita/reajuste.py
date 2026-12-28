@@ -18,7 +18,7 @@ import requests
 
 from .gestao import dia, mais_anos
 
-SERIES = {"IPCA": 433, "INPC": 188, "IGP-M": 189, "IGP-DI": 190, "IPCA-E": 10764}
+SERIES = {"IPCA": 433, "INPC": 188, "IGP-M": 189, "IGP-DI": 190, "IPCA-E": 10764, "INCC-DI": 192, "INCC-M": 7456}
 _trava = threading.Lock()
 
 

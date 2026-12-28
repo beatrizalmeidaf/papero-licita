@@ -172,7 +172,7 @@ def ler(texto: str, cnpj: str = "") -> dict:
         avisos.append("não parece um atestado")
     raizes = {re.sub(r"\D", "", m)[:8] for m in _CNPJ.findall(x)}
     if cnpj and raizes and cnpj[:8] not in raizes:
-        avisos.append("não achei o CNPJ desta empresa no arquivo")
+        avisos.append("CNPJ desta empresa não localizado no arquivo")
     corte = lambda a, b: x[a:b].strip(" .,;:-") if len(x) == len(t) else t[a:b].strip(" .,;:-")
     # quem atesta costuma vir antes do verbo; a contratada, depois
     verbo = re.search(r"\batest|\bdeclar\w*|\bcertific", t)
@@ -198,7 +198,7 @@ def ler(texto: str, cnpj: str = "") -> dict:
     if ini and fim_ and ini > fim_:
         ini = fim_ = None
     if not ini:
-        avisos.append("não achei o período: digite")
+        avisos.append("período não localizado: digite")
     quant, vistos = [], set()
     for n, u, m in _quantias(t):
         if u == "horas" and re.search(r"(?:semanais|diarias|jornada|escala)", t[max(0, m.start() - 25) : m.end() + 14]) or re.search(r"(?:lei|art\.?|n[ºo°]\.?) ?$", t[max(0, m.start() - 6) : m.start()]) or (n, u) in vistos:
@@ -208,7 +208,7 @@ def ler(texto: str, cnpj: str = "") -> dict:
         vistos.add((n, u))
         quant.append({"quanto": n, "unidade": u, "trecho": x[max(0, m.start() - 50) : m.end() + 20]})
     if not quant:
-        avisos.append("não achei quantidades: digite as que o atestado traz")
+        avisos.append("quantidades não localizadas: digite as que o atestado traz")
     return {"orgao": orgao, "objeto": objeto, "inicio": ini and ini.isoformat(), "fim": fim_ and fim_.isoformat(), "quantidades": quant[:20], "conselho": bool(_CAT.search(t)), "avisos": avisos}
 
 
@@ -253,7 +253,8 @@ def cruzar(exige: dict | None, objeto: str, meus: list[dict], hoje: date, peso=l
     for q in e.get("quantidades") or []:
         vs = [sum(z["quanto"] for z in a["quantidades"] if z["unidade"] == q["unidade"]) for a in usa]
         tem = (sum(vs) if soma else max(vs, default=0)) if vs else 0
-        contas.append({"tipo": "quantidade", "pede": q["quanto"], "unidade": q["unidade"], "tem": round(tem, 2), "situacao": "sem_dado" if not tem else "alcanca" if tem >= q["quanto"] else "falta", "fonte": q["fonte"]})
+        de = [{"id": a["id"], "quanto": round(n, 2)} for a, n in zip(usa, vs) if n]  # quais atestados entraram na conta
+        contas.append({"tipo": "quantidade", "pede": q["quanto"], "unidade": q["unidade"], "tem": round(tem, 2), "maior": round(max(vs, default=0), 2), "de": de, "situacao": "sem_dado" if not tem else "alcanca" if tem >= q["quanto"] else "falta", "fonte": q["fonte"]})
     for q in e.get("tempo") or []:
         ps = [(date.fromisoformat(a["inicio"]), min(date.fromisoformat(a["fim"]), hoje)) for a in usa if a.get("inicio") and a.get("fim")]
         tem = meses_cobertos(ps) if soma else max((meses_cobertos([p]) for p in ps), default=0)

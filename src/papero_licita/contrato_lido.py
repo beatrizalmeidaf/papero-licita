@@ -24,7 +24,7 @@ TEMAS = {k: (g, nome, re.compile(p), re.compile(m)) for k, (g, nome, p, m) in {
     "documentos": ("Execução", "O que manter em dia", r"(manter|manutencao)[^.;]{0,120}(habilitacao|regularidade)|(regularidade fiscal|certidoes?)[^.;]{0,160}(pagamento|vigencia|durante)", r"manter|pagamento"),
     "subcontratar": ("Execução", "Subcontratação", r"subcontrat\w+", r"vedad|permit|admit|nao (sera|e)"),
 }.items()}  # fmt: skip
-INDICES = {"IPCA-E": r"\bipca-?e\b", "IPCA": r"\bipca\b(?!-?e\b)", "INPC": r"\binpc\b", "IGP-M": r"\bigp-?m\b", "IGP-DI": r"\bigp-?di\b", "INCC": r"\bincc\b", "ICTI": r"\bicti\b", "SINAPI": r"\bsinapi\b"}  # fmt: skip
+INDICES = {"IPCA-E": r"\bipca-?e\b", "IPCA": r"\bipca\b(?!-?e\b)", "INPC": r"\binpc\b", "IGP-M": r"\bigp-?m\b", "IGP-DI": r"\bigp-?di\b", "INCC-DI": r"\bincc ?[-/]? ?di\b", "INCC-M": r"\bincc ?[-/]? ?m\b", "INCC": r"\bincc\b(?! ?[-/]? ?(?:di|m)\b)", "ICTI": r"\bicti\b", "SINAPI": r"\bsinapi\b"}  # fmt: skip
 _INDICE = {k: re.compile(p) for k, p in INDICES.items()}
 _PCT = re.compile(r"(\d{1,2}(?:,\d+)?) ?%")
 _PAGA = re.compile(r"pagamentos?[^.;]{0,110}?(?:efetuad|realizad|feit|prazo)[^.;]{0,90}?(?:em ate|no prazo|ate o?|maximo de|sera de|prazo de)[^.;\d]{0,30}(\d{1,3}) ?(?:\([^)]+\) ?)?dias?( uteis| corridos)?")

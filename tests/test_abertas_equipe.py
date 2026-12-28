@@ -262,6 +262,44 @@ def test_toda_rota_que_muda_dado_anota():
     assert faltam == []
 
 
+# --- quem cuida de cada prazo
+def test_prazo_vai_para_quem_cuida_dele(cheio, monkeypatch):
+    equipe(cheio, monkeypatch, "leo@empresa.com.br")
+    entrar(cheio)
+    dono = cheio.get("/api/eu").json()["usuario"]["email"]
+    cheio.post(f"/api/empresas/{cheio.emp}/papeis", json={"tipo": "fgts", "validade": "2020-01-30"})
+    papel = lambda: next(i for i in cheio.get(f"/api/painel/{cheio.emp}").json()["agenda"] if i["tipo"] == "papel")
+    assert papel()["responsavel"] == ""
+    assert cheio.put("/api/cuida", json={"documentos": "leo@empresa.com.br"}).status_code == 200
+    assert papel()["responsavel"] == "leo@empresa.com.br"
+    u = f"/api/empresas/{cheio.emp}/atribuir"
+    assert cheio.put(u, json={"item": papel()["item"], "email": dono}).json() == {"responsavel": dono}
+    assert cheio.put(u, json={"item": papel()["item"], "email": ""}).json() == {"responsavel": "leo@empresa.com.br"}
+    assert cheio.put(u, json={"item": papel()["item"], "email": "fora@x.com"}).status_code == 400
+    assert cheio.put(u, json={"item": "papel:nao-existe", "email": dono}).status_code == 404
+    assert cheio.put("/api/cuida", json={"documentos": "fora@x.com"}).status_code == 400
+
+    # o e-mail da certidão vai só para Leo; se Leo desliga os e-mails, volta a ir para quem sobrou
+    v, foi = cheio.app_.state.vigia, []
+    monkeypatch.setattr(correio, "enviar_avisos", lambda cfg, email, ls: foi.append((email, [a["chave"] for a in ls])))
+    monkeypatch.setattr("papero_licita.web.empresa.datetime", type("D", (), {"now": staticmethod(lambda tz=None: __import__("datetime").datetime(2026, 12, 28, 9, tzinfo=tz)), "fromtimestamp": staticmethod(__import__("datetime").datetime.fromtimestamp)}))
+
+    def manda(chave):
+        foi.clear()
+        with v.banco.abre() as b:
+            b.execute("update avisos set enviado=1")
+            b.execute("update usuarios set resumo_em=0")
+            conta = b.execute("select id from usuarios where email=?", (dono,)).fetchone()["id"]
+        v.g.avisar(conta, chave, "urgente", "FGTS venceu", "", "/documentos", empresa=cheio.emp, para="leo@empresa.com.br")
+        v._emails()
+        return [e for e, _ in foi]
+
+    assert manda("p1") == ["leo@empresa.com.br"]
+    with v.banco.abre() as b:
+        b.execute("update usuarios set avisos=0 where email='leo@empresa.com.br'")
+    assert manda("p2") == [dono]
+
+
 # --- integração
 def test_chave_le_e_so_manda_se_puder(cheio, monkeypatch):
     cheio.cfg.planos["teste"] = Plano("Teste", 0, 50, 30, api=True)

@@ -152,9 +152,9 @@ Como as datas são tratadas:
 4. A data do reajuste é um lembrete do aniversário do contrato. O programa faz a conta quando você pede, e não diz que há direito.
 5. A data que a pessoa informa vale mais que a do PNCP.
 
-**Reajuste.** A conta usa V × (I − I₀) / I₀, com I₀ no mês da data-base. Conferida com os acumulados anuais de 2020 a 2023 dos índices: a diferença chega a 0,01 ponto, porque o Banco Central publica a variação mensal com duas casas. O contrato pode usar outro mês.
+**Reajuste.** A conta usa V × (I − I₀) / I₀, com I₀ no mês da data-base. Conferida com os acumulados anuais de 2020 a 2023 dos índices: a diferença chega a 0,01 ponto, porque o Banco Central publica a variação mensal com duas casas. O contrato pode usar outro mês. A repactuação é uma prévia: aplica o aumento da convenção à parte de mão de obra e o índice ao resto. O órgão analisa a planilha de custos, item a item.
 
-**Consulta por CNPJ na página inicial.** É estimativa: usa o último aniversário da assinatura, o IPCA e o valor do contrato dividido por igual nos meses. O índice e a data-base certos estão no contrato, e parte dos reajustes não é publicada no PNCP. Serviço que parece ter mão de obra dedicada fica sem valor, porque costuma ser repactuação; essa separação é por palavras do objeto e o erro dela não foi medido. A conta da demonstração, em JavaScript, deu igual à do servidor em 9.000 comparações: isso prova que as duas concordam, não que a estimativa acerta.
+**Consulta por CNPJ na página inicial.** É estimativa: usa o último aniversário da assinatura, o IPCA e o valor do contrato dividido por igual nos meses. O índice e a data-base certos estão no contrato, e parte dos reajustes não é publicada no PNCP. Serviço que parece ter mão de obra dedicada fica sem valor, porque costuma ser repactuação; essa separação é por palavras do objeto e o erro dela não foi medido. A conta da demonstração, em JavaScript, deu igual à do servidor em 12.000 comparações, 3.000 delas da conta do reajuste nos sete índices: isso prova que as duas concordam, não que a estimativa acerta.
 
 **Vale disputar?** O sinal junta o que o edital pede, os atestados e as certidões cadastradas. Herda os erros dessas leituras e não foi medido em separado.
 

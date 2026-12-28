@@ -104,6 +104,7 @@ Confira antes de divulgar:
 - [ ] uma análise por ZIP e outra por endereço do PNCP terminam;
 - [ ] um CNPJ conhecido traz os contratos, com as mesmas datas da página do PNCP;
 - [ ] a conta do reajuste de um contrato bate com a [Calculadora do Cidadão](https://www3.bcb.gov.br/CALCIDADAO/publico/corrigirPorIndice.do?method=corrigirPorIndice), do Banco Central (o servidor precisa alcançar `api.bcb.gov.br`);
+- [ ] o ofício baixado abre no Word com o timbre, a razão social e a cidade (vêm de `brasilapi.com.br`; sem resposta, a pessoa digita);
 - [ ] a tela de licitações abertas mostra a hora da última leitura e nenhuma modalidade faltando;
 - [ ] uma pessoa com acesso “só vê” não consegue mudar nada;
 - [ ] o radar de um CNPJ conhecido traz contratos do ramo dele;

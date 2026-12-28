@@ -22,7 +22,7 @@ A resposta é `{"itens": [...], "total": n}`. Com `?formato=csv` vem uma planilh
 | `GET /api/v1/empresas/{id}/contratos` | Contratos com a vigência já somada aos aditivos |
 | `GET /api/v1/empresas/{id}/licitacoes` | Licitações em análise, prazo, decisão e responsável |
 | `GET /api/v1/empresas/{id}/abertas` | Licitações abertas na busca da empresa, sem as descartadas |
-| `GET /api/v1/empresas/{id}/prazos` | O que aparece em Hoje |
+| `GET /api/v1/empresas/{id}/prazos` | O que aparece em Hoje, com quem cuida de cada prazo |
 | `GET /api/v1/empresas/{id}/documentos` | Documentos e validades |
 | `GET /api/v1/licitacoes/{id}` | A análise inteira, com página e trecho de cada exigência |
 

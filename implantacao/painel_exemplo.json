@@ -2,6 +2,2334 @@
 "contratos": [
 {
 "base": {
+"controle": "64283386000179-2-000006/2025",
+"orgao_cnpj": "64283386000179",
+"orgao": "FUNDO MUNICIPAL DE EDUCACAO",
+"unidade": "PREFEITURA MUNICIPAL DE VITORIA",
+"municipio": "Vitória",
+"uf": "ES",
+"tipo": "Contrato (termo inicial)",
+"categoria": "Obras",
+"numero": "441/2025",
+"objeto": "EXECUÇÃO DE SERVIÇOS DE MANUTENÇÃO E MELHORIAS NAS UNIDADES DE ENSINO E DEMAIS IMÓVEIS VINCULADOS À SEME-SECRETARIA MUNICIPAL DE EDUCAÇÃO - LOTE 2 (REGIONAL 01: CENTRO, REGIONAL 03: JUCUTUQUARA E REGIONAL 04: MARUÍPE), NO MUNICÍPIO DE VITÓRIA/ES.",
+"valor": 30148388.91,
+"parcelas": 12,
+"assinatura": "2025-11-06",
+"inicio": "2025-11-06",
+"fim": "2029-10-16",
+"publicado": "2026-11-18",
+"atualizado": "2026-11-19T08:09:02"
+},
+"termos": [
+{
+"dataAssinatura": "2026-11-06",
+"dataAtualizacao": "2026-11-19T08:09:00",
+"dataInclusao": "2026-11-19T08:09:00",
+"dataPublicacaoPncp": "2026-11-19T08:09:00",
+"dataVigenciaFim": "2029-10-16",
+"dataVigenciaInicio": "2027-10-27",
+"fornecedor": {
+"id": 261696,
+"niFornecedor": "00471823000103",
+"nomeRazaoSocial": "HIMALAIA",
+"tipoPessoaId": "PJ"
+},
+"fornecedorSubContratado": null,
+"fundamentoLegal": "",
+"informacaoComplementar": null,
+"informativoObservacao": "",
+"niFornecedor": "00471823000103",
+"niFornecedorSubContratado": null,
+"nomeFornecedorSubContratado": null,
+"nomeRazaoSocialFornecedor": "HIMALAIA",
+"numeroParcelas": null,
+"numeroTermoContrato": "01/2026",
+"objetoTermoContrato": "Prorrogação de prazo",
+"orgaoEntidade": {
+"cnpj": "64283386000179",
+"esferaId": "M",
+"poderId": "E",
+"razaoSocial": "FUNDO MUNICIPAL DE EDUCACAO"
+},
+"orgaoSubrogado": null,
+"prazoAditadoDias": null,
+"processo": "5497805/2022",
+"qualificacaoAcrescimoSupressao": true,
+"qualificacaoFornecedor": false,
+"qualificacaoReajuste": false,
+"qualificacaoVigencia": true,
+"sequencialTermoContrato": 1,
+"tipoPessoa": "PJ",
+"tipoPessoaSubContratada": null,
+"tipoTermoContratoNome": "Termo Aditivo",
+"unidade": {
+"codigoIbge": "3205309",
+"codigoUnidade": "27142058000126",
+"municipioNome": "Vitória",
+"nomeUnidade": "PREFEITURA MUNICIPAL DE VITORIA",
+"ufNome": "Espírito Santo",
+"ufSigla": "ES"
+},
+"unidadeSubrogada": null,
+"valorAcrescido": 30148388.91,
+"valorGlobal": null,
+"valorParcela": null
+}
+],
+"regras": [
+{
+"assunto": "vigencia",
+"grupo": "Prazo",
+"nome": "Vigência e prorrogação",
+"dado": "",
+"fontes": [
+{
+"id": "03_Contrato_20261118095126.pdf#ocr16.16",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 16,
+"local": "",
+"item": "11.1.3",
+"bbox": [
+71.6,
+708.1,
+538.6,
+760.0
+],
+"trecho": "11.1.3 - O Seguro de Responsabilidade Civil Profissional deverá ter vigência estendida por prazo complementar de 36 (trinta e seis) meses, contados a partir da entrega definitiva da obra;",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr13.9",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 13,
+"local": "",
+"item": "8.1",
+"bbox": [
+71.6,
+357.1,
+539.3,
+448.6
+],
+"trecho": "8.1. O prazo de vigência contratual terá duração de 720 (setecentos e vinte) dias, a contar da data de assinatura do contrato, sendo automaticamente prorrogado quando seu objeto não for concluído no período firmado neste contrato, em conformidade com o disposto no arts. 105 e 111 da Leinº 14.133 de 2021 e 820 e 8 3º do Decreto Municipal nº 20,934/2022, a con.",
+"imagem": true
+},
+{
+"id": "00_Seguro_Garantia_Contrato_20261118095115.pdf#p10-b32",
+"documento": "00_Seguro_Garantia_Contrato_20261118095115.pdf",
+"pagina": 10,
+"local": "",
+"item": "9.2",
+"bbox": [
+28.1,
+708.2,
+568.1,
+741.3
+],
+"trecho": "9.2. A responsabilidade da Seguradora está limitada aos Prejuízos decorrentes dos eventos de inadimplemento ocorridos durante a Vigência da Apólice, observado o prazo prescricional de 1 (um) ano aplicável ao contrato de seguro para sua caracterização e comunicação à Seguradora."
+}
+],
+"total": 21
+},
+{
+"assunto": "reajuste",
+"grupo": "Dinheiro",
+"nome": "Reajuste e repactuação",
+"dado": "",
+"data_base": "",
+"fontes": [
+{
+"id": "03_Contrato_20261118095126.pdf#ocr2.12",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 2,
+"local": "",
+"item": "3.3",
+"bbox": [
+72.0,
+736.9,
+539.3,
+767.9
+],
+"trecho": "3.3 - REAJUSTAMENTO - Os preços propostos serão reajustados, conforme a Lei nº 14,133/2021, decorrido 12 (doze) meses contados a partir da data do orçamento",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr3.6",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 3,
+"local": "",
+"item": "3.3.1",
+"bbox": [
+71.3,
+294.5,
+466.2,
+358.2
+],
+"trecho": "índice do mês de anualidade da data-base do orçamento da P.M.V. Io = índice do mês do orçamento base da PMV - MAIO/2023. V = valor da medição a ser reajustado",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr2.9",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 2,
+"local": "",
+"item": "2.1",
+"bbox": [
+71.6,
+515.5,
+539.3,
+549.0
+],
+"trecho": "CLÁUSULA TERCEIRA - DO VALOR DO CONTRATO, DO REAJUSTAMENTO E DA RECOMPOSIÇÃO DO EQUILÍBRIO ECONÔMICO-FINANCEIRO",
+"imagem": true
+}
+],
+"total": 10
+},
+{
+"assunto": "pagamento",
+"grupo": "Dinheiro",
+"nome": "Pagamento",
+"dado": "30 dias",
+"fontes": [
+{
+"id": "00_Seguro_Garantia_Contrato_20261118095115.pdf#p9-b8",
+"documento": "00_Seguro_Garantia_Contrato_20261118095115.pdf",
+"pagina": 9,
+"local": "",
+"item": "6.3",
+"bbox": [
+28.1,
+185.4,
+568.1,
+205.8
+],
+"trecho": "6.3. O pagamento da Indenização deverá ocorrer dentro do prazo máximo de 30 (trinta) dias, devendo o Segurado colaborar com a assinatura do termo de quitação ou do termo de retomada, conforme o caso."
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr5.10",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 5,
+"local": "",
+"item": "4.6",
+"bbox": [
+71.6,
+383.0,
+538.9,
+414.4
+],
+"trecho": "4.6 - O pagamento das OBRAS e/ou dos SERVIÇOS DE ENGENHARIA realizados será efetuado em até 30 (trinta) dias, após o protocolo da nota fiscal junto com a",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr39.10",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 39,
+"local": "",
+"item": "19.6.1",
+"bbox": [
+71.6,
+575.6,
+538.9,
+685.4
+],
+"trecho": "19.6.1 — Em contrapartida, a SEME pagará à CONTRATADA pela etapa efetivamente executada no mês de referência, em consonância com o cronograma físico financeiro, após a medição pelo gestor e fiscal designado para acompanhar e fiscalizar a execução do contrato, sendo observado, para pagamento, o prazo de até 30 (trinta) dias, contados a partir da data da emissão do aceite na nota fiscal recebida pel",
+"imagem": true
+}
+],
+"total": 13
+},
+{
+"assunto": "atraso",
+"grupo": "Dinheiro",
+"nome": "Se o órgão atrasar o pagamento",
+"dado": "",
+"fontes": [
+{
+"id": "03_Contrato_20261118095126.pdf#ocr16.5",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 16,
+"local": "",
+"item": "10.7.1",
+"bbox": [
+72.0,
+250.9,
+538.6,
+302.0
+],
+"trecho": "10.7.1 - O atraso superior a 25 (vinte e cinco) dias autoriza a Administração a promover o bloqueio dos pagamentos devidos à CONTRATADA, até o limite de 5% (cinco por cento) do valor anual do contrato, a título de garantia.",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr15.16",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 15,
+"local": "",
+"item": "10.6.1",
+"bbox": [
+72.7,
+746.6,
+538.6,
+757.8
+],
+"trecho": "10.6.1 - O atraso superior a 25 (vinte e cinco) dias autoriza a Administração a",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr39.11",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 39,
+"local": "",
+"item": "19.6.2",
+"bbox": [
+72.0,
+702.4,
+539.6,
+733.7
+],
+"trecho": "19.6.2 — Ao prazo acima serão acrescidos os dias em que a CONTRATADA concorrer para o atraso dos pagamentos, sem qualquer ônus ou correção a ser paga pela SEME.",
+"imagem": true
+}
+],
+"total": 3
+},
+{
+"assunto": "garantia",
+"grupo": "Dinheiro",
+"nome": "Garantia do contrato",
+"dado": "",
+"fontes": [
+{
+"id": "03_Contrato_20261118095126.pdf#ocr9.8",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 9,
+"local": "",
+"item": "5.6",
+"bbox": [
+71.6,
+303.1,
+539.3,
+394.6
+],
+"trecho": "c) executar a garantia contratual, os valores das multas e as eventuais indenizações devidas à Administração, bem como reter os créditos decorrentes do contrato até o limite dos prejuízos que lhe forem causados, especialmente, aqueles decorrentes de responsabilização subsidiária por inadimplemento de obrigações trabalhistas, observando-se, para tanto, os critérios da compensação;",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr11.9",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 11,
+"local": "",
+"item": "6.7.1",
+"bbox": [
+71.6,
+355.3,
+421.9,
+366.1
+],
+"trecho": "a) quando conveniente a substituição da garantia de execução;",
+"imagem": true
+},
+{
+"id": "00_Seguro_Garantia_Contrato_20261118095115.pdf#p5-b29",
+"documento": "00_Seguro_Garantia_Contrato_20261118095115.pdf",
+"pagina": 5,
+"local": "",
+"item": "2.1",
+"bbox": [
+73.9,
+561.9,
+247.4,
+570.3
+],
+"trecho": "Apólice para garantia do Contrato Principal;"
+}
+],
+"total": 5
+},
+{
+"assunto": "aditivo",
+"grupo": "Prazo",
+"nome": "Acréscimos e supressões",
+"dado": "",
+"fontes": [
+{
+"id": "03_Contrato_20261118095126.pdf#ocr12.3",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 12,
+"local": "",
+"item": "6.7.2",
+"bbox": [
+71.6,
+184.7,
+539.3,
+276.1
+],
+"trecho": "6.7.2 - Nas alterações unilaterais a que se refere o inciso I do caput do item 6.7.1, acima, o contratado será obrigado a aceitar, nas mesmas condições contratuais, acréscimos ou supressões de até 25% (vinte e cinco por cento) do valor inicial atualizado do contrato que se fizerem nas obras, nos serviços ou nas compras, e, no caso de reforma de edifício ou de equipamento, o limite para os acréscim",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr11.7",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 11,
+"local": "",
+"item": "6.7.1",
+"bbox": [
+71.6,
+262.4,
+538.9,
+313.9
+],
+"trecho": "b) quando for necessária a modificação do valor contratual em decorrência de acréscimo ou diminuição quantitativa de seu objeto, nos limites permitidos pela Lei 14.133/2021;",
+"imagem": true
+}
+],
+"total": 2
+},
+{
+"assunto": "multa",
+"grupo": "Risco",
+"nome": "Multas",
+"dado": "",
+"fontes": [
+{
+"id": "03_Contrato_20261118095126.pdf#ocr27.6",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 27,
+"local": "",
+"item": "13.4.2.1",
+"bbox": [
+71.6,
+256.7,
+538.9,
+308.2
+],
+"trecho": "13.4.2.1 - Fixa-se a multa de mora em 0,3 % (três décimos por cento) por dia de atraso, a incidir sobre o valor total reajustado do contrato, ou sobre o saldo reajustado não atendido, caso o contrato encontre-se parcialmente executado;",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr16.3",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 16,
+"local": "",
+"item": "10.7",
+"bbox": [
+71.6,
+164.2,
+539.6,
+215.6
+],
+"trecho": "10.7 - A inobservância do prazo fixado para apresentação ou renovação da garantia acarretará a aplicação de multa de 0,2% (dois décimos por cento) do valor do contrato por dia de atraso, até o máximo de 5% (cinco por cento), o qual poderá ser",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr26.15",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 26,
+"local": "",
+"item": "13.4",
+"bbox": [
+71.3,
+564.1,
+539.3,
+755.6
+],
+"trecho": "13.4,1.1 - Quando os trabalhos de fiscalização da Administração da execução dos serviços forem dificultados, inclusive quando forem omitidas informações de responsabilidade da CONTRATADA referentes à execução contratual, ou prestadas da SEME; quando houver descumprimento na execução dos serviços especificados no Projeto, ou das Normas Técnicas pertinentes, que acarrete risco de grave prejuízo para",
+"imagem": true
+}
+],
+"total": 5
+},
+{
+"assunto": "extincao",
+"grupo": "Risco",
+"nome": "Quando o contrato pode acabar antes",
+"dado": "",
+"fontes": [
+{
+"id": "03_Contrato_20261118095126.pdf#ocr15.9",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 15,
+"local": "",
+"item": "10.3",
+"bbox": [
+71.6,
+481.3,
+538.9,
+512.6
+],
+"trecho": "10.3 - Em caso de rescisão do contrato ou de interrupção dos serviços, não será devolvida a garantia, a menos que a rescisão ou paralisação decorram de acordo com",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr29.13",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 29,
+"local": "",
+"item": "14.1",
+"bbox": [
+71.6,
+587.9,
+539.3,
+639.4
+],
+"trecho": "14.1 - A rescisão do presente contrato poderá ocorrer nas hipóteses e condições previstas nos artigos 137, 138 e 139 da Lei nº 14.133/2021, sem prejuízo da aplicação das sanções previstas no presente contrato.",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr29.14",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 29,
+"local": "",
+"item": "14.1",
+"bbox": [
+71.6,
+654.5,
+539.3,
+685.4
+],
+"trecho": "14,2 - Os casos de rescisão contratual serão formalmente motivados, assegurandose à CONTRATADA o direito à prévia e ampla defesa.",
+"imagem": true
+}
+],
+"total": 17
+},
+{
+"assunto": "recebimento",
+"grupo": "Execução",
+"nome": "Recebimento e medição",
+"dado": "",
+"fontes": [
+{
+"id": "03_Contrato_20261118095126.pdf#ocr35.10",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 35,
+"local": "",
+"item": "18.1",
+"bbox": [
+71.6,
+503.3,
+538.9,
+575.3
+],
+"trecho": "18.1 - A CONTRATADA será responsável por qualquer reparo ou conservação da obra durante 60 (sessenta) dias após o seu recebimento definitivo, sem prejuízo das responsabilidades previstas no Artigo 140, 82º, da Lei nº 14.133/2021 e artigo 618, do Código Civil.",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr39.1",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 39,
+"local": "",
+"item": "19.5",
+"bbox": [
+71.6,
+67.7,
+538.9,
+169.6
+],
+"trecho": "“e PREFEITURA MUNICIPAL DE VITÓRIA Secretaria Municipal de Obras recebimento definitivo, será realizado no prazo de até 10 (dez) dias corridos, contados a partir do recebimento provisório dos serviços, quando o gestor do contrato deverá providenciar o recebimento definitivo, momento em que concretiza",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr4.16",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 4,
+"local": "",
+"item": "4.1",
+"bbox": [
+71.6,
+613.8,
+540.0,
+645.5
+],
+"trecho": "4.1 - A CONTRATADA deverá apresentar a fatura após o fechamento da medição por parte da fiscalização da Secretaria Municipal de Educação - SEME.",
+"imagem": true
+}
+],
+"total": 41
+},
+{
+"assunto": "fiscal",
+"grupo": "Execução",
+"nome": "Quem fiscaliza",
+"dado": "",
+"fontes": [
+{
+"id": "03_Contrato_20261118095126.pdf#ocr30.14",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 30,
+"local": "",
+"item": "16.1",
+"bbox": [
+71.6,
+622.1,
+539.3,
+713.5
+],
+"trecho": "16.1 — A execução do presente contrato será acompanhada pelo gestor e fiscal do contrato designado pela SEME, permitida a assistência de terceiros para subsidiá-lo com informações pertinentes a essa atribuição, nos termos do art. 117 da Lei nº 14.133/2021 e art. 25 do Decreto Municipal nº 20.934/2022, que deverá atestar a realização de seu objeto, sem o que não será permitido qualquer pagamento.",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr31.8",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 31,
+"local": "",
+"item": "16.5.1",
+"bbox": [
+71.6,
+463.7,
+538.6,
+494.6
+],
+"trecho": "16.5.1. Gestor do Contrato: representante da Administração, designado para acompanhar a execução do contrato e promover as medidas necessárias à fiel",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr31.10",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 31,
+"local": "",
+"item": "16.5.2",
+"bbox": [
+71.3,
+529.9,
+538.9,
+561.2
+],
+"trecho": "16.5.2. Fiscal do Contrato: representante da Administração designado ou pessoa física ou jurídica contratada, com as atribuições de subsidiar ou assistir o Gestor do",
+"imagem": true
+}
+],
+"total": 22
+},
+{
+"assunto": "documentos",
+"grupo": "Execução",
+"nome": "O que manter em dia",
+"dado": "",
+"fontes": [
+{
+"id": "03_Contrato_20261118095126.pdf#ocr7.4",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 7,
+"local": "",
+"item": "4.11",
+"bbox": [
+71.6,
+271.1,
+538.9,
+322.2
+],
+"trecho": "4.11 - Constatada a situação de irregularidade em quaisquer das certidões da CONTRATADA, ela será notificada, por escrito, sem prejuízo do pagamento pelo objeto já executado, para, num prazo de 05 (cinco) dias úteis, regularizar tal situação",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr37.13",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 37,
+"local": "",
+"item": "19.2.1.1",
+"bbox": [
+71.6,
+600.1,
+538.9,
+691.6
+],
+"trecho": "19.2.1.1 - Constatada a situação de irregularidade em quaisquer das certidões da CONTRATADA, ela será notificada, por escrito, sem prejuízo do pagamento pelo objeto já executado, para, num prazo de 05 (cinco) dias úteis, regularizar tal situação ou, no mesmo prazo, apresentar defesa, a ser avaliada pela própria fiscalização quanto ao atendimento.",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr20.11",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 20,
+"local": "",
+"item": "12.9",
+"bbox": [
+71.6,
+449.6,
+539.3,
+520.9
+],
+"trecho": "12,10 - Manter, durante toda execução do contrato, todas as condições de habilitação e qualificação exigidas na licitação, inclusive, o recolhimento do ISSQN ao Município do Local da prestação do serviço, durante toda a execução do contrato, observando a legislação tributária vigente.",
+"imagem": true
+}
+],
+"total": 6
+},
+{
+"assunto": "subcontratar",
+"grupo": "Execução",
+"nome": "Subcontratação",
+"dado": "",
+"fontes": [
+{
+"id": "03_Contrato_20261118095126.pdf#ocr41.17",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 41,
+"local": "",
+"item": "20.1.1",
+"bbox": [
+72.0,
+759.6,
+538.6,
+771.1
+],
+"trecho": "20.1.1 - Será vedada a subcontratação sobre parcelas ou itens referentes à",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr42.3",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 42,
+"local": "",
+"item": "20.1.2",
+"bbox": [
+71.6,
+164.5,
+538.6,
+195.8
+],
+"trecho": "20.1.2 - A subcontratação não exclui a responsabilidade da CONTRATADA perante a CONTRATANTE quanto à qualidade técnica da obra ou do serviço prestado.",
+"imagem": true
+},
+{
+"id": "03_Contrato_20261118095126.pdf#ocr19.10",
+"documento": "03_Contrato_20261118095126.pdf",
+"pagina": 19,
+"local": "",
+"item": "12.6",
+"bbox": [
+71.6,
+575.6,
+539.3,
+705.6
+],
+"trecho": "12.6 - Pagar todos os encargos trabalhistas, previdenciários, fiscais e comerciais resultantes da execução deste contrato, especialmente o INSS, FGTS e ISS, anexando a cada fatura apresentada a SEME, a comprovação do efetivo recolhimento dos valores correspondentes à fatura do mês anterior, vedada a apresentação de Certidões Negativas como comprovação do pagamento dos encargos mencionados, respond",
+"imagem": true
+}
+],
+"total": 11
+}
+]
+},
+{
+"base": {
+"controle": "00394684000153-2-000011/2025",
+"orgao_cnpj": "00394684000153",
+"orgao": "SECRETARIA DE ESTADO DE ECONOMIA DO DISTRITO FEDERAL",
+"unidade": "SECRETARIA DE ESTADO DE ECONOMIA DO DF",
+"municipio": "Brasília",
+"uf": "DF",
+"tipo": "Contrato (termo inicial)",
+"categoria": "Serviços",
+"numero": "56008/2025",
+"objeto": "O objeto do presente instrumento é a contratação de empresa especializada para prestação de serviços de manutenção técnica nas modalidades preditiva, preventiva e corretiva, em atendimento contínuo (24 horas por dia, 7 dias por semana, 365 dias por ano), sem dedicação exclusiva de mão de obra, para assegurar a sustentabilidade e alta disponibilidade do Sistema de Infraestrutura de Alta Disponibilidade (SIAD) da marca APC/Schneider dos 3 (três) Centros de Dados da Secretaria de Estado de Economia",
+"valor": 6734000.0,
+"parcelas": 1,
+"assinatura": "2025-12-08",
+"inicio": "2025-12-08",
+"fim": "2027-12-08",
+"publicado": "2026-08-21",
+"atualizado": "2026-08-21T15:36:32"
+},
+"termos": [],
+"regras": [
+{
+"assunto": "vigencia",
+"grupo": "Prazo",
+"nome": "Vigência e prorrogação",
+"dado": "",
+"fontes": [
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p3-b9",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 3,
+"local": "",
+"item": "2.1",
+"bbox": [
+36.5,
+430.4,
+559.5,
+449.6
+],
+"trecho": "2.1. O prazo de vigência da contratação é de 24 (vinte e quatro) meses, contados da assinatura do CONTRATO, prorrogável por até 10 anos, na forma do artigo 107 da Lei nº 14.133, de 2021."
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p6-b20",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 6,
+"local": "",
+"item": "6.2.10",
+"bbox": [
+36.5,
+512.4,
+559.5,
+541.1
+],
+"trecho": "6.2.10. Constatando-se, junto ao SICAF, a situação de irregularidade da CONTRATADA, será providenciada sua notificação por escrito para que, no prazo de 5 (cinco) dias úteis, regularize sua situação ou no mesmo prazo apresente sua defesa. O prazo poderá ser prorrogado uma vez por igual período a critério do CONTRATANTE;"
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p3-b11",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 3,
+"local": "",
+"item": "2.1.2",
+"bbox": [
+36.5,
+476.4,
+274.7,
+486.1
+],
+"trecho": "2.1.2. A CONTRATADA não tem direito subjetivo à prorrogação contratual."
+}
+],
+"total": 23
+},
+{
+"assunto": "reajuste",
+"grupo": "Dinheiro",
+"nome": "Reajuste e repactuação",
+"dado": "ICTI",
+"data_base": "",
+"fontes": [
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p7-b13",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 7,
+"local": "",
+"item": "7.2",
+"bbox": [
+36.5,
+285.4,
+461.4,
+295.1
+],
+"trecho": "7.2. Os preços inicialmente contratados são fixos e irreajustáveis no prazo de 01 (um) ano contado da data do orçamento estimado."
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p7-b12",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 7,
+"local": "",
+"item": "7.1",
+"bbox": [
+36.5,
+252.9,
+559.5,
+281.6
+],
+"trecho": "7.1. Conforme o artigo 24 da Instrução Normativa SGD/ME nº 94, de 2023, recepcionada no Distrito Federal pelo Decreto Distrital nº 45.011, de 2023, será admitido o reajuste do valor do CONTRATO com base no Índice de Custos de Tecnologia da Informação - ICTI, mantido pela Fundação Instituto de Pesquisa Econômica Aplicada - IPEA, observado o interregno mínimo de 1 (um) ano, a contar da data do orçam"
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p7-b14",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 7,
+"local": "",
+"item": "7.3",
+"bbox": [
+36.5,
+298.9,
+559.5,
+327.6
+],
+"trecho": "7.3. Após o interregno de 01 (um) ano, e independentemente de pedido da CONTRATADA, os preços iniciais serão reajustados, mediante a aplicação, pela CONTRATANTE, do Índice de Custos de Tecnologia da Informação - ICTI, mantido pela Fundação Instituto de Pesquisa Econômica Aplicada - IPEA, exclusivamente para as obrigações iniciadas e concluídas após a ocorrência da anualidade."
+}
+],
+"total": 10
+},
+{
+"assunto": "pagamento",
+"grupo": "Dinheiro",
+"nome": "Pagamento",
+"dado": "",
+"fontes": [
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p6-b27",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 6,
+"local": "",
+"item": "6.3.1",
+"bbox": [
+36.5,
+682.9,
+559.5,
+702.1
+],
+"trecho": "6.3.1. O pagamento será mensal e efetuado a cada 30 (trinta) dias, contados a partir da data de apresentação da Nota Fiscal, desde que o documento de cobrança esteja em condições de liquidação de pagamento."
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p6-b28",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 6,
+"local": "",
+"item": "6.3.2",
+"bbox": [
+36.5,
+705.9,
+559.5,
+734.6
+],
+"trecho": "6.3.2. Passados 30 (trinta) dias sem o devido pagamento por parte do CONTRATANTE, a parcela devida será atualizada monetariamente desde o vencimento da obrigação até a data do efetivo pagamento de acordo com a variação “pro rata tempore”, do Índice de Custos de Tecnologia da Informação - ICTI, nos termos do art. 24 da IN/SGD nº 94/2022."
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p14-b37",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 14,
+"local": "",
+"item": "11.12",
+"bbox": [
+36.5,
+782.4,
+559.5,
+801.6
+],
+"trecho": "11.12. Se o valor da garantia for utilizado total ou parcialmente em pagamento de qualquer obrigação, a CONTRATADA obriga-se a fazer a respectiva reposição no prazo máximo de 05 (cinco) dias úteis, contados da data em que for notificada."
+}
+],
+"total": 14
+},
+{
+"assunto": "atraso",
+"grupo": "Dinheiro",
+"nome": "Se o órgão atrasar o pagamento",
+"dado": "",
+"fontes": [
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p7-b16",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 7,
+"local": "",
+"item": "7.5",
+"bbox": [
+36.5,
+344.9,
+559.5,
+364.1
+],
+"trecho": "7.5. No caso de atraso ou não divulgação do(s) índice(s) de reajustamento, a CONTRATANTE pagará à CONTRATADA a importância calculada pela última variação conhecida, liquidando a diferença correspondente tão logo seja(m) divulgado(s) o(s) índice(s) definitivo(s)."
+}
+],
+"total": 1
+},
+{
+"assunto": "garantia",
+"grupo": "Dinheiro",
+"nome": "Garantia do contrato",
+"dado": "",
+"fontes": [
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p14-b24",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 14,
+"local": "",
+"item": "11.2",
+"bbox": [
+36.5,
+540.4,
+559.5,
+559.6
+],
+"trecho": "11.2. Caso utilizada a modalidade de seguro-garantia, a apólice deverá ter validade por mais 90 (noventa) dias após o término da vigência contratual, permanecendo em vigor mesmo que a CONTRATADA não pague o prêmio nas datas convencionadas."
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p14-b25",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 14,
+"local": "",
+"item": "11.3",
+"bbox": [
+36.5,
+563.4,
+559.5,
+582.6
+],
+"trecho": "11.3. A apólice do seguro-garantia deverá acompanhar as modificações referentes à vigência do CONTRATO principal mediante a emissão do respectivo endosso pela seguradora."
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p14-b26",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 14,
+"local": "",
+"item": "11.4",
+"bbox": [
+36.5,
+586.4,
+559.5,
+605.6
+],
+"trecho": "11.4. Será permitida a substituição da apólice de seguro-garantia na data de renovação ou de aniversário, desde que mantidas as condições e coberturas da apólice vigente e nenhum período fique descoberto, ressalvado o disposto no item 11.5 deste CONTRATO."
+}
+],
+"total": 7
+},
+{
+"assunto": "aditivo",
+"grupo": "Prazo",
+"nome": "Acréscimos e supressões",
+"dado": "",
+"fontes": [
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p19-b16",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 19,
+"local": "",
+"item": "16.2",
+"bbox": [
+36.5,
+303.9,
+559.5,
+313.6
+],
+"trecho": "16.2. A CONTRATADA é obrigada a aceitar, nas mesmas condições contratuais, os acréscimos ou supressões que se fizerem necessários, até o limite de 25% (vinte"
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p9-b31",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 9,
+"local": "",
+"item": "9.1.45",
+"bbox": [
+36.5,
+666.9,
+559.5,
+686.1
+],
+"trecho": "9.1.45. A CONTRATADA fica obrigada a aceitar nas mesmas condições contratuais os acréscimos ou supressões que se fizerem necessárias no montante de até 25% (vinte e cinco por cento) do valor inicialmente contratado nos termos do art. 125 da Lei Federal nº 14.133/ 2021;"
+}
+],
+"total": 2
+},
+{
+"assunto": "multa",
+"grupo": "Risco",
+"nome": "Multas",
+"dado": "",
+"fontes": [
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p5-b5r4",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 5,
+"local": "",
+"item": "3",
+"bbox": [
+78.0,
+78.5,
+518.0,
+302.0
+],
+"trecho": "3. | Programada/Demandada - Normal com complexidade baixa: Serviços que não comprometem as atividades normais do CONTRATANTE. | 8 horas | 24 horas | Multa de 0,5 % do valor do contrato por cada dia de atraso, até um limite de 5% do valor do contrato."
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p5-b7r4",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 5,
+"local": "",
+"item": "3",
+"bbox": [
+73.0,
+320.5,
+523.0,
+619.0
+],
+"trecho": "3. | No caso de situação em que a falha de um componente do SIAD dos Data Centers não comprometa o funcionamento das atividades normais do CONTRATANTE. Complexidade Baixa. | 8 horas | 24 horas | Multa de 0,6 % do valor do contrato por cada hora de atraso após o prazo estipulado, até um limite de 6% do valor do contrato."
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p16-b17r1",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 16,
+"local": "",
+"item": "12.1.4.2",
+"bbox": [
+73.0,
+535.0,
+523.0,
+813.8
+],
+"trecho": "a | dar causa à inexecução parcial do contrato; | Quando a CONTRATADA não cumpre integralmente o que foi acordado, mas executa uma parte do contrato. Por exemplo, entrega uma quantidade menor de produtos do que o solicitado, realiza apenas uma etapa de uma ordem de serviço ou presta o serviço por um período inferior ao estipulado. | Multa de 10% do valor do Contrato"
+}
+],
+"total": 16
+},
+{
+"assunto": "extincao",
+"grupo": "Risco",
+"nome": "Quando o contrato pode acabar antes",
+"dado": "",
+"fontes": [
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p7-b18",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 7,
+"local": "",
+"item": "7.7",
+"bbox": [
+36.5,
+381.4,
+559.5,
+400.6
+],
+"trecho": "7.7. Caso o(s) índice(s) estabelecido(s) para reajustamento venha(m) a ser extinto(s) ou de qualquer forma não possa(m) mais ser utilizado(s), será(ão) adotado(s), em substituição, o(s) que vier(em) a ser determinado(s) pela legislação então em vigor."
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p18-b7",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 18,
+"local": "",
+"item": "13.1.1",
+"bbox": [
+36.5,
+166.4,
+559.5,
+185.6
+],
+"trecho": "13.1.1. O CONTRATO poderá ser extinto antes do prazo nele fixado, sem ônus para a CONTRATANTE, quando esta não dispuser de créditos orçamentários para sua continuidade ou quando entender que o CONTRATO não mais lhe oferece vantagem."
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p18-b10",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 18,
+"local": "",
+"item": "13.2",
+"bbox": [
+36.5,
+235.4,
+559.5,
+254.6
+],
+"trecho": "13.2. O CONTRATO poderá ser extinto antes de cumpridas as obrigações nele estipuladas, ou antes do prazo nele fixado, por algum dos motivos previstos no artigo 137 da Lei nº 14.133, de 2021, bem como amigavelmente, assegurados o contraditório e a ampla defesa."
+}
+],
+"total": 17
+},
+{
+"assunto": "recebimento",
+"grupo": "Execução",
+"nome": "Recebimento e medição",
+"dado": "",
+"fontes": [
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p9-b18",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 9,
+"local": "",
+"item": "9.1.32",
+"bbox": [
+36.5,
+358.4,
+559.5,
+396.6
+],
+"trecho": "9.1.32. Após aceite dos serviços mediante a emissão do Termo de Recebimento Definitivo (TRD) e/ou documento equivalente realizado pelo CONTRATANTE, a CONTRATADA deverá encaminhar à comissão de execução do CONTRATO a(s) Nota(s) Fiscal(is) Fatura(s) e demais documentos obrigatórios exigidos e/ou certidões em até 2 (dois) dias úteis após recebido e assinado o TRD, salvo motivo justificável que o impe"
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p4-b12",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 4,
+"local": "",
+"item": "3.7.3",
+"bbox": [
+36.5,
+333.9,
+559.5,
+353.1
+],
+"trecho": "3.7.3. A execução será apurada mensalmente conforme o Instrumento de Medição de Resultado (IMR) e a programação de manutenções acordada entre CONTRATADA e CONTRATANTE."
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p5-b9",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 5,
+"local": "",
+"item": "3.10.1",
+"bbox": [
+36.5,
+636.4,
+366.7,
+646.1
+],
+"trecho": "3.10.1. Os serviços e demais fornecimentos serão recebidos provisoriamente no ato da sua realização."
+}
+],
+"total": 12
+},
+{
+"assunto": "fiscal",
+"grupo": "Execução",
+"nome": "Quem fiscaliza",
+"dado": "",
+"fontes": [
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p3-b23",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 3,
+"local": "",
+"item": "3.6.1.1",
+"bbox": [
+36.5,
+718.4,
+559.5,
+787.6
+],
+"trecho": "I - Gestor do Contrato: Servidor com capacidade gerencial, técnica e operacional, relacionada ao processo de gestão do CONTRATO; II - Fiscal Requisitante: Servidor representante do CONTRATANTE indicado pela autoridade competente, responsável em fiscalizar o CONTRATO do ponto de vista funcional da Solução de Tecnologia da Informação; III - Fiscal Técnico: Servidor representante do CONTRATANTE indic"
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p4-b11",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 4,
+"local": "",
+"item": "3.7.2",
+"bbox": [
+36.5,
+310.9,
+559.5,
+330.1
+],
+"trecho": "3.7.2. A execução será acompanhada por Fiscalização Contratual, e as solicitações de manutenção serão feitas por Ordem de Serviço. É de responsabilidade da CONTRATADA manter a segurança e a conformidade com as normas de manutenção dos equipamentos."
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p8-b18",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 8,
+"local": "",
+"item": "9.1.4",
+"bbox": [
+36.5,
+343.4,
+559.5,
+362.6
+],
+"trecho": "9.1.4. Atender às determinações regulares emitidas pelo fiscal ou gestor do CONTRATO ou autoridade superior (art. 137, II, da Lei nº 14.133, de 2021) e prestar todo esclarecimento ou informação por eles solicitados;"
+}
+],
+"total": 8
+},
+{
+"assunto": "documentos",
+"grupo": "Execução",
+"nome": "O que manter em dia",
+"dado": "",
+"fontes": [
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p8-b26",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 8,
+"local": "",
+"item": "9.1.11",
+"bbox": [
+36.5,
+565.4,
+559.5,
+584.6
+],
+"trecho": "9.1.11. Manter durante toda a vigência do CONTRATO, em compatibilidade com as obrigações assumidas, todas as condições de habilitação e qualificação exigidas para habilitação na licitação;"
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p9-b19",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 9,
+"local": "",
+"item": "9.1.33",
+"bbox": [
+36.5,
+400.4,
+559.5,
+419.6
+],
+"trecho": "9.1.33. Observar sempre a data de validade das certidões e/ou documentos equivalentes, as quais deverão conter data de emissão maior ou igual à do dia de encaminhamento da(s) fatura(s) para os procedimentos de pagamento;"
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p6-b21",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 6,
+"local": "",
+"item": "6.2.11",
+"bbox": [
+36.5,
+544.9,
+559.5,
+573.6
+],
+"trecho": "6.2.11. Não havendo regularização ou sendo a defesa considerada improcedente, o CONTRATANTE deverá comunicar aos órgãos responsáveis pela fiscalização da regularidade fiscal quanto à inadimplência da CONTRATADA, bem como quanto à existência de pagamento a ser efetuado para que sejam acionados os meios pertinentes e necessários para garantir o recebimento de seus créditos;"
+}
+],
+"total": 4
+},
+{
+"assunto": "subcontratar",
+"grupo": "Execução",
+"nome": "Subcontratação",
+"dado": "",
+"fontes": [
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p5-b16",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 5,
+"local": "",
+"item": "4.1",
+"bbox": [
+36.5,
+801.4,
+237.3,
+811.1
+],
+"trecho": "4.1. Não será admitida a subcontratação do objeto contratual."
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p9-b33",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 9,
+"local": "",
+"item": "9.1.46.1",
+"bbox": [
+36.5,
+712.9,
+559.5,
+751.1
+],
+"trecho": "9.1.46.1. Todas as informações obtidas ou extraídas pela CONTRATADA quando da execução dos serviços deverão ser tratadas como confidenciais, sendo vedada qualquer reprodução, utilização ou divulgação a terceiros, devendo a CONTRATADA zelar por si e por seus sócios, empregados e subcontratados pela manutenção do sigilo absoluto sobre os dados, informações, documentos, especificações técnicas e come"
+},
+{
+"id": "00_SEI0403300005204202412ORION.pdf#p12-b29",
+"documento": "00_SEI0403300005204202412ORION.pdf",
+"pagina": 12,
+"local": "",
+"item": "9.8.1.2.6",
+"bbox": [
+36.5,
+687.4,
+559.5,
+725.6
+],
+"trecho": "9.8.1.2.6. Todas as informações obtidas ou extraídas pela CONTRATADA quando da execução dos serviços deverão ser tratadas como confidenciais, sendo vedada qualquer reprodução, utilização ou divulgação a terceiros, devendo a CONTRATADA zelar por si e por seus sócios, empregados e subcontratados pela manutenção do sigilo absoluto sobre os dados, informações, documentos, especificações técnicas e com"
+}
+],
+"total": 5
+}
+]
+},
+{
+"base": {
+"controle": "13100722000160-2-000111/2025",
+"orgao_cnpj": "13100722000160",
+"orgao": "BAHIA TRIBUNAL DE JUSTICA",
+"unidade": "TRIBUNAL DE JUSTICA DO ESTADO DA BAHIA",
+"municipio": "Salvador",
+"uf": "BA",
+"tipo": "Contrato (termo inicial)",
+"categoria": "Serviços",
+"numero": "107/2025",
+"objeto": "O objeto do presente instrumento é a contratação de empresa especializada para instalação e manutenção de Ativos de Rede – Switchs de Borda POE e Pontos de Acesso WiFi-6",
+"valor": 3518587.5,
+"parcelas": 2,
+"assinatura": "2025-11-16",
+"inicio": "2025-11-17",
+"fim": "2028-11-16",
+"publicado": "2026-10-08",
+"atualizado": "2026-10-08T15:08:37"
+},
+"termos": [],
+"regras": [
+{
+"assunto": "vigencia",
+"grupo": "Prazo",
+"nome": "Vigência e prorrogação",
+"dado": "",
+"fontes": [
+{
+"id": "02_documento.pdf#p2-b16",
+"documento": "02_documento.pdf",
+"pagina": 2,
+"local": "",
+"item": "2.1",
+"bbox": [
+34.5,
+502.3,
+560.4,
+534.3
+],
+"trecho": "2.1. O prazo de vigência da contratação é de 36 (trinta e seis) meses, a contar da data da assinatura do Contrato, observado o artigo 105 da Lei Federal n° 14.133, de 2021."
+},
+{
+"id": "02_documento.pdf#p6-b1",
+"documento": "02_documento.pdf",
+"pagina": 6,
+"local": "",
+"item": "7.9",
+"bbox": [
+34.5,
+160.8,
+560.2,
+192.8
+],
+"trecho": "7.9. O Contratante, no prazo máximo de 60 (sessenta) dias, prorrogável por igual período mediante"
+},
+{
+"id": "01_documento.pdf#p18-b9",
+"documento": "01_documento.pdf",
+"pagina": 18,
+"local": "",
+"item": "3.4",
+"bbox": [
+85.1,
+260.4,
+491.8,
+284.8
+],
+"trecho": "Conforme previsto na clausula segunda da minuta contratual, a vigência será de 36 (trinta e seis) meses, a contar da data da assinatura do Contrato."
+}
+],
+"total": 68
+},
+{
+"assunto": "reajuste",
+"grupo": "Dinheiro",
+"nome": "Reajuste e repactuação",
+"dado": "",
+"data_base": "",
+"fontes": [
+{
+"id": "02_documento.pdf#p5-b1",
+"documento": "02_documento.pdf",
+"pagina": 5,
+"local": "",
+"item": "7.1",
+"bbox": [
+34.5,
+60.6,
+560.1,
+110.5
+],
+"trecho": "7.1. Os preços inicialmente contratados são fixos e irreajustáveis no prazo de 1 (um) ano contado de 18/03/2025, data do orçamento estimado (art. 92, inciso V e §3° da Lei Federal n° 14.133, de 2021)."
+},
+{
+"id": "02_documento.pdf#p5-b6",
+"documento": "02_documento.pdf",
+"pagina": 5,
+"local": "",
+"item": "7.4",
+"bbox": [
+34.5,
+336.6,
+560.4,
+386.6
+],
+"trecho": "7.4. No caso de atraso ou não divulgação do(s) índice(s) de reajustamento, o Contratante pagará à Contratada a importância calculada pela última variação conhecida, liquidando a diferença correspondente"
+},
+{
+"id": "02_documento.pdf#p5-b8",
+"documento": "02_documento.pdf",
+"pagina": 5,
+"local": "",
+"item": "7.5",
+"bbox": [
+34.5,
+432.7,
+560.4,
+482.6
+],
+"trecho": "7.5. Caso o(s) índice(s) estabelecido(s) para reajustamento venha(m) a ser extinto(s) ou de qualquer forma não possa(m) mais ser utilizado(s), será(ão) adotado(s), em substituição, o(s) que vier(em) a ser determinado(s) pela legislação então em vigor."
+}
+],
+"total": 15
+},
+{
+"assunto": "pagamento",
+"grupo": "Dinheiro",
+"nome": "Pagamento",
+"dado": "",
+"fontes": [
+{
+"id": "03_documento.pdf#p25-b7",
+"documento": "03_documento.pdf",
+"pagina": 25,
+"local": "",
+"item": "7.3.1",
+"bbox": [
+36.4,
+228.5,
+558.9,
+246.2
+],
+"trecho": "7.3.1. O pagamento será efetuado no prazo de 05 (cinco) dias úteis contados da finalização da liquidação da despesa, conforme subitem anterior."
+},
+{
+"id": "02_documento.pdf#p7-b1",
+"documento": "02_documento.pdf",
+"pagina": 7,
+"local": "",
+"item": "8.1",
+"bbox": [
+49.5,
+160.2,
+560.0,
+194.0
+],
+"trecho": "f) efetuar o pagamento à Contratada do valor correspondente ao fornecimento do objeto, no prazo, forma e condições estabelecidos no Termo de Referência;"
+},
+{
+"id": "02_documento.pdf#p4-b5",
+"documento": "02_documento.pdf",
+"pagina": 4,
+"local": "",
+"item": "6.1",
+"bbox": [
+34.5,
+657.1,
+560.2,
+689.1
+],
+"trecho": "6.1. O prazo para pagamento à Contratada e as demais condições a ele referentes encontram-se definidos"
+}
+],
+"total": 9
+},
+{
+"assunto": "atraso",
+"grupo": "Dinheiro",
+"nome": "Se o órgão atrasar o pagamento",
+"dado": "",
+"fontes": [
+{
+"id": "02_documento.pdf#p5-b6",
+"documento": "02_documento.pdf",
+"pagina": 5,
+"local": "",
+"item": "7.4",
+"bbox": [
+34.5,
+336.6,
+560.4,
+386.6
+],
+"trecho": "7.4. No caso de atraso ou não divulgação do(s) índice(s) de reajustamento, o Contratante pagará à Contratada a importância calculada pela última variação conhecida, liquidando a diferença correspondente"
+},
+{
+"id": "03_documento.pdf#p25-b8",
+"documento": "03_documento.pdf",
+"pagina": 25,
+"local": "",
+"item": "7.3.2",
+"bbox": [
+36.4,
+250.7,
+559.0,
+268.4
+],
+"trecho": "7.3.2. No caso de atraso pelo Contratante, os valores devidos à contratada serão atualizados monetariamente entre o termo final do prazo de pagamento até a data de sua efetiva realização, de acordo com a variação do Índice Nacional de Preços - INPC do IBGE, pro rata tempore."
+}
+],
+"total": 2
+},
+{
+"assunto": "garantia",
+"grupo": "Dinheiro",
+"nome": "Garantia do contrato",
+"dado": "",
+"fontes": [
+{
+"id": "03_documento.pdf#p22-b16",
+"documento": "03_documento.pdf",
+"pagina": 22,
+"local": "",
+"item": "4.6.1",
+"bbox": [
+36.4,
+390.7,
+558.9,
+408.4
+],
+"trecho": "4.6.1. Será exigida a garantia da contratação prevista nos arts. 96 e seguintes da Lei Federal nº 14.133, de 2021, no percentual de 5 % (cinco por cento) do valor total do Contrato, podendo recair sobre qualquer das modalidades indicadas no §1° do referido art. 96."
+},
+{
+"id": "02_documento.pdf#p11-b10",
+"documento": "02_documento.pdf",
+"pagina": 11,
+"local": "",
+"item": "11.3.2",
+"bbox": [
+45.9,
+652.9,
+560.4,
+722.7
+],
+"trecho": "b) O atraso injustificado do prazo fixado para apresentação, suplementação ou reposição de garantia contratual ensejará a aplicação de multa moratória no percentual de 1% (um porcento) ao dia, incidente sobre o valor global do contrato, limitado ao valor da própria garantia contratual."
+},
+{
+"id": "03_documento.pdf#p31-b3",
+"documento": "03_documento.pdf",
+"pagina": 31,
+"local": "",
+"item": "2.3",
+"bbox": [
+39.2,
+132.0,
+556.2,
+181.0
+],
+"trecho": "A contratação deverá ser realizada através de Ata de Registro de Preço (ARP), com base em um Termo de Referência (TR) detalhado, que especifique os requisitos técnicos, quantitativos e qualitativos dos equipamentos e serviços a serem contratados. O prazo contratual será de 36 meses, com garantia contratual de 5%."
+}
+],
+"total": 12
+},
+{
+"assunto": "aditivo",
+"grupo": "Prazo",
+"nome": "Acréscimos e supressões",
+"dado": "",
+"fontes": [
+{
+"id": "03_documento.pdf#p263-b14",
+"documento": "03_documento.pdf",
+"pagina": 263,
+"local": "",
+"item": "1.2",
+"bbox": [
+85.1,
+525.9,
+509.9,
+558.4
+],
+"trecho": "1.2 É vedado efetuar acréscimos nos quantitativos fixados pela ata de registro de preços, inclusive o aumento de que trata o art. 125 da Lei Federal nº 14.133, de 2021, o qual somente poderá ser efetuado em função de cada objeto efetivamente contratado."
+},
+{
+"id": "03_documento.pdf#p281-b20",
+"documento": "03_documento.pdf",
+"pagina": 281,
+"local": "",
+"item": "14.2",
+"bbox": [
+85.3,
+525.6,
+509.9,
+558.2
+],
+"trecho": "14.2. A Contratada é obrigado a aceitar, nas mesmas condições contratuais, os acréscimos ou supressões que se fizerem necessários, até o limite de 25% (vinte e cinco por cento) do valor inicial atualizado do contrato (art. 125 da Lei Federal n° 14.133, de 2021)."
+},
+{
+"id": "03_documento.pdf#p27-b22",
+"documento": "03_documento.pdf",
+"pagina": 27,
+"local": "",
+"item": "8.2.4",
+"bbox": [
+36.4,
+733.8,
+558.9,
+760.6
+],
+"trecho": "b) Na hipótese de o consórcio não ser formado integralmente por microempresas ou empresas de pequeno porte, para fins de habilitação econômicofinanceira, haverá um acréscimo no percentual de 10% (dez por cento) a 30% (trinta por cento) para o consórcio em relação ao valor exigido para os licitantes individuais."
+}
+],
+"total": 3
+},
+{
+"assunto": "multa",
+"grupo": "Risco",
+"nome": "Multas",
+"dado": "",
+"fontes": [
+{
+"id": "02_documento.pdf#p11-b2",
+"documento": "02_documento.pdf",
+"pagina": 11,
+"local": "",
+"item": "11.3.1",
+"bbox": [
+46.5,
+88.8,
+560.4,
+140.6
+],
+"trecho": "a) No caso de descumprimento total da obrigação principal, será aplicada multa compensatória no percentual de 10% (dez por cento) incidente sobre o valor global do contrato."
+},
+{
+"id": "02_documento.pdf#p11-b4",
+"documento": "02_documento.pdf",
+"pagina": 11,
+"local": "",
+"item": "11.3.1",
+"bbox": [
+47.1,
+238.8,
+560.2,
+290.6
+],
+"trecho": "c) No caso de descumprimento da obrigação acessória, será aplicada multa compensatória no percentual de 5% (cinco por cento) incidente sobre o valor da obrigação descumprida ou da estimativa arbitrada do seu custo."
+},
+{
+"id": "02_documento.pdf#p11-b9",
+"documento": "02_documento.pdf",
+"pagina": 11,
+"local": "",
+"item": "11.3.2",
+"bbox": [
+46.5,
+568.9,
+560.4,
+638.7
+],
+"trecho": "a) O atraso injustificado na execução do Contrato ensejará a aplicação de multa moratória no percentual de 1% (um por cento) ao dia, incidente sobre o valor da obrigação descumprida ou da estimativa arbitrada do seu custo, observado o percentual máximo total de30% (trinta porcento)."
+}
+],
+"total": 7
+},
+{
+"assunto": "extincao",
+"grupo": "Risco",
+"nome": "Quando o contrato pode acabar antes",
+"dado": "",
+"fontes": [
+{
+"id": "02_documento.pdf#p5-b8",
+"documento": "02_documento.pdf",
+"pagina": 5,
+"local": "",
+"item": "7.5",
+"bbox": [
+34.5,
+432.7,
+560.4,
+482.6
+],
+"trecho": "7.5. Caso o(s) índice(s) estabelecido(s) para reajustamento venha(m) a ser extinto(s) ou de qualquer forma não possa(m) mais ser utilizado(s), será(ão) adotado(s), em substituição, o(s) que vier(em) a ser determinado(s) pela legislação então em vigor."
+},
+{
+"id": "02_documento.pdf#p14-b0",
+"documento": "02_documento.pdf",
+"pagina": 14,
+"local": "",
+"item": "12.1.2",
+"bbox": [
+34.5,
+30.6,
+559.8,
+80.5
+],
+"trecho": "12.1.2. Poderá a Administração, entretanto, optar pela extinção do contrato, hipótese em que adotará as medidas admitidas em lei para a continuidade da execução contratual."
+},
+{
+"id": "02_documento.pdf#p14-b9",
+"documento": "02_documento.pdf",
+"pagina": 14,
+"local": "",
+"item": "12.2.3",
+"bbox": [
+34.5,
+516.7,
+560.3,
+620.7
+],
+"trecho": "12.2.3. Contrato será extinto caso se constate que a Contratada mantém vínculo de natureza técnica, comercial, econômica, financeira, trabalhista ou civil com dirigente do órgão ou entidade Contratante ou com agente público que tenha desempenhado função na licitação ou atue na fiscalização ou na gestão do Contrato, ou que deles seja cônjuge, companheiro ou parente em linha reta, colateral ou por a"
+}
+],
+"total": 16
+},
+{
+"assunto": "recebimento",
+"grupo": "Execução",
+"nome": "Recebimento e medição",
+"dado": "",
+"fontes": [
+{
+"id": "03_documento.pdf#p24-b22",
+"documento": "03_documento.pdf",
+"pagina": 24,
+"local": "",
+"item": "7.1.2",
+"bbox": [
+36.4,
+662.3,
+558.9,
+689.1
+],
+"trecho": "7.1.2. Os bens poderão ser rejeitados, no todo ou em parte, inclusive antes do recebimento provisório, quando em desacordo com as especificações constantes neste Termo de Referência e na proposta, devendo ser substituídos no prazo de 15 (quinze) dias, a contar da intimação da contratada, às suas custas, sem prejuízo da aplicação das penalidades (art. 140, §1º da Lei Federal nº 14.133, de 2021)."
+},
+{
+"id": "03_documento.pdf#p24-b23",
+"documento": "03_documento.pdf",
+"pagina": 24,
+"local": "",
+"item": "7.1.3",
+"bbox": [
+36.4,
+693.6,
+558.8,
+720.5
+],
+"trecho": "7.1.3. O recebimento definitivo ocorrerá no prazo de 10 (dez) dias úteis, a contar do recebimento da(s) nota(s) fiscal(is) ou do(s) instrumento(s) de cobrança equivalente(s) pela Administração, após a verificação da qualidade e quantidade do material e consequente aceitação mediante termo detalhado (art. 92, inciso VII da Lei Federal n° 14.133, de 2021)."
+},
+{
+"id": "03_documento.pdf#p24-b21",
+"documento": "03_documento.pdf",
+"pagina": 24,
+"local": "",
+"item": "7.1.1",
+"bbox": [
+36.4,
+630.8,
+558.9,
+657.7
+],
+"trecho": "7.1.1. Os bens serão recebidos provisoriamente, de forma sumária, no ato da entrega, juntamente com a(s) nota(s) fiscal(is) ou instrumento(s) de cobrança equivalente(s), pelo(a) responsável pelo acompanhamento e fiscalização do contrato, para efeito de posterior verificação de sua conformidade com as especificações constantes neste Termo de Referência e na proposta"
+}
+],
+"total": 9
+},
+{
+"assunto": "fiscal",
+"grupo": "Execução",
+"nome": "Quem fiscaliza",
+"dado": "",
+"fontes": [
+{
+"id": "00_documento.pdf#p1-b11",
+"documento": "00_documento.pdf",
+"pagina": 1,
+"local": "",
+"item": "",
+"bbox": [
+42.5,
+561.5,
+552.7,
+593.5
+],
+"trecho": "Art. 2º Designa como Gestor Titular de Contrato o Coordenador da Coordenação de Produção e Comunicação – CPROD. Parágrafo único. O Gestor de Contrato Suplente será o servidor designado para responder nas eventuais faltas e impedimentos legais do Gestor Titular."
+},
+{
+"id": "00_documento.pdf#p1-b15",
+"documento": "00_documento.pdf",
+"pagina": 1,
+"local": "",
+"item": "",
+"bbox": [
+42.5,
+715.5,
+552.8,
+769.5
+],
+"trecho": "Art. 6º O Fiscal Técnico do Contrato é o servidor designado, com conhecimento técnico do objeto contratado, para auxiliar o gestor de contrato na fi scalização dos aspectos técnicos do produto ou serviço contratado, com o objetivo de aferir se a quantidade, qualidade, tempo e modo da entrega do produto ou da prestação dos serviços estão compatíveis com o instrumento contratual para efeito de pagam"
+},
+{
+"id": "00_documento.pdf#p1-b13",
+"documento": "00_documento.pdf",
+"pagina": 1,
+"local": "",
+"item": "",
+"bbox": [
+42.5,
+649.5,
+552.7,
+670.5
+],
+"trecho": "Art. 4º O Gestor do contrato é o responsável por gerir a execução contratual, representando a Administração na realização dos atos administrativos decisórios, com o auxílio dos Fiscais Demandante, Técnico e Administrativo."
+}
+],
+"total": 10
+},
+{
+"assunto": "documentos",
+"grupo": "Execução",
+"nome": "O que manter em dia",
+"dado": "",
+"fontes": [
+{
+"id": "02_documento.pdf#p8-b4",
+"documento": "02_documento.pdf",
+"pagina": 8,
+"local": "",
+"item": "9.1",
+"bbox": [
+45.9,
+375.1,
+560.0,
+426.8
+],
+"trecho": "g) manter durante toda a vigência do Contrato, em compatibilidade com as obrigações assumidas, todas as condições exigidas para habilitação na licitação ou no procedimento de contratação direta;"
+},
+{
+"id": "03_documento.pdf#p265-b11",
+"documento": "03_documento.pdf",
+"pagina": 265,
+"local": "",
+"item": "6.3",
+"bbox": [
+85.1,
+441.4,
+510.0,
+463.1
+],
+"trecho": "6.3 Como condição para celebração do contrato, o Fornecedor deverá manter, durante todo o prazo de vigência da Ata de Registro de Preços, todas as condições de habilitação."
+},
+{
+"id": "03_documento.pdf#p32-b26",
+"documento": "03_documento.pdf",
+"pagina": 32,
+"local": "",
+"item": "3.2.3.9",
+"bbox": [
+39.2,
+798.7,
+555.2,
+810.3
+],
+"trecho": "3.2.3.9. Manter, durante a vigência do contrato, todas as condições de habilitação e qualificação exigidas"
+}
+],
+"total": 7
+},
+{
+"assunto": "subcontratar",
+"grupo": "Execução",
+"nome": "Subcontratação",
+"dado": "",
+"fontes": [
+{
+"id": "02_documento.pdf#p3-b9",
+"documento": "02_documento.pdf",
+"pagina": 3,
+"local": "",
+"item": "4.1",
+"bbox": [
+34.5,
+557.5,
+559.9,
+589.5
+],
+"trecho": "4.1. Não é admitida a subcontratação do objeto contratual (art. 122, §2°, da Lei Federal n° 14.133, de 2021)."
+},
+{
+"id": "02_documento.pdf#p17-b0",
+"documento": "02_documento.pdf",
+"pagina": 17,
+"local": "",
+"item": "17.6",
+"bbox": [
+34.5,
+30.6,
+560.4,
+80.5
+],
+"trecho": "17.6 A Contratada deverá exigir de suboperadores e subcontratados o cumprimento dos deveres desta Cláusula, permanecendo integralmente responsável por garantir sua observância."
+},
+{
+"id": "03_documento.pdf#p22-b13",
+"documento": "03_documento.pdf",
+"pagina": 22,
+"local": "",
+"item": "4.5.1",
+"bbox": [
+36.4,
+338.7,
+275.6,
+347.2
+],
+"trecho": "4.5.1. Não será admitida a subcontratação do objeto contratual."
+}
+],
+"total": 8
+}
+]
+},
+{
+"base": {
+"controle": "37115482000135-2-000157/2025",
+"orgao_cnpj": "37115482000135",
+"orgao": "POLICIA CIVIL DO DISTRITO FEDERAL",
+"unidade": "POLÍCIA CIVIL DO DISTRITO FEDERAL",
+"municipio": "Brasília",
+"uf": "DF",
+"tipo": "Contrato (termo inicial)",
+"categoria": "Serviços",
+"numero": "00064/2025",
+"objeto": "CONTRATAÇÃO DE SERVIÇOS CONTINUADOS DE MANUTENÇÃO CONTEMPLANDO: MANUTENÇÃO PREVENTIVA, MANUTENÇÃO CORRETIVA, E MANUTENÇÃO NÃO PROGRAMADA (ATENDIMENTO EMERGENCIAL), ALÉM DE ASSISTÊNCIA TÉCNICA ESPECIALIZADA COM FORNECIMENTO DE PEÇAS, PARA OS EQUIPAMENTOS E SISTEMAS DAS CÂMARAS DE FUMIGAÇÃO DE CIANOACRILATO E ACELERAÇÃO DE NINIDRINA E DFO DO LABORATÓRIO DE EXAMES PAPILOSCÓPICOS (LEP), INSTALADAS NO INSTITUTO DE IDENTIFICAÇÃO (II) DA POLÍCIA CIVIL DO DISTRITO FEDERAL (PCDF).",
+"valor": 1508202.54,
+"parcelas": 60,
+"assinatura": "2025-10-17",
+"inicio": "2025-10-17",
+"fim": "2030-10-17",
+"publicado": "2026-06-15",
+"atualizado": "2026-06-15T07:54:47"
+},
+"termos": [],
+"regras": [
+{
+"assunto": "vigencia",
+"grupo": "Prazo",
+"nome": "Vigência e prorrogação",
+"dado": "",
+"fontes": [
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p3-b7",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 3,
+"local": "",
+"item": "2.1",
+"bbox": [
+40.2,
+182.6,
+554.8,
+222.3
+],
+"trecho": "2.1. O prazo de vigência da contratação é de 05 (cinco) anos, contados da data de publicação de seu extrato no Diário Oficial do Distrito Federal, prorrogável por até 10 anos, na forma dos artigos 106 e 107 da Lei n°. 14.133, de 2021."
+},
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p3-b17",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 3,
+"local": "",
+"item": "2.2",
+"bbox": [
+40.2,
+411.2,
+439.6,
+424.1
+],
+"trecho": "2.2. O CONTRATADO não tem direito subjetivo à prorrogação contratual."
+},
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p3-b18",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 3,
+"local": "",
+"item": "2.3",
+"bbox": [
+40.2,
+430.5,
+516.3,
+443.4
+],
+"trecho": "2.3. A prorrogação de contrato deverá ser promovida mediante celebração de termo aditivo."
+}
+],
+"total": 14
+},
+{
+"assunto": "reajuste",
+"grupo": "Dinheiro",
+"nome": "Reajuste e repactuação",
+"dado": "IPCA",
+"data_base": "",
+"fontes": [
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p4-b8",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 4,
+"local": "",
+"item": "7.2",
+"bbox": [
+40.2,
+203.6,
+553.9,
+243.3
+],
+"trecho": "7.2. Após o interregno de um ano, e independentemente de pedido do CONTRATADO, os preços iniciais serão reajustados, mediante a aplicação, pelo CONTRATANTE, do Índice Nacional de Preços ao Consumidor Amplo-IPCA, exclusivamente para as obrigações iniciadas e concluídas após a ocorrência da"
+},
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p4-b12",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 4,
+"local": "",
+"item": "7.4",
+"bbox": [
+40.1,
+295.7,
+552.1,
+335.5
+],
+"trecho": "7.4. No caso de atraso ou não divulgação do(s) índice (s) de reajustamento, o CONTRATANTE pagará ao CONTRATADO a importância calculada pela última variação conhecida, liquidando a diferença correspondente tão logo seja(m) divulgado(s) o(s) índice(s) definitivo(s)."
+},
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p4-b13",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 4,
+"local": "",
+"item": "7.5",
+"bbox": [
+40.2,
+341.8,
+554.7,
+354.7
+],
+"trecho": "7.5. Nas aferições finais, o(s) índice(s) utilizado(s) para reajuste será(ão), obrigatoriamente, o(s)"
+}
+],
+"total": 10
+},
+{
+"assunto": "pagamento",
+"grupo": "Dinheiro",
+"nome": "Pagamento",
+"dado": "",
+"fontes": [
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p4-b3",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 4,
+"local": "",
+"item": "6.1",
+"bbox": [
+40.2,
+99.8,
+552.0,
+112.7
+],
+"trecho": "6.1. O prazo para pagamento ao CONTRATADO e demais condições a ele referentes encontram-se"
+},
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p5-b5",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 5,
+"local": "",
+"item": "8.1.8.4",
+"bbox": [
+92.7,
+113.2,
+529.6,
+126.1
+],
+"trecho": "8.1.8.4. Definir forma de pagamento mediante exclusivo reembolso dos salários pagos;"
+}
+],
+"total": 2
+},
+{
+"assunto": "atraso",
+"grupo": "Dinheiro",
+"nome": "Se o órgão atrasar o pagamento",
+"dado": "",
+"fontes": [
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p4-b12",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 4,
+"local": "",
+"item": "7.4",
+"bbox": [
+40.1,
+295.7,
+552.1,
+335.5
+],
+"trecho": "7.4. No caso de atraso ou não divulgação do(s) índice (s) de reajustamento, o CONTRATANTE pagará ao CONTRATADO a importância calculada pela última variação conhecida, liquidando a diferença correspondente tão logo seja(m) divulgado(s) o(s) índice(s) definitivo(s)."
+}
+],
+"total": 1
+},
+{
+"assunto": "garantia",
+"grupo": "Dinheiro",
+"nome": "Garantia do contrato",
+"dado": "não exigida",
+"fontes": [
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p8-b13",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 8,
+"local": "",
+"item": "11.1",
+"bbox": [
+40.2,
+368.6,
+377.0,
+381.5
+],
+"trecho": "11.1. Não haverá exigência de garantia contratual da execução."
+},
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p8-b12",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 8,
+"local": "",
+"item": "11",
+"bbox": [
+40.2,
+349.3,
+451.6,
+362.3
+],
+"trecho": "11. CLÁUSULA DÉCIMA PRIMEIRA – GARANTIA DE EXECUÇÃO"
+}
+],
+"total": 2
+},
+{
+"assunto": "aditivo",
+"grupo": "Prazo",
+"nome": "Acréscimos e supressões",
+"dado": "",
+"fontes": [
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p9-b16",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 9,
+"local": "",
+"item": "14.2",
+"bbox": [
+40.2,
+374.5,
+554.6,
+400.8
+],
+"trecho": "supressões que se fizerem necessários, até o limite de 25% (vinte e cinco por cento) do valor inicial atualizado do contrato."
+}
+],
+"total": 1
+},
+{
+"assunto": "extincao",
+"grupo": "Risco",
+"nome": "Quando o contrato pode acabar antes",
+"dado": "",
+"fontes": [
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p4-b15",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 4,
+"local": "",
+"item": "7.6",
+"bbox": [
+40.2,
+374.5,
+554.5,
+414.2
+],
+"trecho": "7.6. Caso o(s) índice(s) estabelecido(s) para reajustamento venha(m) a ser extinto(s) ou de qualquer forma não possa(m) mais ser utilizado(s), será(ão) adotado(s), em substituição, o(s) que vier(em) a ser determinado(s) pela legislação então em vigor."
+},
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p8-b20",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 8,
+"local": "",
+"item": "13.2",
+"bbox": [
+40.2,
+530.2,
+552.3,
+543.1
+],
+"trecho": "13.2. O contrato poderá ser extinto antes do prazo nele fixado, sem ônus para o CONTRATANTE,"
+},
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p8-b25",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 8,
+"local": "",
+"item": "13.5",
+"bbox": [
+40.1,
+668.4,
+554.5,
+708.2
+],
+"trecho": "13.5. O contrato poderá ser extinto antes de cumpridas as obrigações nele estipuladas, ou antes do prazo nele fixado, por algum dos motivos previstos no artigo 137 da Lei n.º 14.133/21, bem como amigavelmente, assegurados o contraditório e a ampla defesa."
+}
+],
+"total": 11
+},
+{
+"assunto": "fiscal",
+"grupo": "Execução",
+"nome": "Quem fiscaliza",
+"dado": "",
+"fontes": [
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p6-b2",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 6,
+"local": "",
+"item": "9.1.6",
+"bbox": [
+63.5,
+107.3,
+554.5,
+147.1
+],
+"trecho": "9.1.6. Comunicar ao Fiscal do contrato tempestivamente, observada a urgência da situação, qualquer ocorrência anormal ou acidente que se verifique no local da execução do objeto contratual, não ultrapassando o prazo de 24 (vinte e quatro) horas;"
+},
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p5-b26",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 5,
+"local": "",
+"item": "9.1.2",
+"bbox": [
+63.5,
+564.6,
+554.8,
+590.9
+],
+"trecho": "parte, no prazo fixado pelo fiscal do contrato, os bens serviços nos quais se verificarem vícios, defeitos ou incorreções resultantes da execução ou dos materiais empregados;"
+},
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p6-b9",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 6,
+"local": "",
+"item": "9.1.10",
+"bbox": [
+63.5,
+291.6,
+476.3,
+304.6
+],
+"trecho": "fiscal do contrato, com a indicação dos empregados que preencheram as referidas vagas;"
+}
+],
+"total": 4
+},
+{
+"assunto": "subcontratar",
+"grupo": "Execução",
+"nome": "Subcontratação",
+"dado": "",
+"fontes": [
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p3-b25",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 3,
+"local": "",
+"item": "4.1",
+"bbox": [
+40.2,
+664.9,
+373.8,
+677.8
+],
+"trecho": "4.1. Não será admitida a subcontratação do objeto contratual."
+},
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p8-b0",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 8,
+"local": "",
+"item": "10.7",
+"bbox": [
+40.2,
+47.9,
+552.0,
+60.8
+],
+"trecho": "10.7. O CONTRATADO deverá exigir de suboperadores e subcontratados o cumprimento dos"
+},
+{
+"id": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf#p3-b24",
+"documento": "00_If5FCoZKVkhWxqoxecVdnDQ87MpdWtwb8RAU15jw.pdf",
+"pagina": 3,
+"local": "",
+"item": "4",
+"bbox": [
+40.2,
+645.6,
+353.5,
+658.6
+],
+"trecho": "4. CLÁUSULA QUARTA – SUBCONTRATAÇÃO"
+}
+],
+"total": 3
+}
+]
+},
+{
+"base": {
 "controle": "14951451000119-2-000026/2025",
 "orgao_cnpj": "14951451000119",
 "orgao": "CONSELHO DE ARQUITETURA E URBANISMO DO ESTADO DE MINAS GERAIS",
@@ -454,319 +2782,6 @@
 "local": "",
 "item": "3.1.3",
 "trecho": "3.1.3. A CONTRATADA fica obrigada a manter, durante a vigência do contrato, as condições de participação, habilitação e qualificação exigidas para a contratação."
-}
-],
-"total": 1
-}
-]
-},
-{
-"base": {
-"controle": "44544906000142-2-000043/2026",
-"orgao_cnpj": "44544906000142",
-"orgao": "MUNICIPIO DE BORA",
-"unidade": "PREFEITURA MUNICIPAL DE BORÁ",
-"municipio": "Borá",
-"uf": "SP",
-"tipo": "Contrato (termo inicial)",
-"categoria": "Serviços",
-"numero": "05/26/2026",
-"objeto": "Contratação de Prestação de Serviços de Limpeza e Conservação do Departamento Municipal de Saúde",
-"valor": 22800.0,
-"parcelas": 12,
-"assinatura": "2026-02-12",
-"inicio": "2026-02-12",
-"fim": "2027-02-12",
-"publicado": "2026-12-04",
-"atualizado": "2026-12-04T10:38:24"
-},
-"termos": [],
-"regras": [
-{
-"assunto": "vigencia",
-"grupo": "Prazo",
-"nome": "Vigência e prorrogação",
-"dado": "",
-"fontes": [
-{
-"id": "00_Minuta_contrato_de_servicos.pdf.pdf#ocr3.5",
-"documento": "contrato.pdf",
-"pagina": 3,
-"local": "",
-"item": "4.1",
-"trecho": "4.1. O prazo de vigência deste Contrato será de [12 (doze) meses], contado de [DD] de [mês] de [202X] a [DD] de [mês] de [202X], podendo ser prorrogado sucessivamente, desde que haja previsão no instrumento convocatório e sejam atendidos os requisitos dos arts. 106 e 107 da Lei nº 14.133/2021, respeitada a vigência máxima de 10",
-"imagem": true
-}
-],
-"total": 12
-},
-{
-"assunto": "reajuste",
-"grupo": "Dinheiro",
-"nome": "Reajuste e repactuação",
-"dado": "IPCA",
-"data_base": "",
-"fontes": [
-{
-"id": "00_Minuta_contrato_de_servicos.pdf.pdf#ocr6.9",
-"documento": "contrato.pdf",
-"pagina": 6,
-"local": "",
-"item": "10.1",
-"trecho": "10.1. Independentemente do prazo de duração do Contrato, será assegurado o reajustamento em sentido estrito quando cabível, observado o interregno mínimo de 1 (um) ano e a data-base vinculada ao orçamento estimado da contratação, correspondente a [DD/MM/202X], mediante aplicação do Índice Nacional de Preços ao Consumidor Amplo (IPCA).",
-"imagem": true
-}
-],
-"total": 10
-},
-{
-"assunto": "pagamento",
-"grupo": "Dinheiro",
-"nome": "Pagamento",
-"dado": "",
-"fontes": [
-{
-"id": "00_Minuta_contrato_de_servicos.pdf.pdf#ocr6.3",
-"documento": "contrato.pdf",
-"pagina": 6,
-"local": "",
-"item": "9.1.3",
-"trecho": "9.1.3. O pagamento será efetuado conforme Decreto Municipal nº 2.057, de 22 de outubro de 2026, após a liquidação, por meio de transferência bancária, observada a ordem cronológica de pagamentos e o regulamento municipal aplicável.",
-"imagem": true
-}
-],
-"total": 1
-},
-{
-"assunto": "atraso",
-"grupo": "Dinheiro",
-"nome": "Se o órgão atrasar o pagamento",
-"dado": "",
-"fontes": [
-{
-"id": "00_Minuta_contrato_de_servicos.pdf.pdf#ocr6.5",
-"documento": "contrato.pdf",
-"pagina": 6,
-"local": "",
-"item": "9.3",
-"trecho": "9.3. Nos casos de atraso de pagamento imputável ao CONTRATANTE, incidirá atualização ou compensação financeira entre a data do vencimento e o efetivo pagamento, segundo o índice, a taxa e a metodologia definidos no instrumento convocatório, no Termo de Referência ou no regulamento municipal aplicável.",
-"imagem": true
-}
-],
-"total": 1
-},
-{
-"assunto": "garantia",
-"grupo": "Dinheiro",
-"nome": "Garantia do contrato",
-"dado": "",
-"fontes": [
-{
-"id": "00_Minuta_contrato_de_servicos.pdf.pdf#ocr10.5",
-"documento": "contrato.pdf",
-"pagina": 10,
-"local": "",
-"item": "13.1",
-"trecho": "13.1. Não será exigida garantia de execução contratual [ou: Será exigida garantia de execução no percentual de X% do valor do contrato, nas modalidades do art. 96 da Lei nº 14.133/2021, conforme o caso].",
-"imagem": true
-}
-],
-"total": 6
-},
-{
-"assunto": "aditivo",
-"grupo": "Prazo",
-"nome": "Acréscimos e supressões",
-"dado": "",
-"fontes": [
-{
-"id": "00_Minuta_contrato_de_servicos.pdf.pdf#ocr12.3",
-"documento": "contrato.pdf",
-"pagina": 12,
-"local": "",
-"item": "17.1",
-"trecho": "17.1. A CONTRATADA fica obrigada a aceitar, nas mesmas condições contratuais, os acréscimos ou supressões unilateralmente determinadas pela Administração até o limite de 25% (vinte e cinco por cento) do valor inicial atualizado do Contrato, na forma do art. 125 da Lei nº 14.133/2021.",
-"imagem": true
-}
-],
-"total": 3
-},
-{
-"assunto": "multa",
-"grupo": "Risco",
-"nome": "Multas",
-"dado": "",
-"fontes": [
-{
-"id": "00_Minuta_contrato_de_servicos.pdf.pdf#ocr10.9",
-"documento": "contrato.pdf",
-"pagina": 10,
-"local": "",
-"item": "14.3",
-"trecho": "14.3. A multa moratória pelo atraso injustificado será de 0,5% (meio porcento) por dia de atraso, calculada sobre o valor do contrato licitado, limitada a 30%, sem prejuízo da possibilidade de conversão em multa compensatória e das demais medidas legalmente cabíveis.",
-"imagem": true
-}
-],
-"total": 2
-},
-{
-"assunto": "documentos",
-"grupo": "Execução",
-"nome": "O que manter em dia",
-"dado": "",
-"fontes": [
-{
-"id": "00_Minuta_contrato_de_servicos.pdf.pdf#ocr9.8",
-"documento": "contrato.pdf",
-"pagina": 9,
-"local": "",
-"item": "12.1.15",
-"trecho": "12.1.15. manter, durante toda a execução, as condições de habilitação e qualificação exigidas para a contratação;",
-"imagem": true
-}
-],
-"total": 2
-}
-]
-},
-{
-"base": {
-"controle": "13691802000137-2-000038/2026",
-"orgao_cnpj": "13691802000137",
-"orgao": "FUNDO MUNICIPAL DE ASSISTENCIA SOCIAL DE ITAPUA DO OESTE - RO",
-"unidade": "FUNDO MUNICIPAL DE ASSISTENCIA SOCIAL DE ITAPUA DO OESTE - RO",
-"municipio": "Itapuã do Oeste",
-"uf": "RO",
-"tipo": "Contrato (termo inicial)",
-"categoria": "Compras",
-"numero": "001-SEMAS/2026/2026",
-"objeto": "Contratação de empresa especializada em serviços de higienização, dedetização e limpeza de fossas sépticas.",
-"valor": 35450.0,
-"parcelas": 1,
-"assinatura": "2026-02-03",
-"inicio": "2026-02-03",
-"fim": "2027-02-03",
-"publicado": "2026-12-17",
-"atualizado": "2026-12-17T10:54:57"
-},
-"termos": [],
-"regras": [
-{
-"assunto": "vigencia",
-"grupo": "Prazo",
-"nome": "Vigência e prorrogação",
-"dado": "",
-"fontes": [
-{
-"id": "00_Contrato-001__282_29.pdf.pdf#p10-b0",
-"documento": "contrato.pdf",
-"pagina": 10,
-"local": "",
-"item": "18.1",
-"trecho": "VIGÊNCIA: O presente instrumento terá de 12 meses contados a partir da data de sua assinatura, podendo ser prorrogado na forma do art. 105 da Lei nº 14.133/21."
-}
-],
-"total": 11
-},
-{
-"assunto": "reajuste",
-"grupo": "Dinheiro",
-"nome": "Reajuste e repactuação",
-"dado": "IGP-M",
-"data_base": "",
-"fontes": [
-{
-"id": "00_Contrato-001__282_29.pdf.pdf#p2-b20",
-"documento": "contrato.pdf",
-"pagina": 2,
-"local": "",
-"item": "7.1",
-"trecho": "7.1. Os preços inicialmente contratados são fixos e irreajustáveis no prazo de um ano contado da data do orçamento estimado."
-}
-],
-"total": 9
-},
-{
-"assunto": "pagamento",
-"grupo": "Dinheiro",
-"nome": "Pagamento",
-"dado": "",
-"fontes": [
-{
-"id": "00_Contrato-001__282_29.pdf.pdf#p3-b10",
-"documento": "contrato.pdf",
-"pagina": 3,
-"local": "",
-"item": "8.1.6",
-"trecho": "8.1.6. Efetuar o pagamento ao Contratado do valor correspondente à prestação dos serviços, no prazo, forma e condições estabelecidos no presente Contrato e no Termo de Referência."
-}
-],
-"total": 3
-},
-{
-"assunto": "atraso",
-"grupo": "Dinheiro",
-"nome": "Se o órgão atrasar o pagamento",
-"dado": "",
-"fontes": [
-{
-"id": "00_Contrato-001__282_29.pdf.pdf#p2-b23",
-"documento": "contrato.pdf",
-"pagina": 2,
-"local": "",
-"item": "7.4",
-"trecho": "7.4. No caso de atraso ou não divulgação do(s) índice (s) de reajustamento, o contratante pagará ao contratado a importância calculada pela última variação conhecida, liquidando a diferença correspondente tão logo seja(m) divulgado(s) o(s) índice(s) definitivo(s)."
-}
-],
-"total": 1
-},
-{
-"assunto": "garantia",
-"grupo": "Dinheiro",
-"nome": "Garantia do contrato",
-"dado": "não exigida",
-"fontes": [
-{
-"id": "00_Contrato-001__282_29.pdf.pdf#p5-b3",
-"documento": "contrato.pdf",
-"pagina": 5,
-"local": "",
-"item": "10.1",
-"trecho": "10.1. Não haverá exigência de garantia contratual da execução nos termos art. 92, XII, da Lei Federal nº. 14.133/2021, por razões da baixa complexidade do objeto, com base no Estudo Técnico Preliminar - ETP, elaborado para a contratação."
-}
-],
-"total": 2
-},
-{
-"assunto": "aditivo",
-"grupo": "Prazo",
-"nome": "Acréscimos e supressões",
-"dado": "",
-"fontes": [
-{
-"id": "00_Contrato-001__282_29.pdf.pdf#p7-b19",
-"documento": "contrato.pdf",
-"pagina": 7,
-"local": "",
-"item": "15.2",
-"trecho": "15.2. O contratado é obrigado a aceitar, nas mesmas condições contratuais, os acréscimos ou supressões que se fizerem necessários, até o limite de 25% (vinte e cinco por cento) do valor inicial atualizado do contrato."
-}
-],
-"total": 1
-},
-{
-"assunto": "documentos",
-"grupo": "Execução",
-"nome": "O que manter em dia",
-"dado": "",
-"fontes": [
-{
-"id": "00_Contrato-001__282_29.pdf.pdf#p4-b10",
-"documento": "contrato.pdf",
-"pagina": 4,
-"local": "",
-"item": "9.1.12",
-"trecho": "9.1.12. Manter durante toda a vigência do contrato, em compatibilidade com as obrigações assumidas, todas as condições exigidas para habilitação na licitação;"
 }
 ],
 "total": 1
@@ -2145,260 +4160,6 @@
 "local": "",
 "item": "9.1.11",
 "trecho": "9.1.11. manter durante toda a vigência do contrato, em compatibilidade com as obrigações assumidas, todas as condições exigidas para habilitação na licitação;"
-}
-],
-"total": 1
-}
-]
-},
-{
-"base": {
-"controle": "00394429000100-2-001155/2026",
-"orgao_cnpj": "00394429000100",
-"orgao": "COMANDO DA AERONAUTICA",
-"unidade": "GRUPAMENTO DE APOIO DE BELÉM",
-"municipio": "Belém",
-"uf": "PA",
-"tipo": "Contrato (termo inicial)",
-"categoria": "Serviços",
-"numero": "00019/2026",
-"objeto": "CONTRATAÇÃO DE SERVIÇOS COMUNS DE MANUTENÇÃO PREVENTIVA E CORRETIVA DE 3 (TRÊS) ELEVADORES LOCALIZADOS NO PRÉDIO DO PRIMEIRO COMANDO AÉREO REGIONAL (I COMAR)",
-"valor": 26640.0,
-"parcelas": 12,
-"assinatura": "2026-11-18",
-"inicio": "2026-11-19",
-"fim": "2027-11-19",
-"publicado": "2026-11-19",
-"atualizado": "2026-11-19T10:31:16"
-},
-"termos": [],
-"regras": [
-{
-"assunto": "vigencia",
-"grupo": "Prazo",
-"nome": "Vigência e prorrogação",
-"dado": "",
-"fontes": [
-{
-"id": "00_qDKeVXZeJeO2XUmPg14EnHyElt9L9rTazGQysGKC.pdf#p2-b8",
-"documento": "contrato.pdf",
-"pagina": 2,
-"local": "",
-"item": "2.1",
-"trecho": "2.1. O prazo de vigência da contratação é de 12 (doze) meses contados da assinatura do contrato, prorrogável sucessivamente por até 10 anos, na forma dos artigos 106 e 107 da Lei n° 14.133, de 2021."
-}
-],
-"total": 14
-},
-{
-"assunto": "reajuste",
-"grupo": "Dinheiro",
-"nome": "Reajuste e repactuação",
-"dado": "",
-"data_base": "",
-"fontes": [
-{
-"id": "00_qDKeVXZeJeO2XUmPg14EnHyElt9L9rTazGQysGKC.pdf#p3-b19",
-"documento": "contrato.pdf",
-"pagina": 3,
-"local": "",
-"item": "7.1",
-"trecho": "7.1. As regras acerca do reajuste do valor contratual são aquelas definidas no Termo de Referência, anexo a este Contrato."
-}
-],
-"total": 2
-},
-{
-"assunto": "pagamento",
-"grupo": "Dinheiro",
-"nome": "Pagamento",
-"dado": "",
-"fontes": [
-{
-"id": "00_qDKeVXZeJeO2XUmPg14EnHyElt9L9rTazGQysGKC.pdf#p4-b4",
-"documento": "contrato.pdf",
-"pagina": 4,
-"local": "",
-"item": "8.1.6",
-"trecho": "8.1.6. Efetuar o pagamento ao CONTRATADO do valor correspondente à execução do objeto, no prazo, forma e condições estabelecidos no presente Contrato e no Termo de Referência;"
-}
-],
-"total": 3
-},
-{
-"assunto": "garantia",
-"grupo": "Dinheiro",
-"nome": "Garantia do contrato",
-"dado": "",
-"fontes": [
-{
-"id": "00_qDKeVXZeJeO2XUmPg14EnHyElt9L9rTazGQysGKC.pdf#p8-b4",
-"documento": "contrato.pdf",
-"pagina": 8,
-"local": "",
-"item": "10.12",
-"trecho": "CLÁUSULA DÉCIMA PRIMEIRA – GARANTIA DE EXECUÇÃO"
-}
-],
-"total": 1
-},
-{
-"assunto": "aditivo",
-"grupo": "Prazo",
-"nome": "Acréscimos e supressões",
-"dado": "",
-"fontes": [
-{
-"id": "00_qDKeVXZeJeO2XUmPg14EnHyElt9L9rTazGQysGKC.pdf#p9-b6",
-"documento": "contrato.pdf",
-"pagina": 9,
-"local": "",
-"item": "14.2",
-"trecho": "14.2. O CONTRATADO é obrigado a aceitar, nas mesmas condições contratuais, os acréscimos ou supressões que se fizerem necessários, até o limite de 25% (vinte e cinco por cento) do valor inicial atualizado do contrato."
-}
-],
-"total": 2
-},
-{
-"assunto": "documentos",
-"grupo": "Execução",
-"nome": "O que manter em dia",
-"dado": "",
-"fontes": [
-{
-"id": "00_qDKeVXZeJeO2XUmPg14EnHyElt9L9rTazGQysGKC.pdf#p5-b15",
-"documento": "contrato.pdf",
-"pagina": 5,
-"local": "",
-"item": "9.9",
-"trecho": "9.9. Manter, durante toda a vigência do contrato, em compatibilidade com as obrigações assumidas, todas as condições exigidas para habilitação na licitação ou para qualificação na contratação direta;"
-}
-],
-"total": 1
-}
-]
-},
-{
-"base": {
-"controle": "07954480000179-2-045423/2026",
-"orgao_cnpj": "07954480000179",
-"orgao": "ESTADO DO CEARA",
-"unidade": "SUPERINTENDÊNCIA DE OBRAS PÚBLICAS",
-"municipio": "Fortaleza",
-"uf": "CE",
-"tipo": "Contrato (termo inicial)",
-"categoria": "Obras",
-"numero": "1469563/2026",
-"objeto": "Contratação de empresa especializada para a prestação de serviços comuns de engenharia, destinados à manutenção preventiva e corretiva das instalações físicas prediais da Superintendência de Pesquisa e Estratégia de Segurança Pública ¿ SUPESP/CE",
-"valor": 25335.16,
-"parcelas": 1,
-"assinatura": "2026-11-27",
-"inicio": "2026-11-27",
-"fim": "2027-11-27",
-"publicado": "2026-12-01",
-"atualizado": "2026-12-01T15:34:16"
-},
-"termos": [],
-"regras": [
-{
-"assunto": "vigencia",
-"grupo": "Prazo",
-"nome": "Vigência e prorrogação",
-"dado": "",
-"fontes": [
-{
-"id": "00_1d1f93f67c544b94ae002472586d57cd_20261127.1469563.Integra.CONTRATO.pdf#p2-b4",
-"documento": "contrato.pdf",
-"pagina": 2,
-"local": "",
-"item": "4.1",
-"trecho": "4.1. O prazo de vigência deste contrato é de 12 (doze) meses, contado a partir da sua assinatura, na forma do art. 105 c/c o art. 94 ambos da Lei n° 14.133/2021, admitindo-se a prorrogação desde que a autoridade competente ateste que as condições e os preços permanecem vantajosos para a Administração, permitida a negociação com o CONTRATADO."
-}
-],
-"total": 5
-},
-{
-"assunto": "reajuste",
-"grupo": "Dinheiro",
-"nome": "Reajuste e repactuação",
-"dado": "INCC",
-"data_base": "",
-"fontes": [
-{
-"id": "00_1d1f93f67c544b94ae002472586d57cd_20261127.1469563.Integra.CONTRATO.pdf#p3-b4",
-"documento": "contrato.pdf",
-"pagina": 3,
-"local": "",
-"item": "9.1",
-"trecho": "9.1. Os preços inicialmente contratados são fixos e irreajustáveis no prazo de um ano contado da data do orçamento estimado, ou seja, a data da pesquisa constante no Mapa Comparativo de Preços."
-}
-],
-"total": 8
-},
-{
-"assunto": "pagamento",
-"grupo": "Dinheiro",
-"nome": "Pagamento",
-"dado": "",
-"fontes": [
-{
-"id": "00_1d1f93f67c544b94ae002472586d57cd_20261127.1469563.Integra.CONTRATO.pdf#p8-b12",
-"documento": "contrato.pdf",
-"pagina": 8,
-"local": "",
-"item": "12.12",
-"trecho": "12.12. Se o valor da garantia for utilizado total ou parcialmente em pagamento de qualquer obrigação, o CONTRATADO obriga-se a fazer a respectiva reposição no prazo máximo de 30 (trinta) dias úteis, contados da data em que for notificada."
-}
-],
-"total": 2
-},
-{
-"assunto": "atraso",
-"grupo": "Dinheiro",
-"nome": "Se o órgão atrasar o pagamento",
-"dado": "",
-"fontes": [
-{
-"id": "00_1d1f93f67c544b94ae002472586d57cd_20261127.1469563.Integra.CONTRATO.pdf#p3-b7",
-"documento": "contrato.pdf",
-"pagina": 3,
-"local": "",
-"item": "9.4",
-"trecho": "9.4. No caso de atraso ou não divulgação do(s) índice (s) de reajustamento, o CONTRATANTE pagará ao CONTRATADO a importância calculada pela última variação conhecida, liquidando a diferença correspondente tão logo seja(m) divulgado(s) o(s) índice(s) definitivo(s)."
-}
-],
-"total": 1
-},
-{
-"assunto": "garantia",
-"grupo": "Dinheiro",
-"nome": "Garantia do contrato",
-"dado": "",
-"fontes": [
-{
-"id": "00_1d1f93f67c544b94ae002472586d57cd_20261127.1469563.Integra.CONTRATO.pdf#p7-b8",
-"documento": "contrato.pdf",
-"pagina": 7,
-"local": "",
-"item": "12.1",
-"trecho": "12.1. Adotada a modalidade seguro-garantia, prevista no inciso II do § 1º do art. 96 da Lei nº 14.133/2021, o licitante deverá apresentá-la no valor correspondente a 5% (cinco por cento) do valor contratado, no prazo de 1(um) mês, contado da data de homologação da licitação e anterior à assinatura do contrato conforme § 3º do mesmo artigo supra referido."
-}
-],
-"total": 7
-},
-{
-"assunto": "aditivo",
-"grupo": "Prazo",
-"nome": "Acréscimos e supressões",
-"dado": "",
-"fontes": [
-{
-"id": "00_1d1f93f67c544b94ae002472586d57cd_20261127.1469563.Integra.CONTRATO.pdf#p14-b7",
-"documento": "contrato.pdf",
-"pagina": 14,
-"local": "",
-"item": "17.2",
-"trecho": "17.2. O CONTRATADO é obrigado a aceitar, nas mesmas condições contratuais, os acréscimos ou supressões que se fizerem necessários, até o limite de 25% (vinte e cinco por cento) do valor inicial atualizado do contrato."
 }
 ],
 "total": 1

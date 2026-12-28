@@ -12,6 +12,7 @@ from test_empresa import painel, registro  # noqa: F401
 from test_web import entrar, site  # noqa: F401
 
 from papero_licita import gestao as G
+from papero_licita import cadastro
 from papero_licita import raiox as X
 from papero_licita.web import correio, empresa, zap
 from papero_licita.web.config import Config
@@ -84,6 +85,43 @@ def test_raiox_sem_conta(painel, monkeypatch):  # noqa: F811
     assert [painel.get("/api/raiox/11222333000181").status_code for _ in range(31)][-1] == 429
 
 
+def test_contrato_achado_pelo_cnpj_abre_e_calcula_sem_conta(painel, monkeypatch):  # noqa: F811
+    painel.cookies.clear()
+    monkeypatch.setattr(empresa, "hoje", lambda: HOJE)
+    monkeypatch.setattr(empresa.reajuste, "serie", lambda k, p: UM)
+    k = painel.get("/api/raiox/11222333000181").json()["contratos"][0]["controle"]
+    x = painel.get("/api/raiox/11222333000181/contrato", params={"controle": k}).json()
+    assert x["aditivos"] == 0 and x["fornecedor"] == "ALFA LTDA"
+    r = painel.get("/api/raiox/11222333000181/reajuste", params={"controle": k, "indice": "IPCA", "de": "2025-12-01", "valor": "1000"}).json()
+    assert r["anos"] == 1 and r["novo"] == round(1000 + r["diferenca"], 2) > 1000
+    assert painel.get("/api/raiox/11222333000181/reajuste", params={"controle": k}).json()["motivo"] == "indice"
+    # contrato de outra empresa, ou CNPJ errado, não abre
+    for n, q in (("11222333000181", "outro"), ("11444777000161", k), ("11222333000180", k)):
+        assert painel.get(f"/api/raiox/{n}/reajuste", params={"controle": q}).status_code == 404
+        assert painel.get(f"/api/raiox/{n}/contrato", params={"controle": q}).status_code == 404
+
+
+def test_cadastro_publico_so_traz_a_empresa(painel, monkeypatch):  # noqa: F811
+    d = {"razao_social": "ALFA LTDA", "municipio": "SAO JOSE DO RIO PRETO", "uf": "SP", "descricao_tipo_de_logradouro": "RUA", "logradouro": "DAS FLORES", "numero": "10", "bairro": "CENTRO", "cep": 1001000, "qsa": [{"nome_socio": "FULANO"}], "ddd_telefone_1": "1199", "email": "x@y"}
+    assert cadastro.arrumar(d) == {"razao": "ALFA LTDA", "cidade": "Sao Jose do Rio Preto", "uf": "SP", "endereco": "Rua das Flores, 10, Centro, CEP 01001-000"}
+    monkeypatch.setattr(cadastro, "buscar", lambda n: cadastro.arrumar(d))
+    u = f"/api/empresas/{painel.emp}/cadastro"
+    assert painel.get(u).json()["cidade"] == "Sao Jose do Rio Preto"
+    png = "data:image/png;base64,iVBORw0KGgoAAAA="
+    assert painel.put(u, json={"assina": "Ana", "cidade": "Goiânia", "logo": png}).status_code == 200
+    assert painel.get(u).json()["assina"] == "Ana" and painel.get("/api/empresas").json() is not None
+    for ruim in ("data:image/svg+xml;base64,PHN2Zz4=", "https://x.y/logo.png", png + "\"><script>"):
+        assert painel.put(u, json={"logo": ruim}).status_code == 400
+
+
+def test_cadastro_fora_do_ar_nao_derruba(monkeypatch):
+    def cai(*a, **k):
+        raise cadastro.requests.ConnectionError
+
+    monkeypatch.setattr(cadastro.requests, "get", cai)
+    assert cadastro.buscar("11222333000181") is None
+
+
 def test_pedido_de_contato(site, monkeypatch):  # noqa: F811
     foi = []
     monkeypatch.setattr(correio, "_enviar", lambda cfg, email, m, resumo: foi.append((email, m, resumo)))
@@ -109,10 +147,25 @@ def test_sinal_do_vermelho_ao_verde():
     assert s["cor"] == "vermelho" and s["motivos"][0]["texto"].startswith("Faltam 10.500 m²") and s["motivos"][0]["grave"]
     assert G.sinal(lic(), [], 3, 2, HOJE)["cor"] == "verde"
     s = G.sinal(lic(cruzado={"fgts": {"situacao": "vence_antes", "direto": True}}), [], 3, 2, HOJE)
-    assert s["cor"] == "amarelo" and "Confira 1 ponto antes" in s["titulo"]
+    assert s["cor"] == "amarelo" and "1 ponto a resolver antes de decidir" in s["titulo"]
     assert G.sinal(lic(cruzado={"fgts": {"situacao": "vence_antes", "direto": True}}, sessao="2026-12-30"), [], 3, 2, HOJE)["cor"] == "vermelho"
     assert G.sinal(lic(), None, 0, 0, HOJE)["cor"] == "cinza"
     assert G.sinal(lic(sessao="2026-12-01"), [CONTA], 3, 2, HOJE) is None
+
+
+def test_sinal_separa_o_que_impede_do_que_so_pede_leitura():
+    s = G.sinal(lic(resumo={"documentos": 9, "divergencias": 1, "pontos": ["visita"]}), [CONTA, {**CONTA, "situacao": "sem_dado"}], 3, 2, HOJE)
+    assert [m["nivel"] for m in s["motivos"]] == ["impede", "resolver", "resolver", "atento"]
+    assert "não localizada nos atestados cadastrados" in s["motivos"][1]["texto"]
+
+
+def test_sinal_avisa_quando_so_a_soma_alcanca():
+    c = {**CONTA, "tem": 30000, "maior": 18000, "situacao": "alcanca"}
+    assert "somatório não foi localizada" in G.sinal(lic(), [c], 3, 2, HOJE, cruz={"soma": None})["motivos"][0]["texto"]
+    assert G.sinal(lic(), [c], 3, 2, HOJE, cruz={"soma": {"pode": True}})["cor"] == "verde"
+    assert G.sinal(lic(), [{**c, "maior": 29000}], 3, 2, HOJE, cruz={"soma": None})["cor"] == "verde"
+    assert "em um único atestado" in G.sinal(lic(), [CONTA], 3, 2, HOJE, cruz={"soma": {"pode": False}})["motivos"][0]["texto"]
+    assert "CAT" in G.sinal(lic(), [], 3, 2, HOJE, cruz={"sem_registro": True})["motivos"][0]["texto"]
 
 
 def test_sinal_verde_exige_ter_o_que_comparar():

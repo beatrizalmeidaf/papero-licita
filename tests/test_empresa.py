@@ -456,7 +456,7 @@ def test_releitura_que_falha_mantem_a_anterior(painel, monkeypatch):
     estado["arquivos"] = {"novo.pdf": b"isto nao e um pdf"}
     assert painel.post(f"/api/licitacoes/{i}/conferir").json()["mudou"]
     assert painel.get(f"/api/analises/{i}/relatorio").json()["exigencias"] == antes["exigencias"]
-    assert re.search("não consegui reler|Reli", painel.get(f"/api/painel/{painel.emp}").json()["novidades"][0]["texto"], re.I)
+    assert re.search("não foi possível reler|relidos", painel.get(f"/api/painel/{painel.emp}").json()["novidades"][0]["texto"], re.I)
 
 
 def test_pncp_fora_do_ar_e_dito_e_tentado_de_novo(painel, monkeypatch):

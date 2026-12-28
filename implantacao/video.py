@@ -24,7 +24,7 @@ QPS, LARG, ALT, PROCESSOS = 30, 1920, 1080, 8
 CHROMIUM = os.environ.get("CHROMIUM") or None
 TELAS = Path(__file__).resolve().parent.parent / "src" / "papero_licita" / "web" / "telas"
 # o objeto oficial não cabe na cena: um nome curto para cada contrato do painel de exemplo
-SERVICO = {"TRIBUNAL SUPERIOR DO TRABALHO": "manutenção de nobreaks"}
+SERVICO = {"TRIBUNAL SUPERIOR DO TRABALHO": "manutenção de nobreaks", "POLICIA CIVIL DO DISTRITO FEDERAL": "manutenção"}
 real = lambda t: float(re.search(r"R\$\s*([\d.]+,\d\d)", t)[1].replace(".", "").replace(",", "."))
 b64 = lambda p: base64.b64encode(Path(p).read_bytes()).decode()
 
@@ -79,7 +79,7 @@ def fotografar(url: str, t: Path) -> dict:
             pg.wait_for_timeout(300)
             if pg.locator("#reajuste .minuta").count():
                 c = json.loads(pg.evaluate("async h => (await fetch('/api/contratos/' + h.split('/').pop())).text()", h))
-                melhor = melhor if mao_de_obra(c) else max(melhor, (real(pg.locator("#reajuste .fatos").inner_text().split("mais")[-1]), h))
+                melhor = melhor if mao_de_obra(c) or c["dados"].get("reajuste") != "IPCA" else max(melhor, (real(pg.locator("#reajuste .fatos").inner_text().split("mais")[-1]), h))
         abre(melhor[1].removeprefix("/papero-licita") if casa != url else melhor[1], "#reajuste")
         pg.click("text=Fazer a conta")
         pg.wait_for_selector("#reajuste form")
@@ -144,7 +144,7 @@ mark{background:linear-gradient(#ffe65c,#ffe65c) no-repeat 0 60%/0% 82%;color:in
 </style><body><script>
 const D=/*DADOS*/,F=D.fotos;
 const lim=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),vai=x=>{x=lim(x);return 1-Math.pow(1-x,3)},mole=x=>{x=lim(x);return x*x*x*(x*(x*6-15)+10)};
-const br=(v,c=0)=>v.toLocaleString('pt-BR',{minimumFractionDigits:c,maximumFractionDigits:c}),mil=v=>v>=1e6?br(v/1e6,1)+' milhões':br(Math.floor(v/1e3))+' mil';
+const br=(v,c=0)=>v.toLocaleString('pt-BR',{minimumFractionDigits:c,maximumFractionDigits:c}),mil=v=>v>=1e6?br(v/1e6,1)+(v<2e6?' milhão':' milhões'):br(Math.floor(v/1e3))+' mil';
 const cria=(h,cl='')=>{const d=document.createElement('div');d.className='cena '+cl;d.innerHTML=h;document.body.append(d);return d};
 /* entra de baixo, sai no lugar */
 const surge=(e,t,de,ate=1e9)=>{const k=vai((t-de)/.6),s=1-lim((t-ate)/.3);e.style.opacity=k*s;e.style.transform=`translateY(${(1-k)*26}px)`};
