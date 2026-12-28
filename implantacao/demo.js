@@ -107,6 +107,7 @@ window.fetch=(u,o)=>{const me=(o&&o.method)||'GET';
   if(me!=='GET'&&/^\/api\/(resolver|licitacoes\/[\w-]+)$/.test(u))return Promise.resolve(new Response('{"ok":true}'));
   if(me==='PUT'&&/\/abertas$/.test(u)||me==='PUT'&&/\/radar$/.test(u)&&/seguir/.test(o.body))return Promise.resolve(new Response('{"ok":true}'));
   if(me==='PUT'&&/\/radar$/.test(u)){BUSCA=JSON.parse(o.body);return Promise.resolve(new Response('{"ok":true}'))}
+  const rc=me==='POST'&&u.match(/^\/api\/repactuacao\/(convencao|planilha)$/);if(rc)return busca(`${BASE}/dados/painel/${rc[1]}.json`);
   if(me==='POST'&&u==='/api/lote')return Promise.resolve(new Response('{"detail":"na demonstração não dá para mandar ler um edital; veja os editais já analisados em Licitações"}',{status:400}));
   const pr=me==='GET'&&BUSCA&&u.match(/\/(radar|abertas)$/);if(pr)return procura(pr[1]).then(x=>new Response(JSON.stringify(x)),()=>new Response('{"detail":"não foi possível baixar os dados da busca; tente de novo"}',{status:502}));
   if(me==='GET'&&doPainel(u))return busca(`${BASE}/dados/${doPainel(u)}.json`);

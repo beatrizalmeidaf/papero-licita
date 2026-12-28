@@ -224,7 +224,9 @@ A consulta por CNPJ da demonstração usa um recorte do índice: publique de nov
 O vídeo sai de `implantacao/video.py`, com a demonstração aberta num endereço local. Grave de novo quando as telas mudarem:
 
 ```bash
-FONTE=/caminho/Inter.ttf python implantacao/video.py http://127.0.0.1:8765/papero-licita docs/video
+FONTE=/caminho/Inter.ttf SOFFICE=/caminho/soffice python implantacao/video.py http://127.0.0.1:8765/papero-licita docs/video
 ```
+
+A música é sintetizada por `implantacao/trilha.py`: não usa gravação de ninguém e não pede licença. `SOFFICE` (LibreOffice) serve para mostrar a folha do Word como ela sai; sem ele, aparece o texto do ofício.
 
 O conteúdo de `pagina` vai para a branch `gh-pages`. Ela é só de leitura: não recebe arquivos nem cria conta.

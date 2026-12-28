@@ -3,6 +3,7 @@
 python implantacao/demo.py DESTINO PACOTE_DO_PNCP [PACOTE_DO_PNCP ...]
 """
 
+import base64
 import html
 import io
 import json
@@ -82,17 +83,18 @@ def exemplo(pacote: Path, id_: str, ex: Path) -> dict:
 
 # o que é inventado no painel de exemplo: certidões, decisões e a data de cada licitação
 PAPEIS = [("fgts", "", 3), ("cndt", "", 20), ("fazenda_federal", "", 101), ("fazenda_estadual", "", 12), ("fazenda_municipal", "", 47), ("falencia", "", -6), ("cnpj", "", None), ("ato_constitutivo", "", None), ("atestado", "limpeza predial", None)]
-ANA, LEO, BIA = (f"{n}@exemplo.com.br" for n in ("ana", "leo", "bia"))
-TIMBRE = {"razao": "Exemplo Serviços Ltda.", "cidade": "Exemplo do Sul", "uf": "GO", "endereco": "Rua do Exemplo, 100, Centro", "contato": "contato@exemplo.com.br", "assina": "Ana Exemplo", "cargo": "Sócia-administradora"}
-MESA = [("vamos", ANA, 9), ("", "", 5), ("vamos", LEO, 16), ("talvez", ANA, 22), ("", "", 28), ("nao", "", 12), ("vamos", LEO, 37)]
+DONA, CONTRATOS, PAPELADA = (f"{n}@exemplo.com.br" for n in ("mariana.costa", "rafael.nogueira", "luiza.andrade"))
+EMPRESA = "Aroeira Norte Engenharia e Serviços Ltda."  # empresa, cidade e pessoas inventadas
+TIMBRE = {"razao": EMPRESA, "cidade": "Serra Alva", "uf": "GO", "endereco": "Av. das Aroeiras, 1200, sala 4, Centro", "contato": "contratos@exemplo.com.br", "assina": "Mariana Costa", "cargo": "Diretora de Contratos", "logo": "data:image/png;base64," + base64.b64encode((AQUI / "logo_exemplo.png").read_bytes()).decode()}
+MESA = [("vamos", DONA, 9), ("", "", 5), ("vamos", CONTRATOS, 16), ("talvez", DONA, 22), ("", "", 28), ("nao", "", 12), ("vamos", CONTRATOS, 37)]
 # (o que comprova, quem emitiu, início e fim em dias, quantidades, registro no conselho)
 ATESTADOS = [
-    ("Serviços de limpeza, asseio e conservação predial, com fornecimento de mão de obra, materiais e equipamentos", "Prefeitura de Exemplo do Sul", -1400, -305, [(12500, "m²"), (42, "postos")], False),
-    ("Fornecimento de lâmpadas LED e material elétrico para prédios públicos", "Câmara Municipal de Exemplo do Sul", -800, -440, [(3200, "unidades")], False),
-    ("Execução de pavimentação asfáltica, terraplanagem e drenagem de vias urbanas", "Município de Exemplo do Norte", -1100, -500, [(18000, "m²")], True),
-    ("Serviços de portaria e controle de acesso", "Universidade de Exemplo", -1090, -5, [(65, "postos")], False),
+    ("Serviços de limpeza, asseio e conservação predial, com fornecimento de mão de obra, materiais e equipamentos", "Prefeitura de Serra Alva", -1400, -305, [(12500, "m²"), (42, "postos")], False),
+    ("Fornecimento de lâmpadas LED e material elétrico para prédios públicos", "Câmara Municipal de Serra Alva", -800, -440, [(3200, "unidades")], False),
+    ("Execução de pavimentação asfáltica, terraplanagem e drenagem de vias urbanas", "Município de Pedra Clara", -1100, -500, [(18000, "m²")], True),
+    ("Serviços de portaria e controle de acesso", "Hospital Regional de Serra Alva", -1090, -5, [(65, "postos")], False),
 ]
-AVISO = "Painel de exemplo. Os contratos são reais, publicados no PNCP, mas de empresas diferentes, reunidos aqui numa empresa inventada. No radar e nos preços, os nomes dos fornecedores foram omitidos. A busca funciona com as suas palavras, sobre um recorte do PNCP do dia indicado. As certidões, os atestados, as pessoas e as datas das licitações também são inventados."
+AVISO = "Os contratos estão publicados no PNCP, mas são de empresas diferentes, reunidos aqui. No radar e nos preços, os nomes dos fornecedores foram omitidos. A busca funciona com as suas palavras, sobre um recorte do PNCP do dia indicado. As certidões, os atestados, as pessoas, a cidade e as datas das licitações também são inventados."
 
 
 def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
@@ -128,10 +130,10 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
         with TestClient(app, base_url="http://127.0.0.1", headers={"X-Papero": "1"}) as c:
             g, banco = app.state.gestao, app.state.vigia.banco
             conta = banco.usuario_local()["id"]
-            e = g.nova_empresa(conta, "00000000000191", "Exemplo Serviços Ltda.", 5)
-            with banco.abre() as b:  # a conta de exemplo é da Ana; Leo e Bia entraram na equipe
-                b.execute("update usuarios set email=?, cuida=? where id=?", (ANA, json.dumps({"documentos": BIA, "contratos": LEO}), conta))
-                for x in (LEO, BIA):
+            e = g.nova_empresa(conta, "00000000000191", EMPRESA, 5)
+            with banco.abre() as b:  # a conta de exemplo é da Mariana; Rafael e Luiza entraram na equipe
+                b.execute("update usuarios set email=?, cuida=? where id=?", (DONA, json.dumps({"documentos": PAPELADA, "contratos": CONTRATOS}), conta))
+                for x in (CONTRATOS, PAPELADA):
                     b.execute("insert into equipe(conta,email,criado) values(?,?,?)", (conta, x, time.time()))
                     b.execute("insert into usuarios(publico,email,criado,plano,conta_de) values(?,?,?,'local',?)", (x, x, time.time(), conta))
             banco.usuario_local = lambda: dict(_linhas(banco, f"select * from usuarios where id={conta}")[0])
@@ -194,14 +196,16 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
                     guarda("r-" + i, padrao)
                     for x in padrao["indices"]:
                         guarda(f"r-{i}-{x}", {**ver(f"contratos/{i}/reajuste?indice={x}"), "de_onde": padrao["de_onde"]})
+            for n, x in json.loads((AQUI / "repactuacao_exemplo.json").read_text(encoding="utf-8")).items():
+                guarda(n, x)
             guarda("papeis", ver(f"empresas/{e}/papeis"))
-            guarda("licitacoes", {**ver(f"empresas/{e}/licitacoes"), "equipe": [ANA, LEO, BIA]})
+            guarda("licitacoes", {**ver(f"empresas/{e}/licitacoes"), "equipe": [DONA, CONTRATOS, PAPELADA]})
             for i in ids.values():
                 guarda("c-" + i, {**ver(f"contratos/{i}"), "leitura": "1"})
             for a, i in nomes.items():
                 p = saida.parent / i / "analise.json"
                 p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), **{k: v for k, v in ver(f"analises/{a}").items() if k in ("mesa", "cruzado", "sinal", "limite_pedido", "sessao", "atestados", "tem_atestados")}}, ensure_ascii=False), encoding="utf-8")
-    usuario = {"email": ANA, "dono": ANA, "membro": False, "assinante": False, "plano": "empresa", "usadas": len(exemplos), "total": 400}
+    usuario = {"email": DONA, "dono": DONA, "membro": False, "assinante": False, "plano": "empresa", "usadas": len(exemplos), "total": 400}
     return {"hoje": dia.isoformat(), "demo": {"aviso": AVISO, "usuario": usuario}, "contratos": list(ids.values())}
 
 
@@ -245,11 +249,10 @@ def main(destino: str, *pacotes: str) -> None:
     js = trocar(js, "lk('/privacidade','Privacidade'),lk('/termos','Termos de uso')", "el('span',{},'Demonstração, sem cadastro e sem envio de arquivos'),el('a',{href:REPO},'Código no GitHub')")  # fmt: skip
     # aberta pelo painel, a licitação usa a data inventada dele
     js = trocar(js, "itens=[];document.title=A.nome", "itens=[],DP=EU.usuario&&A.sessao;if(DP){F.sessao=null;c.encerramento=DP}document.title=A.nome")
-    js = trocar(js, "    el('section',{class:'faixa'},el('div',{class:'col'},el('h2',{},'E no próximo edital", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,muted:true,width:1920,height:1080,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração do painel em vídeo, sem som'}),el('figcaption',{class:'fraco peq'},'43 segundos, sem som.')),
-    el('section',{class:'faixa'},el('div',{class:'col'},el('h2',{},'E no próximo edital""")
-    js = trocar(js, "galeria(X.slice(0,3)))", "el('p',{class:'fraco'},'São os mesmos que aparecem em Licitações, no painel de exemplo.'),galeria(X.slice(0,3)))")
+    js = trocar(js, "    el('section',{class:'faixa meia'},el('div',{class:'col'},el('h2',{},'Do CNPJ ao ofício", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,width:1920,height:1080,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração em vídeo, com música e sem narração'}),el('figcaption',{class:'fraco peq'},'46 segundos, com música.')),
+    el('section',{class:'faixa meia'},el('div',{class:'col'},el('h2',{},'Do CNPJ ao ofício""")
     # sem cadastro nem envio, a chamada é ver os exemplos
-    js = trocar(js, "el('a',{class:'bt'+(EU.raiox?'':' p'),href:'/entrar'},`Testar com ${t} editais grátis`),X.length>0&&el('a',{class:'bt',href:'/exemplos'},'Ver editais de exemplo')", "el('a',{class:'bt',href:'/hoje'},'Abrir o painel de exemplo')")  # fmt: skip
+    js = trocar(js, "X.length>0&&lk('/exemplos','Ver editais de exemplo')", "lk('/hoje','Ver demonstração com empresa fictícia')")  # fmt: skip
     js = trocar(js, ",nv('/entrar','Entrar'),el('a',{class:'bt p so',href:'/entrar'},'Testar grátis')", "")
     js = trocar(js, "el('a',{class:'bt',href:'/entrar'},'Começar')", "EU.whatsapp?el('a',{class:'bt',target:'_blank',rel:'noopener',href:oi()},'Falar no WhatsApp'):el('span',{class:'bt parado'},'Em breve')")
     js = trocar(js, ",lk('/entrar','Analise o seu de graça')", ",el('a',{href:EU.exemplos.find(e=>e.id===A.id).pncp,target:'_blank',rel:'noopener'},'Ver no PNCP')")  # fmt: skip

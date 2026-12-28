@@ -21,6 +21,7 @@ Anexo ao contrato entre **[RAZÃO SOCIAL, CNPJ]** ("Operadora") e **[RAZÃO SOCI
 | Contratos assinados, publicados no PNCP | Signatários citados | Ler prazo, reajuste e garantia | Enquanto a empresa estiver no painel |
 | PDF de atestado | Quem assina o atestado | Mostrar o original e cruzar com o edital | Até apagar o atestado, a empresa ou a conta |
 | PDF de certidão | Quem consta nela | Ler tipo e validade | Apagado logo depois da leitura; ficam só o tipo e a validade |
+| Convenção coletiva e planilha de custos, para a repactuação | Signatários citados | Ler o aumento, a data e a parte da mão de obra | Apagado logo depois da leitura; nada fica guardado |
 | Número de WhatsApp | Pessoas da equipe que ativarem | Mandar o resumo da semana | Até a pessoa desligar ou apagar a conta |
 | Nome, contato, CNPJ e recado do formulário | Quem pede contato | Responder | 1 ano |
 | Responsável e anotações | Pessoas indicadas pela Controladora | Organizar o trabalho | Até apagar o registro ou a conta |

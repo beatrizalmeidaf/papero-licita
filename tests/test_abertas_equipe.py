@@ -244,7 +244,7 @@ def test_historico_diz_quem_mudou_e_de_quanto_para_quanto(cheio, monkeypatch):
     assert len(linhas) == len(tudo) and linhas[0]["quem"] == "leo@empresa.com.br"
 
 
-SEM_HISTORICO = {"/api/empresas/{empresa}/atualizar", "/api/licitacoes/{i}/conferir", "/api/empresas/{empresa}/certidao", "/api/empresas/{empresa}/atestado", "/api/analises", "/api/analises/{i}/arquivos"}
+SEM_HISTORICO = {"/api/repactuacao/{tipo}", "/api/empresas/{empresa}/atualizar", "/api/licitacoes/{i}/conferir", "/api/empresas/{empresa}/certidao", "/api/empresas/{empresa}/atestado", "/api/analises", "/api/analises/{i}/arquivos"}
 
 
 def test_toda_rota_que_muda_dado_anota():

@@ -1062,7 +1062,14 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         anos = list({raiox.chave({**c, "controle": c["id"]}): c for c in viv if raiox.fez_ano(c["s"], hoje())}.values())
         papeis = g.papeis(e["id"])
         lic = [x for x in g.licitacoes(u["id"], e["id"], papeis) if (u["so"] is None or x["empresa"]) and x["decisao"] != "nao" and x["sessao"] and x["sessao"] >= hoje().isoformat()]
+        maior = max((c for c in anos if (c.get("estimativa") or {}).get("mes")), key=lambda c: (c["estimativa"]["lido"], c["estimativa"]["mes"]), default=None)  # com o índice lido no contrato, o ofício já sai pronto
+        ats, risco = g.atestados(e["id"]), None
+        for x in sorted(lic, key=lambda x: x["sessao"]):  # a disputa mais próxima com algo que pode impedir
+            if (s := v.sinal(x, papeis, ats)) and s["cor"] == "vermelho":
+                risco = {"id": x["id"], "nome": x["nome"], "sessao": x["sessao"], "motivo": s["motivos"][0]["texto"], "mais": len(s["motivos"]) - 1}
+                break
         return {
+            "maior": maior and {"id": maior["id"], "orgao": maior["orgao"], "mes": maior["estimativa"]["mes"]}, "risco": risco,
             "empresa": ficha, "agenda": g.agenda(u["id"], e["id"]), "novidades": g.novidades(u["id"], u["so"]), "abertas": n_abertas(e), "equipe": g.pessoas(u["id"], e["id"]),
             "vigentes": len(viv), "valor": sum(c["valor"] or 0 for c in viv), "sem_conferir": sum(c["termos"] is None and not c["manual"] and c["eh_contrato"] and c["s"]["estado"] in ("vigente", "a_iniciar", "incerto") for c in cs), "lidos": sum(bool(c["dados"]) for c in viv),
             "reajuste": {"contratos": len(anos), "mes": round(sum((c.get("estimativa") or {}).get("mes") or 0 for c in anos), 2)},
@@ -1517,11 +1524,32 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
                 x["avisos"].insert(0, "o CNPJ do arquivo não é o desta empresa")
         return lidas
 
-    def _ler_pdf(dados: bytes, comando: str, extra: list[str] = ()):
+    @app.post("/api/repactuacao/{tipo}")
+    async def ler_repactuacao(req: Request, tipo: str):
+        """Lê a convenção coletiva ou a planilha de custos e apaga o arquivo. A pessoa confere os campos na tela."""
+        from starlette.concurrency import run_in_threadpool
+
+        u = await run_in_threadpool(app.state.quem_e, req)
+        if tipo not in ("convencao", "planilha"):
+            raise HTTPException(404, "não encontrado")
+        freia(f"certidao:{u['id']}", 120, 3600)
+        partes, n = [], 0
+        async for p in req.stream():
+            n += len(p)
+            if n > 20_000_000:
+                raise HTTPException(413, "o arquivo passa de 20 MB")
+            partes.append(p)
+        dados = b"".join(partes)
+        fim = ".pdf" if dados.startswith(b"%PDF") else ".xls" if dados.startswith(b"\xd0\xcf\x11\xe0") else ".xlsx" if dados.startswith(b"PK") else ""
+        if not fim or tipo == "convencao" and fim != ".pdf":
+            raise HTTPException(415, "envie a convenção em PDF" if tipo == "convencao" else "envie a planilha em Excel ou PDF")
+        return await run_in_threadpool(_ler_pdf, dados, tipo, (), fim)
+
+    def _ler_pdf(dados: bytes, comando: str, extra: list[str] = (), fim: str = ".pdf"):
         import tempfile
 
         with tempfile.TemporaryDirectory(dir=cfg.dados) as t:
-            arq, sai = Path(t) / "certidao.pdf", Path(t) / "r.json"
+            arq, sai = Path(t) / f"arquivo{fim}", Path(t) / "r.json"
             arq.write_bytes(dados)
             args = ["papero_licita.cli", comando, str(arq), "-o", str(sai), *extra]
             if cfg.ocr_paginas and ocr.disponivel():

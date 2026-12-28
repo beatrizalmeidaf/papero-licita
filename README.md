@@ -39,18 +39,18 @@
 
 <p align="center">
   <a href="https://beatrizalmeidaf.github.io/papero-licita/hoje/">
-    <img src="docs/video/painel.gif" alt="Demonstração: contratos que fizeram um ano, a conta do reajuste e o ofício, dois valores diferentes no mesmo edital, a soma dos atestados e o que falta antes da disputa" width="880">
+    <img src="docs/video/painel.gif" alt="Demonstração: o CNPJ digitado, os contratos que fizeram um ano, a conta do reajuste e o ofício, dois valores diferentes no mesmo edital, a soma dos atestados e o que falta antes da disputa" width="880">
   </a>
   <br>
-  <sub>Empresa inventada, com 20 contratos reais de fornecedores diferentes. Clique para abrir o painel ou <a href="docs/video/video.mp4">veja o vídeo</a> (43 s, sem som).</sub>
+  <sub>Empresa inventada, com 20 contratos reais de fornecedores diferentes. Clique para abrir o painel ou <a href="docs/video/video.mp4">veja o vídeo</a> (46 s, com música).</sub>
 </p>
 
 | | |
 |---|---|
-| **Hoje** | Uma lista por data: certidão que vence, sessão, contrato que acaba, reajuste a conferir. Também por e-mail e na sua agenda. |
+| **Hoje** | No alto, o reajuste a pedir e o edital com risco. Abaixo, os prazos por data: certidão que vence, sessão, contrato que acaba, reajuste a conferir. Também por e-mail e na sua agenda. |
 | **Contratos** | Vêm do PNCP pelo CNPJ, com filiais e aditivos. Do contrato assinado, o programa lê índice, data-base, garantia e pagamento, com a página. |
 | **Vale disputar?** | Um sinal por licitação, que cruza o edital com seus atestados e certidões e lista o que resolver antes. Não diz se a empresa está habilitada. |
-| **Reajuste** | Percentual e valor pelo IPCA, INPC, IGP-M, IGP-DI, IPCA-E, INCC-DI ou INCC-M, com índices do Banco Central. Faz também a prévia da repactuação pela convenção coletiva. O ofício sai em Word, com o timbre e a assinatura da empresa. |
+| **Reajuste** | Percentual e valor pelo IPCA, INPC, IGP-M, IGP-DI, IPCA-E, INCC-DI ou INCC-M, com índices do Banco Central. Na repactuação, envie o PDF da convenção coletiva e a planilha de custos: ele lê o aumento, a data e a parte da mão de obra, e faz a prévia. O ofício sai em Word, em papel timbrado, com a assinatura. |
 | **Licitações abertas** | As do seu ramo com proposta em aberto no PNCP, achadas pelo objeto e pelos itens, com destaque para o órgão que já é cliente e para as parecidas com seus contratos. As novas chegam por e-mail. |
 | **Radar** | Contratos do seu ramo, hoje com outras empresas, que acabam nos próximos 8 meses, e se o órgão já pôs a compra no plano anual dele. |
 | **Preços praticados** | Por quanto compras parecidas foram fechadas: preço de cada item, desconto sobre o estimado, vencedor e link do PNCP. |

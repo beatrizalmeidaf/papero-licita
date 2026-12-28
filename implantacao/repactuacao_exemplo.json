@@ -1,0 +1,34 @@
+{
+ "convencao": {
+  "registro": "PI000099/2026",
+  "desde": "2026-01-01",
+  "aumentos": [
+   {
+    "percentual": 6.79,
+    "somar": false,
+    "desde": null,
+    "fonte": {
+     "pagina": 2,
+     "trecho": "…CLÁUSULA TERCEIRA - PISO SALARIAL DA CONSERVAÇÃO Os salários dos empregados de Empresas de Asseio e Conservação de Imóveis serão reajustados em 6,79% (seis e setenta e nove por cento), que corresponde ao reajuste do salário mínimo para 2026. Tal índice deverá…"
+    }
+   }
+  ],
+  "avisos": [],
+  "exemplo": "convenção de asseio e conservação do Piauí, registro PI000099/2026."
+ },
+ "planilha": {
+  "parte": 93.94,
+  "postos": 3,
+  "menor": 91.44,
+  "maior": 95.25,
+  "fonte": {
+   "pagina": 5,
+   "trecho": "Subtotal (A + B + C + D+E) | R$ 4.388,66"
+  },
+  "avisos": [
+   "a parte vai de 91,4% a 95,2% conforme o posto; o valor é a média simples, sem o número de postos",
+   "material e equipamento cobrados fora deste quadro não entram na conta"
+  ],
+  "exemplo": "planilha publicada pela Iquego, de Goiás, para serviço de vigia."
+ }
+}

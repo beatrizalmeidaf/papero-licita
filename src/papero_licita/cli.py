@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     m = sub.add_parser("plano", help="muda o plano de uma conta do servidor (pagamento fora do Stripe)")
     m.add_argument("email")
     m.add_argument("plano", choices=("teste", "individual", "escritorio", "empresa"))
-    for nome, ajuda in (("contrato", "mostra onde um contrato assinado trata de prazo, reajuste, garantia e pagamento"), ("certidao", "lê tipo e validade de certidões"), ("atestado", "lê objeto, período e quantidades de um atestado")):
+    for nome, ajuda in (("contrato", "mostra onde um contrato assinado trata de prazo, reajuste, garantia e pagamento"), ("certidao", "lê tipo e validade de certidões"), ("atestado", "lê objeto, período e quantidades de um atestado"), ("convencao", "lê registro, vigência e aumento dos salários numa convenção coletiva"), ("planilha", "lê a parte da mão de obra na planilha de custos")):
         c = sub.add_parser(nome, help=ajuda)
         c.add_argument("pacote", type=Path)
         c.add_argument("-o", "--saida", type=Path, default=Path(nome + ".json"))
@@ -62,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
         from .contratos import Indice, coletar
 
         return min(coletar(Indice(n.arquivo), date.fromisoformat(n.de), date.fromisoformat(n.ate)), 1)
-    if n.cmd in ("contrato", "certidao", "atestado"):
+    if n.cmd in ("contrato", "certidao", "atestado", "convencao", "planilha"):
         limitar()
         docs = abrir(n.pacote, ocr=n.ocr)
         if n.cmd == "contrato":
@@ -73,6 +73,10 @@ def main(argv: list[str] | None = None) -> int:
             from .atestados import ler_arquivo
 
             r = ler_arquivo(docs, n.cnpj)
+        elif n.cmd in ("convencao", "planilha"):
+            from . import repactuacao
+
+            r = repactuacao.ler_convencao(docs) if n.cmd == "convencao" else repactuacao.ler_planilha(docs)
         else:
             from .gestao import ler_certidoes
 
