@@ -172,9 +172,9 @@ Limites: só entra o que o órgão publicou, no período carregado e com CNPJ. A
 
 ## Licitações abertas
 
-A lista vem inteira do PNCP, modalidade por modalidade, e uma volta só vale quando lê pelo menos 98% do que o portal diz ter. Em 28/12/2026, no pregão eletrônico, o PNCP anunciava 11.061 licitações com proposta aberta e a leitura trouxe 11.068 (entraram novas durante a leitura).
+A lista vem inteira do PNCP, modalidade por modalidade, e uma volta só vale quando lê pelo menos 98% do que o portal diz ter. Em 28/12/2026, somando as dez modalidades, o PNCP anunciava 24.055 licitações com proposta aberta e a leitura trouxe 24.053. Ela levou cerca de 50 minutos, porque o portal limita os pedidos.
 
-A busca procura a palavra no objeto e nos itens. Olhei 12 resultados sorteados de cada busca, só pelo objeto. **Quem julgou foi uma IA, a amostra é pequena** e o número só dá uma ideia:
+A busca procura a palavra no objeto e nos itens. Olhei 12 resultados sorteados de cada busca, só pelo objeto, entre pregões, antes de ler as outras modalidades. **Quem julgou foi uma IA, a amostra é pequena** e o número só dá uma ideia:
 
 | Busca | Achadas | Do ramo, na amostra |
 |---|---|---|
