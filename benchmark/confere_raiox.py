@@ -64,7 +64,9 @@ def main(url: str, indice: str, quantos: str = "3000") -> None:
         for L, v in zip(muitos, la):
             a = [[x["controle"], x["parecida"], x["com"]] for x in ramo.parecidos(abertas_, L, i.peso())]
             # a palavra que aparece uma vez só no índice vai sem peso próprio: a nota pode mudar na segunda casa
-            if [x[0] for x in a] != [x[0] for x in v] or any(abs(x[1] - y[1]) > 0.011 for x, y in zip(a, v)):
+            # e a que está em cima da nota mínima pode entrar numa lista e na outra não
+            x_, y_ = {x[0]: x[1] for x in a}, {x[0]: x[1] for x in v}
+            if any(abs(x_[k] - y_[k]) > 0.011 if k in x_ and k in y_ else max(x_.get(k, 0), y_.get(k, 0)) > ramo.PARECE + 0.011 for k in x_ | y_):
                 ruins += 1
                 print("ramo", L[0]["controle"], [x for x in a if x not in v][:3], [x for x in v if x not in a][:3])
             iguais += len(a)
