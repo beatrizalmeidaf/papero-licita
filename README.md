@@ -54,19 +54,22 @@
 | | |
 |---|---|
 | **Contratos** | Vêm do PNCP pelo CNPJ, com filiais e aditivos. Do contrato assinado, o programa lê índice, data-base, garantia e pagamento, e indica a página. |
-| **Reajuste** | Valor por mês, em 12 meses e acumulado desde o aniversário, por IPCA, INPC, IGP-M, IGP-DI, IPCA-E, INCC-DI ou INCC-M, com índices do Banco Central. O ofício sai em Word, no papel timbrado, com a assinatura. |
+| **Reajuste** | Valor por mês, em 12 meses e acumulado desde o aniversário, por IPCA, INPC, IGP-M, IGP-DI, IPCA-E, INCC-DI ou INCC-M, com índices do Banco Central. Com mais de um aniversário, separa os períodos e avisa se houve prorrogação no meio. O ofício sai em Word, no papel timbrado, com a assinatura. |
 | **Repactuação** | Lê a convenção coletiva e a planilha de custos em PDF, identifica o aumento, a data e a parte da mão de obra, e monta a prévia. |
 | **Prazos** | Certidão, sessão, fim de contrato e reajuste, por data, no painel, por e-mail e na agenda. Quem cuida do prazo recebe outro aviso dois dias antes, por e-mail ou WhatsApp. |
+| **Pedidos no órgão** | De “a pedir” a “aditivo publicado”, com o número do processo e o valor parado em cada etapa. Com um mês sem resposta, avisa para cobrar. |
+| **Contrato fora do PNCP** | Arraste o PDF: o programa preenche o cadastro, você confere, e ele ganha os mesmos avisos, conta e ofício. |
 
 ### Antes da disputa
 
 | | |
 |---|---|
-| **Vale disputar?** | Um sinal por licitação cruza o edital com os seus atestados e certidões e lista o que resolver antes, com o botão ao lado. |
+| **Vale disputar?** | Um sinal por licitação cruza o edital com os seus atestados, certidões e balanço e lista o que resolver antes, com o botão ao lado. |
 | **Documentos exigidos** | Jurídico, fiscal, econômico, técnico e declarações, com a página de cada um. |
 | **Valores que não batem** | Valor total, sessão, prazos e vigência comparados entre edital, anexos, minuta e PNCP. |
 | **O que mudou** | Na retificação, só o que entrou, saiu ou mudou, lado a lado. As licitações em aberto são conferidas de 4 em 4 horas, e de hora em hora perto da sessão. |
-| **Atestados** | Lê objeto, período e quantidades, soma os do mesmo assunto e mostra o que entrou na soma. O pedido de atestado ao órgão sai pronto. |
+| **Atestados** | Lê objeto, período e quantidades, soma os do mesmo assunto e mostra o que entrou na soma. Separa o que é da empresa do que é do responsável técnico, com a CAT. O pedido de atestado ao órgão sai pronto. |
+| **Balanço** | Os números do último balanço entram uma vez. Cada edital compara liquidez, solvência, patrimônio e capital com o que pede. |
 | **Pedido de esclarecimento** | Montado com o que não bate, a página de cada trecho e o último dia para enviar. |
 | **Para baixar** | Relatório em PDF, edital com os trechos destacados e planilha. |
 

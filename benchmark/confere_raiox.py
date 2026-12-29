@@ -14,7 +14,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from papero_licita import raiox, reajuste
+from papero_licita import gestao, raiox, reajuste
 from papero_licita.contratos import Indice
 
 
@@ -64,6 +64,25 @@ def main(url: str, indice: str, quantos: str = "3000") -> None:
             if any(abs(a[k] - b[k]) > 1e-6 if isinstance(a[k], float) else a[k] != b[k] for k in a):
                 ruins += 1
                 print(c, "\n  python:", a, "\n  js:    ", b)
+        # os períodos de cada aniversário, com os termos que prorrogam
+        pers = [(k, de, v, sorte.randrange(1, 61), de + timedelta(sorte.randrange(400)) if sorte.random() < 0.5 else None, f, [{"nome": "x", "data": (de + timedelta(sorte.randrange(2000))).isoformat(), "ressalva": False} for _ in range(sorte.randrange(3))]) for k, de, v, _, f in contas]
+        aqui = [reajuste.periodos(series[k], de, v, m, i_, hoje, f, ps) for k, de, v, m, i_, f, ps in pers]
+        la = pg.evaluate("([I, h, L]) => L.map(([k, d, v, m, i, f, p]) => RX.periodos(I[k], d, v, m, i, h, f, p))", [{k: {m: str(x) for m, x in s.items()} for k, s in series.items()}, hoje.isoformat(), [[k, de.isoformat(), v, m, i_ and i_.isoformat(), f and f.isoformat(), ps] for k, de, v, m, i_, f, ps in pers]])
+        for c, a, b in zip(pers, aqui, la):
+            # um centavo de arredondamento no mês vira até um centavo por mês no período
+            if len(a) != len(b) or any(x.keys() != y.keys() or any(abs(x[k] - y[k]) > {"percentual": 1.01e-4, "acumulado": 1.01e-4, "atrasado": 0.011 * max(1, x["meses"])}.get(k, 0.011) if isinstance(x[k], float) else x[k] != y[k] for k in x) for x, y in zip(a, b)):
+                ruins += 1
+                print(c, "\n  python:", a, "\n  js:    ", b)
+        # o último período é a conta que já aparecia, e as datas de prorrogação batem nos contratos reais
+        for (k, de, v, m, i_, f, _), a in zip(pers, aqui):
+            r = reajuste.conta(series[k], de, v, hoje, f)
+            if a and (a[-1]["acumulado"] != r["percentual"] or r["diferenca"] > 0 and a[-1]["atrasado"] != reajuste.parcelas(r["diferenca"], m, max(date.fromisoformat(r["aniversario"]), i_ or de), hoje, f)["atrasado"]):
+                ruins += 1
+                print("último período diferente da conta", k, de, v, a[-1], r)
+        aqui = [gestao.vigencia(c, ts)["prorrogou"] for c, ts in com]
+        la = pg.evaluate("L => L.map(([c, t]) => RX.vigencia(c, t).prorrogou)", [[c, ts] for c, ts in com])
+        ruins += sum(a != b for a, b in zip(aqui, la))
+        print(f"{sum(map(len, aqui))} prorrogações reconhecidas em {len(com)} contratos; {sum(len(reajuste.periodos(series[k], de, v, m, i_, hoje, f)) > 1 for k, de, v, m, i_, f, _ in pers)} contas com mais de um período")
         print(f"{len(contas)} contas de reajuste, {com_resultado} com resultado, e {len(partes)} de atrasado")
         print(f"{len(casos) * len(dias)} contas ({len(com)} contratos com aditivos lidos), {anos} com aniversário sem reajuste, {numeros} com valor por mês: {ruins} diferentes")
         raise SystemExit(bool(ruins))

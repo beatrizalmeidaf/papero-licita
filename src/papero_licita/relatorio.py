@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import textwrap
 
-from . import atestados, fatos, regras, retificacao
+from . import atestados, balanco, fatos, regras, retificacao
 from .habilitacao import TIPOS, Resultado, analisar
 from .modelo import Documento
 
@@ -71,6 +71,7 @@ def montar(
         "contradicoes": alertas,
         "regras": regras.achar(atuais, contratacao(pncp).get("modalidade", "")),
         "atestado": atestados.exigido(atuais),
+        "economica": balanco.exigido(atuais),
         "anexos_nao_encontrados": fatos.anexos_ausentes(atuais),
         "campos_em_branco": fatos.campos_em_branco(atuais),
         "retificacoes": comp,

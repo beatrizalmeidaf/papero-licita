@@ -15,12 +15,13 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from urllib.parse import unquote
 
 import requests
 from fastapi import Body, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from .. import abertas, atestados, cadastro, gestao, ocr, pca, pncp, precos, radar, raiox, reajuste
+from .. import abertas, atestados, balanco, cadastro, gestao, ocr, pca, pncp, precos, radar, raiox, reajuste
 from ..assunto import trocas
 from ..contratos import CAMPOS, Indice, cnpj_valido, coletar
 from ..habilitacao import TIPOS
@@ -51,17 +52,18 @@ create table if not exists atribuidos(empresa text not null references empresas 
 create table if not exists equipe(conta integer not null references usuarios on delete cascade, email text not null, criado real not null, primary key(conta, email));
 create table if not exists historico(id integer primary key, conta integer not null references usuarios on delete cascade, quando real not null, quem text not null, empresa text not null default '', fez text not null, link text not null default '');
 create index if not exists historico_conta on historico(conta, id);
+create table if not exists pedidos(id text primary key, contrato text not null references carteira on delete cascade, empresa text not null references empresas on delete cascade, desde text not null, dados text not null, criado real not null, mudou real not null, unique(contrato, desde));
 create table if not exists vistas(empresa text not null references empresas on delete cascade, controle text not null, estado text not null, quem text not null default '', quando real not null, primary key(empresa, controle));
 create table if not exists interessados(id integer primary key, quando real not null, nome text not null, contato text not null, cnpj text not null, recado text not null);
 """  # fmt: skip
 # de que assunto é cada prazo da agenda: serve para cada pessoa da equipe cuidar de uma parte
 ASSUNTOS = {"contratos": "Contratos e vigência", "reajuste": "Reajuste", "documentos": "Certidões e documentos", "licitacoes": "Licitações e sessões", "esclarecimentos": "Perguntas ao órgão", "radar": "Radar"}
-ASSUNTO_DE = {"contrato": "contratos", "acabou": "contratos", "conferir": "contratos", "garantia": "contratos", "reajuste": "reajuste", "papel": "documentos", "sessao": "licitacoes", "decidir": "licitacoes", "pedido": "esclarecimentos", "radar": "radar"}
+ASSUNTO_DE = {"contrato": "contratos", "acabou": "contratos", "conferir": "contratos", "garantia": "contratos", "reajuste": "reajuste", "cobrar": "reajuste", "papel": "documentos", "sessao": "licitacoes", "decidir": "licitacoes", "pedido": "esclarecimentos", "radar": "radar"}
 # o que vai no papel timbrado e na assinatura dos ofícios
 OFICIO = {"razao": 160, "cidade": 80, "uf": 2, "endereco": 200, "contato": 160, "assina": 120, "cargo": 120}
 NOME_DECISAO = {"": "sem decisão", "vamos": "vamos disputar", "talvez": "em estudo", "nao": "não vamos"}
 DECISOES = tuple(NOME_DECISAO)
-NOME_MESA = {"decisao": "decisão", "responsavel": "responsável", "nota": "anotação", "acompanha": "mudanças no PNCP"}
+NOME_MESA = {"decisao": "decisão", "responsavel": "responsável", "nota": "anotação", "acompanha": "mudanças no PNCP", "sessao": "data da disputa"}
 NOME_AJUSTE = {"fim": "fim da vigência", "reajuste": "data-base do reajuste", "garantia_ate": "garantia até", "vigente": "em vigor", "responsavel": "responsável", "nota": "anotação"}
 AJUSTES = {"fim": "data", "reajuste": "data", "garantia_ate": "data", "vigente": "sim", "responsavel": "texto", "nota": "texto"}
 PAPEIS = {"admin": "Administra", "edita": "Edita", "ve": "Só vê"}
@@ -95,7 +97,7 @@ class Gestao:
             for coluna in ("conta_de integer", "avisos integer not null default 1", "agenda text", "resumo_em real not null default 0", "zap text not null default ''", "zap_codigo text not null default ''", "zap_expira real not null default 0", "zap_em real not null default 0", "cuida text not null default '{}'"):
                 if coluna.split()[0] not in tem:
                     b.execute("alter table usuarios add column " + coluna)
-            for tabela, coluna in (("empresas", "radar text not null default '{}'"), ("empresas", "oficio text not null default '{}'"), ("avisos", "para text not null default ''"), ("equipe", "papel text not null default 'edita'"), ("equipe", "empresas text not null default ''"), ("avisos", "empresa text not null default ''")):
+            for tabela, coluna in (("empresas", "radar text not null default '{}'"), ("empresas", "oficio text not null default '{}'"), ("empresas", "balanco text not null default '{}'"), ("mesa", "sessao text not null default ''"), ("avisos", "para text not null default ''"), ("equipe", "papel text not null default 'edita'"), ("equipe", "empresas text not null default ''"), ("avisos", "empresa text not null default ''")):
                 if coluna.split()[0] not in {r["name"] for r in b.execute(f"pragma table_info({tabela})")}:
                     b.execute(f"alter table {tabela} add column {coluna}")
 
@@ -212,6 +214,22 @@ class Gestao:
             r = b.execute("select radar from empresas where id=?", (empresa,)).fetchone()
         return json.loads(r["radar"]) if r else {}
 
+    # --- pedidos ao órgão
+    def pedidos(self, empresa: str) -> list[dict]:
+        with self.banco.abre() as b:
+            rs = b.execute("select * from pedidos where empresa=? order by criado desc", (empresa,)).fetchall()
+        return [{**json.loads(r["dados"]), "id": r["id"], "contrato": r["contrato"], "desde": r["desde"], "criado": r["criado"], "mudou": r["mudou"]} for r in rs]
+
+    def com_pedidos(self, empresa: str, cs: list[dict]) -> None:
+        ps = self.pedidos(empresa)
+        for c in cs:
+            c["pedidos"] = [p for p in ps if p["contrato"] == c["id"]]
+
+    def balanco(self, empresa: str) -> dict:
+        with self.banco.abre() as b:
+            r = b.execute("select balanco from empresas where id=?", (empresa,)).fetchone()
+        return json.loads(r["balanco"]) if r else {}
+
     # --- documentos
     def papeis(self, empresa: str) -> list[dict]:
         with self.banco.abre() as b:
@@ -237,7 +255,7 @@ class Gestao:
         dia = dia or hoje()
         with self.banco.abre() as b:
             rs = b.execute("""select a.id, a.nome, a.estado, a.erro, a.criado, a.resumo, a.marcas, a.endereco, m.empresa, m.decisao, m.responsavel, m.nota,
-                m.acompanha, m.conferida, m.mudou from analises a left join mesa m on m.analise=a.id
+                m.acompanha, m.conferida, m.mudou, m.sessao informada from analises a left join mesa m on m.analise=a.id
                 where a.usuario=? and a.estado not in ('apagada','recebendo') and a.endereco not like 'contrato:%' order by a.criado desc limit 1000""", (conta,)).fetchall()  # fmt: skip
         out = []
         for r in rs:
@@ -245,6 +263,8 @@ class Gestao:
                 continue
             x = {**dict(r), "resumo": json.loads(r["resumo"]), "marcas": json.loads(r["marcas"]), "decisao": r["decisao"] or "", "responsavel": r["responsavel"] or "", "nota": r["nota"] or ""}
             x["sessao"], x["o_que"], x["outra_data"] = data_da_disputa(x["resumo"], dia)
+            if x["informada"]:  # a pessoa corrigiu, ou o edital avulso não dizia
+                x["sessao"], x["o_que"], x["outra_data"] = x["informada"], "Sessão em", None
             x["limite_pedido"] = d.isoformat() if (d := reajuste.limite_pedido(x["sessao"])) else None
             x["tipos"] = x["resumo"].get("tipos") or []
             x["pncp"] = bool(x.pop("endereco"))
@@ -285,6 +305,7 @@ class Gestao:
         papeis = self.papeis(empresa)
         cs = [c for c in self.contratos(empresa, dia) if not c["fora"]]
         self.estimar(cs, dia)
+        self.com_pedidos(empresa, cs)
         lics = self.licitacoes(conta, empresa, papeis, dia)
         itens = gestao.agenda(cs, papeis, lics, dia, self.radar(empresa).get("segue"))
         with self.banco.abre() as b:
@@ -393,6 +414,7 @@ class Vigia:
         self.integra = integra.Integra(banco)
         self.planos_em: dict[str, float] = {}
         self._cruzados: dict[str, tuple[tuple, dict | None]] = {}
+        self._economica: dict[str, tuple[tuple, tuple]] = {}
 
     def comecar(self) -> None:
         threading.Thread(target=self._ronda, daemon=True).start()
@@ -508,7 +530,7 @@ class Vigia:
         """Baixa e lê o contrato assinado. O resultado abre na mesma tela da análise de edital."""
         with self.banco.abre() as b:
             c = b.execute("select controle, leitura from carteira where id=?", (i,)).fetchone()
-        if not c or c["leitura"] or c["controle"].startswith("manual:"):
+        if not c or c["leitura"] or c["controle"].startswith("manual:"):  # à mão, só lê o que a pessoa enviar
             return c and c["leitura"]
         a = self.banco.nova(conta, "Contrato")
         with self.banco.abre() as b:  # a fila e o clique podem chegar juntos
@@ -523,6 +545,20 @@ class Vigia:
         if x and x["estado"] == "pronta":
             self.g.campos("carteira", i, dados=x["resumo"])
         return a
+
+    def ler_avulso(self, a: str, contrato: str = "") -> None:
+        """Lê um contrato enviado pela pessoa. Com `contrato`, a leitura passa a valer para ele."""
+        self.fila._auditar(a)
+        x = self.banco.analise(a)
+        if not contrato or not x:
+            return
+        with self.banco.abre() as b:
+            c = b.execute("select leitura from carteira where id=?", (contrato,)).fetchone()
+        if x["estado"] != "pronta" or not c:
+            return
+        self.g.campos("carteira", contrato, leitura=a, dados=x["resumo"])
+        if c["leitura"] and c["leitura"] != a:
+            self.fila.remover(c["leitura"])
 
     # --- licitações acompanhadas
     def conferir(self, i: str) -> list[str]:
@@ -655,10 +691,33 @@ class Vigia:
         self._cruzados[a["id"]] = (marca, r)
         return r
 
-    def sinal(self, x: dict, papeis: list[dict], ats: list[dict]) -> dict | None:
+    def economica(self, a: dict, empresa: str | None) -> dict | None:
+        """O balanço da empresa contra o que esta licitação pede."""
+        arq = self.fila.pasta(a["id"]) / "relatorio.json"
+        if a["estado"] != "pronta" or not empresa or not arq.exists():
+            return None
+        marca = (arq.stat().st_mtime_ns, empresa)
+        if (ja := self._economica.get(a["id"])) and ja[0] == marca:
+            exige, valor = ja[1]
+        else:
+            rel = json.loads(arq.read_text(encoding="utf-8"))
+            vs = [v["valor"] for c in rel.get("contradicoes") or [] if c.get("nivel") == "principal" and c.get("nome") == "Valor total estimado" for v in c["valores"] if isinstance(v["valor"], (int, float))]
+            unico = (rel.get("fatos") or {}).get("valor_total", {}).get("valor") or (rel.get("contratacao") or {}).get("valor")
+            exige, valor = rel.get("economica"), max(vs) if vs else unico  # o edital diz dois valores: a conta usa o maior
+            if len(self._economica) > 2000:
+                self._economica.clear()
+            self._economica[a["id"]] = (marca, (exige, valor))
+        if not exige:
+            return None
+        soma = 0.0
+        if exige["doze_avos"]:
+            soma = sum(c["valor"] or 0 for c in self.g.contratos(empresa) if c["s"]["estado"] == "vigente" and c["eh_contrato"] and not c["fora"] and (c["valor"] or 0) <= raiox.VALOR_MAXIMO)
+        return balanco.cruzar(exige, self.g.balanco(empresa), valor, round(soma, 2))
+
+    def sinal(self, x: dict, papeis: list[dict], ats: list[dict], empresa: str | None = None) -> dict | None:
         perto = x["estado"] == "pronta" and x["sessao"] and x["sessao"] >= hoje().isoformat()
         cruz = self.cruzar_atestados(x, ats) if perto else None
-        return gestao.sinal(x, cruz and cruz["contas"], len(papeis), len(ats), hoje(), rotulo, cruz) if perto else None
+        return gestao.sinal(x, cruz and cruz["contas"], len(papeis), len(ats), hoje(), rotulo, cruz, self.economica(x, empresa or x.get("empresa"))) if perto else None
 
     def _zaps(self) -> None:
         """O resumo da semana no WhatsApp: segunda-feira, das 8h ao meio-dia, uma vez por pessoa."""
@@ -928,7 +987,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         if not c:
             raise HTTPException(404, "contrato não encontrado")
         s = gestao.situacao(c, v.indice.termos(controle)[0], {}, hoje())
-        return conta_reajuste(c, "assinatura do contrato", gestao.dia(c.get("assinatura") or c.get("inicio")), (s["reajuste"] or {}).get("ultimo"), "", indice, de, valor, meses, s["fim"])
+        return conta_reajuste(c, "assinatura do contrato", gestao.dia(c.get("assinatura") or c.get("inicio")), (s["reajuste"] or {}).get("ultimo"), "", indice, de, valor, meses, s["fim"], s["prorrogou"])
 
     @app.get("/api/raiox/{cnpj}/contrato")
     def raio_x_contrato(cnpj: str, req: Request, controle: str):
@@ -1085,19 +1144,34 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         with banco.abre() as b:
             return b.execute("select * from vistas where empresa=?", (empresa,)).fetchall()
 
+    def a_pedir(viv: list[dict]) -> list[dict]:
+        """Contratos que fizeram ano sem reajuste publicado e sem pedido registrado, com as publicações repetidas juntas."""
+        return list({raiox.chave({**c, "controle": c["id"]}): c for c in viv if (ano := raiox.fez_ano(c["s"], hoje())) and not gestao.pedido_do_ano(c["pedidos"], ano)}.values())
+
+    def funil(empresa: str, cs: list[dict], anos: list[dict]) -> dict:
+        """Quantos pedidos há em cada etapa e quanto dinheiro está parado neles."""
+        soma = lambda ls, k: round(sum((c.get("estimativa") or {}).get(k) or 0 for c in ls), 2)
+        out = {"a_pedir": {"n": len(anos), "mes": soma(anos, "mes"), "parado": soma(anos, "atrasado")}}
+        ps = [{**p, "parado": gestao.parado(p, c["s"]["fim"], hoje())} for c in cs for p in c["pedidos"]]
+        for k in gestao.ETAPAS:
+            ls = [p for p in ps if p["estado"] == k]
+            out[k] = {"n": len(ls), "mes": round(sum(p["mes"] for p in ls), 2), "parado": round(sum(p["parado"] for p in ls), 2)}
+        return out
+
     @app.get("/api/painel/{empresa}")
     def painel(e: dict = Depends(minha_empresa), u: dict = Depends(pessoa)):
         ficha = ficha_empresa(e)  # antes dos contratos: se a conferência acabar no meio, a tela pergunta de novo
         cs = [c for c in g.contratos(e["id"]) if not c["fora"]]
         g.estimar(cs, hoje())
+        g.com_pedidos(e["id"], cs)
         viv = [c for c in cs if c["s"]["estado"] == "vigente" and c["eh_contrato"]]
-        anos = list({raiox.chave({**c, "controle": c["id"]}): c for c in viv if raiox.fez_ano(c["s"], hoje())}.values())
+        anos = a_pedir(viv)
         papeis = g.papeis(e["id"])
         lic = [x for x in g.licitacoes(u["id"], e["id"], papeis) if (u["so"] is None or x["empresa"]) and x["decisao"] != "nao" and x["sessao"] and x["sessao"] >= hoje().isoformat()]
         maior = max((c for c in anos if (c.get("estimativa") or {}).get("mes")), key=lambda c: (c["estimativa"]["lido"], c["estimativa"]["mes"]), default=None)  # com o índice lido no contrato, o ofício já sai pronto
         ats, risco = g.atestados(e["id"]), None
         for x in sorted(lic, key=lambda x: x["sessao"]):  # a disputa mais próxima com algo que pode impedir
-            if (s := v.sinal(x, papeis, ats)) and s["cor"] == "vermelho":
+            if (s := v.sinal(x, papeis, ats, e["id"])) and s["cor"] == "vermelho":
                 risco = {"id": x["id"], "nome": x["nome"], "sessao": x["sessao"], "motivo": s["motivos"][0]["texto"], "mais": len(s["motivos"]) - 1}
                 break
         return {
@@ -1105,6 +1179,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             "empresa": ficha, "agenda": g.agenda(u["id"], e["id"]), "novidades": g.novidades(u["id"], u["so"]), "abertas": n_abertas(e), "equipe": g.pessoas(u["id"], e["id"]),
             "vigentes": len(viv), "valor": sum(c["valor"] or 0 for c in viv if (c["valor"] or 0) <= raiox.VALOR_MAXIMO), "sem_conferir": sum(c["termos"] is None and not c["manual"] and c["eh_contrato"] and c["s"]["estado"] in ("vigente", "a_iniciar", "incerto") for c in cs), "lidos": sum(bool(c["dados"]) for c in viv),
             "reajuste": {"contratos": len(anos), "mes": round(sum((c.get("estimativa") or {}).get("mes") or 0 for c in anos), 2), "atrasado": round(sum((c.get("estimativa") or {}).get("atrasado") or 0 for c in anos), 2)},
+            "pedidos": funil(e["id"], cs, anos),
             "em_disputa": len(lic), "papeis": len(papeis), "cobertura": v.indice.cobertura() if v.indice else None, "hoje": hoje().isoformat(),
         }  # fmt: skip
 
@@ -1164,9 +1239,164 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         base = dict.fromkeys(CAMPOS)
         base |= {"controle": "manual:" + secrets.token_urlsafe(9), "cnpj": e["cnpj"], "orgao": orgao, "unidade": "", "objeto": str(d.get("objeto") or "")[:500], "numero": str(d.get("numero") or "")[:60],
                  "tipo": "Contrato", "valor": valor, "inicio": uma_data(d.get("inicio")), "assinatura": uma_data(d.get("inicio")), "fim": fim}  # fmt: skip
+        a = str(d.get("leitura") or "")
+        lida = leitura_avulsa(a, u) if a else None
+        if lida:
+            with banco.abre() as b:
+                if b.execute("select 1 from carteira where leitura=?", (a,)).fetchone():
+                    raise HTTPException(409, "este arquivo já está em outro contrato")
+        base["assinatura"] = uma_data(d.get("assinatura")) or base["assinatura"]
         g.guardar_contratos(e["id"], [base])
+        if lida:
+            with banco.abre() as b:
+                b.execute("update carteira set leitura=?, dados=? where empresa=? and controle=?", (a, lida["resumo"] if lida["estado"] == "pronta" else "{}", e["id"], base["controle"]))
         fez(u, f"cadastrou à mão um contrato com {orgao}, até {gestao.br(gestao.dia(fim))}", e["id"])
-        return {"ok": True}
+        with banco.abre() as b:
+            return {"id": b.execute("select id from carteira where empresa=? and controle=?", (e["id"], base["controle"])).fetchone()["id"]}
+
+    # --- contrato que a pessoa envia: o que não está no PNCP, ou o que lá está sem arquivo
+    def leitura_avulsa(i: str, u: dict) -> dict:
+        a = banco.analise(i)
+        if not a or a["usuario"] != u["id"] or not a["endereco"].startswith("contrato:avulso:"):
+            raise HTTPException(404, "arquivo não encontrado; envie de novo")
+        return a
+
+    async def recebe_contrato(req: Request, u: dict, contrato: str = "") -> dict:
+        nome = re.sub(r"[^\w.\- ]", "_", unquote(req.headers.get("x-nome") or "")).strip(". ")[-100:] or "contrato.pdf"
+        if not re.search(r"\.(?:pdf|docx?|odt|rtf|zip)$", nome, re.I):
+            raise HTTPException(415, "envie o contrato em PDF, Word ou ZIP")
+        freia(f"avulso:{u['id']}", 60, 3600)
+        partes, n = [], 0
+        async for p in req.stream():
+            n += len(p)
+            if n > 60_000_000:
+                raise HTTPException(413, "o contrato passa de 60 MB")
+            partes.append(p)
+        if not n:
+            raise HTTPException(400, "o arquivo chegou vazio")
+
+        def guarda() -> str:
+            with banco.abre() as b:  # rascunhos que ninguém confirmou em um dia
+                velhos = [r["id"] for r in b.execute("select id from analises where usuario=? and endereco like 'contrato:avulso:%' and criado<? and id not in (select leitura from carteira)", (u["id"], time.time() - 86400))]
+            for x in velhos:
+                fila.remover(x)
+            a = banco.nova(u["id"], "Contrato")
+            (fila.pasta(a) / "pacote").mkdir(parents=True)
+            (fila.pasta(a) / "pacote" / nome).write_bytes(b"".join(partes))
+            banco.iniciar(a, None, "contrato:avulso:" + contrato)
+            v.ja.submit(v.ler_avulso, a, contrato)
+            return a
+
+        return {"id": await run_in_threadpool(guarda)}
+
+    @app.post("/api/empresas/{empresa}/contrato-arquivo")
+    async def contrato_avulso(req: Request, empresa: str):
+        u = await run_in_threadpool(app.state.quem_e, req)
+        await run_in_threadpool(minha_empresa, empresa, u)
+        return await recebe_contrato(req, u)
+
+    @app.post("/api/contratos/{i}/arquivo")
+    async def arquivo_do_contrato(req: Request, i: str):
+        """O contrato assinado, enviado pela pessoa: passa a valer no lugar do que foi lido do PNCP."""
+        u = await run_in_threadpool(app.state.quem_e, req)
+        r = await run_in_threadpool(meu, "carteira", i, u)
+        out = await recebe_contrato(req, u, i)
+        fez(u, f"{nome_contrato(r)}: enviou o contrato assinado", r["empresa"], f"/contratos/{i}")
+        return out
+
+    @app.get("/api/leituras/{i}")
+    def ver_leitura(i: str, u: dict = Depends(pessoa)):
+        a = leitura_avulsa(i, u)
+        f = {}
+        if a["estado"] == "pronta":
+            f = json.loads((fila.pasta(i) / "relatorio.json").read_text(encoding="utf-8")).get("ficha") or {}
+        return {"estado": a["estado"], "erro": a["erro"], "ficha": f, "dados": json.loads(a["resumo"]) if a["estado"] == "pronta" else {}}
+
+    # --- pedidos ao órgão
+    @app.get("/api/empresas/{empresa}/pedidos")
+    def ver_pedidos(e: dict = Depends(minha_empresa)):
+        cs = [c for c in g.contratos(e["id"]) if not c["fora"]]
+        g.estimar(cs, hoje())
+        g.com_pedidos(e["id"], cs)
+        anos = a_pedir([c for c in cs if c["s"]["estado"] == "vigente" and c["eh_contrato"]])
+        curto = lambda c: {"contrato": c["id"], "orgao": c["orgao"], "numero": c["numero"], "objeto": c["objeto"], "fim": c["s"]["fim"]}
+        faltam = [{**curto(c), "desde": raiox.fez_ano(c["s"], hoje()), "mes": (c.get("estimativa") or {}).get("mes"), "parado": (c.get("estimativa") or {}).get("atrasado"), "mao": c["mao"], "prorrogou": next((t for t in c["s"]["prorrogou"] if t["data"] >= raiox.fez_ano(c["s"], hoje()).isoformat()), None)} for c in anos]
+        feitos = [{**p, **curto(c), "parado": gestao.parado(p, c["s"]["fim"], hoje()), "saiu": q.isoformat() if (q := (c["s"]["reajuste"] or {}).get("ultimo")) and p["protocolado"] and q.isoformat() >= p["protocolado"] and p["estado"] in ("protocolado", "analise") else None} for c in cs for p in c["pedidos"]]
+        return {"a_pedir": sorted(faltam, key=lambda x: -(x["mes"] or 0)), "pedidos": sorted(feitos, key=lambda x: -x["parado"]), "etapas": gestao.ETAPAS, "funil": funil(e["id"], cs, anos)}
+
+    @app.put("/api/contratos/{i}/pedido")
+    def mudar_pedido(i: str, u: dict = Depends(pessoa), d: dict = Body()):
+        """Registra o pedido ou muda a etapa dele. Sem `estado`, o pedido volta a ficar por fazer."""
+        r = meu("carteira", i, u)
+        desde, estado = uma_data(d.get("desde")), str(d.get("estado") or "")
+        if not desde or estado and estado not in gestao.ETAPAS:
+            raise HTTPException(400, "confira a etapa e a data do pedido")
+        with banco.abre() as b:
+            velho = b.execute("select * from pedidos where contrato=? and desde=?", (i, desde)).fetchone()
+        antes = json.loads(velho["dados"]) if velho else {}
+        if not estado:
+            with banco.abre() as b:
+                b.execute("delete from pedidos where contrato=? and desde=?", (i, desde))
+            if velho:
+                fez(u, f"{nome_contrato(r)}: tirou o registro do pedido", r["empresa"], f"/contratos/{i}")
+            return {"pedido": None}
+
+        def dinheiro(k: str) -> float:
+            try:
+                n = float(d.get(k, antes.get(k)) or 0)
+            except (TypeError, ValueError) as x:
+                raise HTTPException(400, "confira o valor") from x
+            if not 0 <= n < 1e11:
+                raise HTTPException(400, "confira o valor")
+            return round(n, 2)
+
+        texto = lambda k, n: " ".join(str(d.get(k, antes.get(k)) or "").split())[:n]
+        novo = {"tipo": "repactuacao" if d.get("tipo", antes.get("tipo")) == "repactuacao" else "reajuste", "estado": estado, "processo": texto("processo", 60), "nota": texto("nota", 300), "indice": texto("indice", 20),
+                "percentual": dinheiro("percentual"), "mes": dinheiro("mes"), "antes": dinheiro("antes"), "protocolado": uma_data(d["protocolado"] if "protocolado" in d else antes.get("protocolado")) or hoje().isoformat(),
+                "mudou_em": uma_data(d.get("mudou_em")) or (antes.get("mudou_em") if antes.get("estado") == estado else hoje().isoformat())}  # fmt: skip
+        if novo["protocolado"] > hoje().isoformat():
+            raise HTTPException(400, "a data do protocolo está no futuro")
+        with banco.abre() as b:
+            b.execute("insert into pedidos values(?,?,?,?,?,?,?) on conflict(contrato,desde) do update set dados=excluded.dados, mudou=excluded.mudou", (secrets.token_urlsafe(9), i, r["empresa"], desde, json.dumps(novo, ensure_ascii=False), time.time(), time.time()))
+        if antes.get("estado") != estado or antes.get("processo") != novo["processo"]:
+            fez(u, f"{nome_contrato(r)}: pedido de {'repactuação' if novo['tipo'] == 'repactuacao' else 'reajuste'} em “{gestao.ETAPAS[estado]}”" + (f", processo {novo['processo']}" if novo["processo"] else ""), r["empresa"], f"/contratos/{i}#pedido")
+        return {"pedido": pedido_de(i, r["empresa"])}
+
+    def pedido_de(contrato_: str, empresa: str) -> dict | None:
+        c = next((c for c in g.contratos(empresa) if c["id"] == contrato_), None)
+        p = next((p for p in g.pedidos(empresa) if p["contrato"] == contrato_), None)
+        return p and c and {**p, "parado": gestao.parado(p, c["s"]["fim"], hoje())}
+
+    # --- balanço
+    @app.get("/api/empresas/{empresa}/balanco")
+    def ver_balanco(e: dict = Depends(minha_empresa)):
+        x = json.loads(e["balanco"])
+        return {"balanco": x, "campos": balanco.CAMPOS, **contas_do_balanco(x)}
+
+    def contas_do_balanco(x: dict) -> dict:
+        return {"indices": {k: balanco.duas_casas(k, n) for k, n in balanco.indices(x).items()}, "nomes": balanco.NOMES, "formulas": balanco.FORMULAS, "avisos": balanco.avisos(x)}
+
+    @app.put("/api/empresas/{empresa}/balanco")
+    def mudar_balanco(e: dict = Depends(minha_empresa), u: dict = Depends(pessoa), d: dict = Body()):
+        x = {}
+        for k in balanco.CAMPOS:
+            if d.get(k) in (None, ""):
+                continue
+            try:
+                n = float(d[k])
+            except (TypeError, ValueError) as err:
+                raise HTTPException(400, f"confira o valor de {balanco.CAMPOS[k].lower()}") from err
+            if not abs(n) < 1e13 or n < 0 and k != "patrimonio":  # só o patrimônio pode ser negativo
+                raise HTTPException(400, f"confira o valor de {balanco.CAMPOS[k].lower()}")
+            x[k] = round(n, 2)
+        if x:
+            ano = str(d.get("exercicio") or "")
+            if not re.fullmatch(r"20\d\d", ano) or int(ano) > hoje().year:
+                raise HTTPException(400, "diga o ano do balanço")
+            x["exercicio"] = int(ano)
+        g.campos("empresas", e["id"], balanco=json.dumps(x))
+        fez(u, f"cadastrou os números do balanço de {x['exercicio']}" if x else "apagou os números do balanço", e["id"], "/balanco")
+        return {"balanco": x, "campos": balanco.CAMPOS, **contas_do_balanco(x)}
 
     @app.get("/api/contratos/{i}")
     def contrato(i: str, u: dict = Depends(pessoa)):
@@ -1178,7 +1408,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         a = banco.analise(c["leitura"]) if c["leitura"] else None
         if a and a["estado"] == "pronta":
             regras = json.loads((fila.pasta(a["id"]) / "relatorio.json").read_text(encoding="utf-8"))["regras"]
-        return {**enxuto(c), "empresa": r["empresa"], "termos": sorted(ts, key=lambda t: t["data"]), "regras": regras, "leitura_estado": a["estado"] if a else "", "leitura_erro": a["erro"] if a else ""}
+        return {**enxuto(c), "empresa": r["empresa"], "termos": sorted(ts, key=lambda t: t["data"]), "regras": regras, "leitura_estado": a["estado"] if a else "", "leitura_erro": a["erro"] if a else "", "enviado": bool(a and a["endereco"].startswith("contrato:avulso:")), "pedido": pedido_de(i, r["empresa"])}
 
     @app.put("/api/contratos/{i}")
     def ajustar(i: str, u: dict = Depends(pessoa), d: dict = Body()):
@@ -1215,7 +1445,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         v.ja.submit(v.ler_contrato, i, u["id"])
         return {"ok": True}
 
-    def conta_reajuste(c: dict, onde: str, base: date | None, ultimo: date | None, lido: str, indice: str, de: str, valor: str, meses: str = "", fim: date | None = None) -> dict:
+    def conta_reajuste(c: dict, onde: str, base: date | None, ultimo: date | None, lido: str, indice: str, de: str, valor: str, meses: str = "", fim: date | None = None, prorrogou: list[dict] = ()) -> dict:
         if de:
             base, onde = gestao.dia(uma_data(de)), "informada por você"
         elif base and ultimo:
@@ -1243,6 +1473,9 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         if cobre and r.get("diferenca", 0) > 0:
             aniv = date.fromisoformat(r["aniversario"])
             r |= reajuste.parcelas(r["diferenca"], cobre, max(aniv, gestao.dia(c.get("inicio")) or aniv), hoje(), fim)
+        if r.get("anos"):
+            r["periodos"] = reajuste.periodos(reajuste.serie(indice, cfg.dados), base, quanto, cobre, gestao.dia(c.get("inicio")), hoje(), fim, prorrogou)
+            r["atrasado_total"] = round(sum(p["atrasado"] for p in r["periodos"]), 2)
         return {**out, **r}
 
     @app.get("/api/contratos/{i}/reajuste")
@@ -1255,7 +1488,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         onde = "informada por você" if aj.get("reajuste") else "data do orçamento, lida no contrato" if dados.get("data_base") else "assinatura do contrato"
         with banco.abre() as b:
             e = dict(b.execute("select nome, cnpj from empresas where id=?", (r["empresa"],)).fetchone())
-        return {**conta_reajuste(c, onde, base, (c["s"]["reajuste"] or {}).get("ultimo"), dados.get("reajuste") or "", indice, de, valor, meses, c["s"]["fim"]), "empresa": e}
+        return {**conta_reajuste(c, onde, base, (c["s"]["reajuste"] or {}).get("ultimo"), dados.get("reajuste") or "", indice, de, valor, meses, c["s"]["fim"], c["s"]["prorrogou"]), "empresa": e}
 
     # --- radar
     @app.get("/api/empresas/{empresa}/radar")
@@ -1407,7 +1640,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             if q.get("unidade") not in atestados.UNIDADES or not 0 < n < 1e12:
                 raise HTTPException(400, "confira as quantidades")
             qs.append({"quanto": n, "unidade": q["unidade"], "o_que": " ".join(str(q.get("o_que") or "").split())[:120]})
-        return {"orgao": texto("orgao", 200), "objeto": texto("objeto", 1000), "inicio": ini, "fim": fim, "quantidades": qs, "conselho": bool(d.get("conselho"))}
+        return {"orgao": texto("orgao", 200), "objeto": texto("objeto", 1000), "inicio": ini, "fim": fim, "quantidades": qs, "conselho": bool(d.get("conselho") or texto("cat", 40)), "cat": texto("cat", 40), "profissional": texto("profissional", 120)}
 
     @app.get("/api/empresas/{empresa}/atestados")
     def ver_atestados(e: dict = Depends(minha_empresa)):
@@ -1609,7 +1842,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         ls, ats = [x for x in g.licitacoes(u["id"], e["id"], ps) if u["so"] is None or x["empresa"]], g.atestados(e["id"])
         for x in ls:
             x.pop("marcas")
-            x["sinal"] = v.sinal(x, ps, ats) if x["decisao"] != "nao" else None
+            x["sinal"] = v.sinal(x, ps, ats, e["id"]) if x["decisao"] != "nao" else None
         return {"licitacoes": ls, "papeis": len(ps), "equipe": [u["email"], *(m["email"] for m in g.equipe(u["id"]) if m["aceito"])]}
 
     @app.put("/api/licitacoes/{i}")
@@ -1625,12 +1858,14 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
                 campos[k] = " ".join(str(d[k] or "").split())[:n]
         if "acompanha" in d:
             campos["acompanha"] = int(bool(d["acompanha"]))
+        if "sessao" in d:
+            campos["sessao"] = uma_data(d["sessao"]) or ""
         with banco.abre() as b:
             b.execute("insert or ignore into mesa(analise) values(?)", (i,))
             velho = dict(b.execute("select * from mesa where analise=?", (i,)).fetchone())
         if campos:
             g.campos("mesa", i, **campos)
-        mostra = lambda k, x: ("acompanha" if x else "não acompanha") if k == "acompanha" else NOME_DECISAO[x] if k == "decisao" else aspas(x, 120) if x else "vazio"
+        mostra = lambda k, x: (gestao.br(gestao.dia(x)) if x else "vazio") if k == "sessao" else ("acompanha" if x else "não acompanha") if k == "acompanha" else NOME_DECISAO[x] if k == "decisao" else aspas(x, 120) if x else "vazio"
         mudou = [f"{NOME_MESA[k]}: {mostra(k, velho[k])} → {mostra(k, x)}" for k, x in campos.items() if velho[k] != x]
         if mudou:
             fez(u, f"licitação {aspas(a['nome'], 80)}: " + "; ".join(mudou), velho["empresa"], f"/a/{i}")

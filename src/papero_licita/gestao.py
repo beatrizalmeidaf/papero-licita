@@ -10,11 +10,13 @@ import calendar
 import re
 from datetime import date, timedelta
 
+from . import balanco
 from .modelo import dobrar
 
 PRORROGA = re.compile(r"prorrog|vigencia|prazo (do contrato|contratual|de execucao)|renova(cao|r)\b|dilacao")
 REAJUSTA = re.compile(r"reajust|repactua|\bipca\b|\binpc\b|\bigp-?m\b")
 REEQUILIBRA = re.compile(r"reequilibrio|revisao (?:dos? |de )?(?:preco|valor)")  # muda o preço por fato imprevisto; não é o reajuste anual
+RESSALVA = re.compile(r"ressalv|sem prejuizo d[oe][^.;]{0,40}reajust")
 RESCINDE = re.compile(r"rescis|extincao|distrato")
 _DATAS = re.compile(r"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b")
 AVISAR_CONTRATO, AVISAR_PAPEL, AVISAR_REAJUSTE = 120, 30, 45  # dias de antecedência
@@ -75,6 +77,7 @@ def vigencia(contrato: dict, termos: list[dict] | None, ajustes: dict | None = N
     inicio = dia(contrato.get("inicio"))
     fonte, rescindido, pendente = "contrato no PNCP", None, None
     duvidas: list[tuple[str, date | None]] = []  # o motivo e a data que ele sugere
+    prorrogou: list[dict] = []  # termos que prorrogam: quem assina sem ressalvar o reajuste pode perder o direito
     if not base:
         duvidas.append(("o PNCP não traz o fim da vigência", None))
     elif inicio and base < inicio:
@@ -88,6 +91,8 @@ def vigencia(contrato: dict, termos: list[dict] | None, ajustes: dict | None = N
             rescindido = novo or assinado or dia(t.get("dataPublicacaoPncp"))
             continue
         diz_prazo = bool(t.get("qualificacaoVigencia"))
+        if assinado and (diz_prazo or novo and PRORROGA.search(texto)) and not (novo and base and novo < base):
+            prorrogou.append({"nome": nome, "data": assinado.isoformat(), "ressalva": bool(RESSALVA.search(texto))})
         if novo and (fim is None or novo >= fim):
             if diz_prazo or PRORROGA.search(texto):
                 # o órgão às vezes já atualiza o contrato: data igual também confirma, e encerra as dúvidas de termos anteriores
@@ -110,7 +115,7 @@ def vigencia(contrato: dict, termos: list[dict] | None, ajustes: dict | None = N
             rescindido = None
     cedo = min([d for d in [fim, *(d for _, d in duvidas)] if d], default=None)
     return {"fim": fim, "alerta": cedo, "original": base, "fonte": fonte, "conferir": [m for m, _ in duvidas], "talvez": max([d for _, d in duvidas if d], default=None), "pendente": pendente, "rescindido": rescindido,
-            "termos_lidos": termos is not None}  # fmt: skip
+            "prorrogou": prorrogou, "termos_lidos": termos is not None}  # fmt: skip
 
 
 def contar_de(base: date, ultimo: date | None) -> date:
@@ -217,7 +222,7 @@ PONTOS = {"visita": "Visita técnica: verificar se é obrigatória e o prazo", "
 NIVEIS = ("impede", "resolver", "atento")
 
 
-def sinal(x: dict, contas: list[dict] | None, papeis: int, atestados: int, hoje: date, nomes=str, cruz: dict | None = None) -> dict | None:
+def sinal(x: dict, contas: list[dict] | None, papeis: int, atestados: int, hoje: date, nomes=str, cruz: dict | None = None, economica: dict | None = None) -> dict | None:
     """O que pesa na decisão de disputar, num olhar. Cruza o edital com o que a empresa cadastrou.
 
     Cada motivo tem um nível: `impede` (sem resolver, a participação corre risco), `resolver` (falta documento, dado ou
@@ -234,8 +239,10 @@ def sinal(x: dict, contas: list[dict] | None, papeis: int, atestados: int, hoje:
     sem, chega = [], []
     for c in contas or []:
         pede = quanto(c["pede"], c["unidade"])
+        if c.get("servico"):
+            pede = f"{c['servico'][0].lower() + c['servico'][1:] if c['servico'][1:2].islower() else c['servico']} ({pede})"
         if c["situacao"] == "falta":
-            por("impede", f"Faltam {quanto(c['pede'] - c['tem'], c['unidade'])} nos atestados cadastrados: o edital pede {pede}" + (" em um único atestado" if um_so else ""), "ate", "atestado", fontes=[c.get("fonte")])
+            por("impede", (f"{c['servico'][0].upper() + c['servico'][1:]}: faltam" if c.get("servico") else "Faltam") + f" {quanto(c['pede'] - c['tem'], c['unidade'])} nos atestados cadastrados: o edital pede {quanto(c['pede'], c['unidade'])}" + (" em um único atestado" if um_so else ""), "ate", "atestado", fontes=[c.get("fonte")])
         elif c["situacao"] == "sem_dado" and atestados:
             sem.append((pede, c.get("fonte")))
         elif c["situacao"] == "alcanca" and c.get("maior") is not None and c["maior"] < c["pede"] and not cruz.get("soma"):
@@ -243,9 +250,13 @@ def sinal(x: dict, contas: list[dict] | None, papeis: int, atestados: int, hoje:
         elif c["situacao"] == "alcanca" and c["tipo"] == "quantidade":
             chega.append((pede, c.get("fonte")))
     if sem:
-        por("resolver", ("1 exigência não localizada" if len(sem) == 1 else f"{len(sem)} exigências não localizadas") + f" nos atestados cadastrados: {', '.join(p for p, _ in sem[:4])}{'…' if len(sem) > 4 else ''}", "ate", "atestado", fontes=[f for _, f in sem])
+        por("resolver", ("1 exigência não localizada" if len(sem) == 1 else f"{len(sem)} exigências não localizadas") + f" nos atestados cadastrados: {'; '.join(p for p, _ in sem[:4])}{'; …' if len(sem) > 4 else ''}", "ate", "atestado", fontes=[f for _, f in sem])
     if cruz.get("sem_registro"):
         por("resolver", "O edital trata de CAT ou registro no conselho, e nenhum atestado do assunto está marcado como registrado", "ate")
+    if (p := cruz.get("profissional")) and atestados and p["situacao"] != "alcanca":
+        por("resolver", "O edital também pede atestado do responsável técnico, e nenhum dos seus, do mesmo assunto, tem CAT" if p["situacao"] == "sem_dado" else "O edital também pede atestado do responsável técnico, e os seus com CAT não dizem de qual profissional são", "ate", "atestado", fontes=p["fontes"][:2])
+    for nivel, texto, fontes, acao in balanco.motivos(economica, sessao):
+        por(nivel, texto, "eco", acao, fontes=[f for f in fontes if f])
     docs = {k: v for k, v in (x.get("cruzado") or {}).items() if v.get("direto")}
     if vence := [k for k, v in docs.items() if v["situacao"] in ("vencido", "vence_antes")]:
         um = len(vence) == 1
@@ -263,7 +274,7 @@ def sinal(x: dict, contas: list[dict] | None, papeis: int, atestados: int, hoje:
         if not atestados and "atestado" in (x.get("tipos") or ()):
             por("resolver", "O edital pede atestado, e nenhum está cadastrado", "ate", "atestado")
     if chega:  # a comparação é pela unidade: metro quadrado de asfalto alcança pedido de bloco
-        por("atento", f"Os números dos atestados alcançam {', '.join(p for p, _ in chega[:4])}: confira se o serviço é o mesmo", "ate", fontes=[f for _, f in chega])
+        por("atento", f"Os números dos atestados alcançam {'; '.join(p for p, _ in chega[:4])}: confira se o serviço é o mesmo", "ate", fontes=[f for _, f in chega])
     for p in r.get("pontos") or []:
         if p in PONTOS:
             por("atento", PONTOS[p], "reg", assunto=p)
@@ -275,6 +286,31 @@ def sinal(x: dict, contas: list[dict] | None, papeis: int, atestados: int, hoje:
     cor = "vermelho" if ms and ms[0]["nivel"] == "impede" else "amarelo" if ms else "verde"
     titulo = {"vermelho": "Resolva antes de entrar na disputa", "amarelo": f"{n} ponto{'s' * (n != 1)} a resolver antes de decidir" if n else "Leia estes pontos antes de decidir", "verde": "Nenhuma pendência localizada no que está cadastrado"}[cor]
     return {"cor": cor, "titulo": titulo, "motivos": ms, "soma": soma}
+
+
+# --- pedidos ao órgão: o que acontece depois do ofício
+ETAPAS = {"protocolado": "Protocolado", "analise": "Em análise", "publicado": "Aditivo publicado", "negado": "Negado"}
+ESPERA = 30  # a lei dá um mês para decidir depois da instrução (Lei 14.133, art. 123, parágrafo único)
+
+
+def pedido_do_ano(pedidos: list[dict], ano: date | None) -> dict | None:
+    """O pedido que já cobre este aniversário. A repactuação conta da convenção, que pode vir um pouco antes dele."""
+    if not ano:
+        return None
+    return next((p for p in sorted(pedidos, key=lambda p: p["criado"], reverse=True) if (d := dia(p["desde"])) and (d >= ano or p["tipo"] == "repactuacao" and d > mais_anos(ano, -1))), None)
+
+
+def parado(p: dict, fim: date | None, hoje: date) -> float:
+    """Quanto a diferença pedida já soma até hoje. Depois do aditivo ou da negativa, para no dia em que mudou."""
+    from .reajuste import mais_meses
+
+    desde, ate = dia(p["desde"]), min(hoje, fim + timedelta(days=1)) if fim else hoje
+    if p["estado"] in ("publicado", "negado") and (d := dia(p.get("mudou_em"))):
+        ate = min(ate, d)
+    n = 0
+    while desde and mais_meses(desde, n + 1) <= ate:
+        n += 1
+    return round(p["mes"] * n + (p.get("antes") or 0), 2)
 
 
 # --- agenda
@@ -321,10 +357,21 @@ def agenda(contratos: list[dict], papeis: list[dict], licitacoes: list[dict], ho
             elif s["conferir"]:
                 por("conferir", c["id"], s["fim"], "previsto", f"Confira a vigência do contrato com {quem}", s["conferir"][0][0].upper() + s["conferir"][0][1:] + ".", link)
             r = s["reajuste"] or {}
-            if r.get("passado"):
+            feitos = c.get("pedidos") or []
+            for p in feitos:
+                if p["estado"] not in ("protocolado", "analise"):
+                    continue
+                em, oque = dia(p["protocolado"]) or hoje, "repactuação" if p["tipo"] == "repactuacao" else "reajuste"
+                if r.get("ultimo") and r["ultimo"] >= em:
+                    por("cobrar", c["id"], r["ultimo"], "atento", f"Saiu reajuste publicado no contrato com {quem}", f"O pedido foi protocolado em {br(em)}. Confira se o aditivo traz o valor pedido e marque como publicado.", link + "#pedido", mes=p["mes"])
+                    continue
+                cobra = em + timedelta(days=ESPERA)
+                valor = f" São {reais(parado(p, s['fim'], hoje))} parados até hoje." if parado(p, s["fim"], hoje) > 0 else ""
+                por("cobrar", c["id"], cobra, "atento" if cobra <= hoje else "previsto", f"Cobrar resposta do pedido de {oque}: {quem}", f"Protocolado em {br(em)}" + (f", processo {p['processo']}" if p["processo"] else "") + "." + valor + " A lei dá um mês para decidir, contado do fim da instrução do processo.", link + "#pedido", _faixa((cobra - hoje).days, (-60, -30, 0, 30)), mes=p["mes"])
+            if r.get("passado") and not pedido_do_ano(feitos, r["passado"]):
                 por("reajuste", c["id"], r["passado"], "previsto", f"Sem registro de reajuste: contrato com {quem} fez ano em {br(r['passado'])}",
                     vale(c) + ("O objeto parece ter mão de obra dedicada: nesse caso o pedido costuma ser de repactuação, com planilha de custos e convenção coletiva. " if c.get("mao") else "") + "Nenhum reajuste publicado no PNCP perto dessa data nem depois. Se ainda não pediu, confira o índice e o prazo no contrato: quem prorroga sem pedir pode perder o direito.", link, mes=(c.get("estimativa") or {}).get("mes"))  # fmt: skip
-            if r.get("data"):
+            if r.get("data") and not pedido_do_ano(feitos, r["data"]):
                 falta = (r["data"] - hoje).days
                 if falta <= AVISAR_REAJUSTE:
                     por("reajuste", c["id"], r["data"], "atento" if falta <= 30 else "previsto", f"Reajuste: contrato com {quem} {'completou' if falta < 0 else 'completa'} ano em {br(r['data'])}",

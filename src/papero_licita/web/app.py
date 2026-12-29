@@ -329,12 +329,12 @@ def criar_app(cfg: Config) -> FastAPI:
         if cruz := vigia.cruzar_atestados(a, ats):
             cruz, nomes = dict(cruz), {x["id"]: x for x in ats}
             cruz["outros"] = [{k: x[k] for k in ("id", "orgao", "objeto", "inicio", "fim", "quantidades", "arquivo")} for x in ats if x["id"] not in {y["id"] for y in cruz["lista"]}][:200]
-            cruz["lista"] = [{**x, **{k: nomes[x["id"]][k] for k in ("orgao", "objeto", "inicio", "fim", "quantidades", "arquivo")}} for x in cruz["lista"]]
+            cruz["lista"] = [{**x, **{k: nomes[x["id"]].get(k) for k in ("orgao", "objeto", "inicio", "fim", "quantidades", "arquivo", "cat", "profissional", "conselho")}} for x in cruz["lista"]]
         cruzado = empresa.gestao.cruzar(x["tipos"], ps, empresa.gestao.dia(x["sessao"]), empresa.hoje()) if ps else {}
         if cruz and any(a["nivel"] == "parece" for a in cruz["lista"]) and "atestado" in x["tipos"]:
             cruzado["atestado"] = {"situacao": "confira", "validade": None, "nome": "", "direto": False}
         x["cruzado"] = cruzado
-        return {**prazo, "sinal": vigia.sinal(x, ps, ats) if x["decisao"] != "nao" else None, "tem_atestados": len(ats), "atestados": cruz, "mesa": {k: x[k] for k in ("empresa", "decisao", "responsavel", "nota", "acompanha", "conferida", "pncp")} | {"equipe": gestao.pessoas(a["usuario"], emp)},
+        return {**prazo, "sinal": vigia.sinal(x, ps, ats, emp) if x["decisao"] != "nao" else None, "economica": vigia.economica(x, emp), "sessao_informada": x["informada"], "tem_atestados": len(ats), "atestados": cruz, "mesa": {k: x[k] for k in ("empresa", "decisao", "responsavel", "nota", "acompanha", "conferida", "pncp")} | {"equipe": gestao.pessoas(a["usuario"], emp)},
                 "cruzado": cruzado}  # fmt: skip
 
     @app.delete("/api/analises/{i}")

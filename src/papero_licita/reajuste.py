@@ -110,6 +110,23 @@ def parcelas(diferenca: float, meses: int, desde: date, hoje: date, fim: date | 
     return {"mes": centavos / 100, "restam": restam, "ate_fim": centavos * restam / 100 if restam is not None else None, "fim": fim and fim.isoformat(), "desde": desde.isoformat(), "meses_atraso": n, "atrasado": centavos * n / 100}
 
 
+def periodos(meses: dict[str, Decimal], de: date, valor: float | None, cobre: int, inicio: date | None, hoje: date, fim: date | None = None, prorrogou: list[dict] = ()) -> list[dict]:
+    """Um período por aniversário já feito: a variação daquele ano, a acumulada desde `de` e a diferença devida enquanto
+    só ele valia. O último vai até hoje, ou até o fim do contrato, e é o mesmo de `parcelas`. `prorrogou` recebe os termos que
+    prorrogam e deixa em cada período o primeiro assinado depois do aniversário: sem ressalva nele, o direito pode ter caído."""
+    c, out = conta(meses, de, valor, hoje, fim), []
+    for k in range(1, c.get("anos", 0) + 1):
+        a, b = mais_anos(de, k), mais_anos(de, k + 1) if k < c["anos"] else None
+        ate, ano = conta(meses, de, valor, a), conta(meses, mais_anos(de, k - 1), None, a)
+        x = {"aniversario": a.isoformat(), "primeiro": ano["primeiro"], "ultimo": ano["ultimo"], "percentual": ano["percentual"], "acumulado": ate["percentual"], "mes": 0.0, "meses": 0, "atrasado": 0.0, "ate": b and b.isoformat(), "prorrogou": next((t for t in sorted(prorrogou, key=lambda t: t["data"]) if a.isoformat() <= t["data"] <= hoje.isoformat()), None)}
+        desde = max(a, inicio or a)
+        if cobre and ate.get("diferenca", 0) > 0 and (not b or desde < b):
+            p = parcelas(ate["diferenca"], cobre, desde, min(hoje, b) if b else hoje, fim)
+            x |= {"mes": p["mes"], "meses": p["meses_atraso"], "atrasado": p["atrasado"]}
+        out.append(x)
+    return out
+
+
 def pascoa(a: int) -> date:
     b, c = a % 19, a // 100
     h = (c - c // 4 - (8 * c + 13) // 25 + 19 * b + 15) % 30

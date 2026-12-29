@@ -6,9 +6,10 @@ pagamento) quando todos os trechos do assunto dizem o mesmo; se divergem, a pess
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from .modelo import Clausula, Documento, dobrar
+from .reajuste import mais_meses
 
 TEMAS = {k: (g, nome, re.compile(p), re.compile(m)) for k, (g, nome, p, m) in {
     "vigencia": ("Prazo", "Vigência e prorrogação", r"\bvigencia\b[^.;]{0,160}(contrat|meses|dias|ano|prorrog|inici|ate)|prazo (de|da) (vigencia|execucao)|prorrog(ad[oa]|acao|avel)", r"\d+ ?(\([^)]+\) ?)?(meses|dias|anos?)|prorrog"),
@@ -29,6 +30,7 @@ _INDICE = {k: re.compile(p) for k, p in INDICES.items()}
 _PCT = re.compile(r"(\d{1,2}(?:,\d+)?) ?%")
 _PAGA = re.compile(r"pagamentos?[^.;]{0,110}?(?:efetuad|realizad|feit|prazo)[^.;]{0,90}?(?:em ate|no prazo|ate o?|maximo de|sera de|prazo de)[^.;\d]{0,30}(\d{1,3}) ?(?:\([^)]+\) ?)?dias?( uteis| corridos)?")
 _BASE = re.compile(r"(?:orcamento(?: estimado| estimativo| de referencia)?|data-? ?base)[^.;\d]{0,60}(\d{1,2})o?(?:[/.](\d{1,2})[/.]| de ([a-z]{4,9}) de )(\d{4})")
+_BASE_ANTES = re.compile(r"(?:contad\w+|partir|contar)[^.;\d]{0,40}?(\d{1,2})o?(?:[/.](\d{1,2})[/.]| de ([a-z]{4,9}) de )(\d{4}),? ?\(?(?:que e a |a )?data (?:d[oe] |da elaboracao do )?orcamento")  # "um ano contado de 18/03/2025, data do orçamento"
 _MES = ("janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
 # trecho melhor para mostrar primeiro, e o que costuma ser só título ou caso particular
 SOBE = {"vigencia": r"(vigencia|prazo)[^.;]{0,80}(e|sera|tera|de)[^.;]{0,30}\d+ ?(\([^)]+\) ?)?(meses|dias|anos?)", "reajuste": r"orcamento|fixos e irreajustaveis|\bipca|\binpc|\bigp|\bincc|\bicti", "pagamento": _PAGA.pattern, "garantia": r"\d ?%|nao havera"}  # fmt: skip
@@ -69,7 +71,7 @@ def data_base(trechos: list[str]) -> str:
     for t in trechos:
         if not re.search(r"reajust|irreajust|repactu|interregno", t):
             continue
-        for m in _BASE.finditer(t):
+        for m in (*_BASE.finditer(t), *_BASE_ANTES.finditer(t)):
             try:
                 v.add(date(int(m[4]), int(m[2]) if m[2] else _MES.index(m[3]) + 1, int(m[1])))
             except ValueError:
@@ -79,12 +81,15 @@ def data_base(trechos: list[str]) -> str:
 
 def ler(docs: list[Documento]) -> list[dict]:
     achados: dict[str, list] = {}
+    bases: list[str] = []
     for d in docs:
         if d.igual_a or d.erro:
             continue
         assinado = bool(re.search(r"contrat", dobrar(d.nome)) or re.search(r"contratante[^$]{0,600}contratad", dobrar(" ".join(c.texto for c in d.clausulas[:25]))))
-        for c in d.clausulas:
+        for i, c in enumerate(d.clausulas):
             t = dobrar(c.texto)
+            if assinado and c.confiavel:  # "...data do orçamento estimado," numa linha e "em 24/08/2025" na outra
+                bases.append(t if re.search(r"[.;:] ?$", t) or i + 1 == len(d.clausulas) else t + " " + dobrar(d.clausulas[i + 1].texto)[:120])
             if len(t) < 25:
                 continue
             for k, (_, _, p, melhor) in TEMAS.items():
@@ -99,9 +104,100 @@ def ler(docs: list[Documento]) -> list[dict]:
             fs = list(vistos.values())[:3]
             # o dado curto sai só do contrato: edital e proposta anexos podem dizer outra coisa
             certos = [t for _, t, c, a in achados[k] if a and c.confiavel]
-            x = {"data_base": data_base(certos)} if k == "reajuste" else {}
+            x = {"data_base": data_base(bases)} if k == "reajuste" else {}
             out.append({"assunto": k, "grupo": g, "nome": nome, "dado": _dado(k, certos), **x, "fontes": [c.citar() for c in fs], "total": len(vistos)})
     return out
+
+
+_NUMERO = re.compile(r"\bcontrato\b(?:(?!\blei\b|processo|pregao|dispensa|inexig|concorrencia|\bata\b|\bart)[^;]){0,90}?\bn(?:o|º|°|\.|um\w*)*\.? ?:? ?(?P<v>\d{1,6} ?[./-] ?(?:\d{1,4} ?[./-] ?)?\d{2,4}\b)")
+_ORG = re.compile(r"\b(?P<v>(?:municipio|prefeitura|camara|secretaria|fundo|fundacao|universidade|instituto|tribunal|ministerio|uniao(?! estavel)|estado d|governo|departamento|companhia|empresa brasileira|conselho|hospital|servico (?:autonomo|social|nacional|municipal)|agencia|banco|consorcio|autarquia|superintendencia|assembleia|defensoria|procuradoria|policia|comando|base|centro|caixa|sociedade de economia)[^,;:|]{2,110}?)(?= ?[,(–-] |,? (?:pessoa juridica|inscrit|com sede|cnpj|entidade|orgao|por intermedio|por meio|neste ato|sediad|situad|autarquia|e a empresa|estado de))")
+_OBJ = re.compile(r"(?:(?:constitui|e)(?:-se)? )?(?:o )?objeto (?:d(?:o|a|este|esta) )?(?:presente )?(?:contrat\w+|instrumento|termo|licitacao|ajuste)?(?: (?:contratual|de contrato))?[^.;:]{0,25}?(?: e(?:,)? | sera | consiste (?:em|n[ao]) |: ?| compreende )(?:(?:a|o|as|os) )?(?P<v>[^;]{25,600}?)(?=\.(?: |$)|;|, (?:conforme|nos termos|de acordo|nas condicoes|que sera)|,? (?:conforme|nas condicoes) (?:o |as |a |os )?(?:especific|condic|edital|termo|anexo|descri))")
+_VALOR = re.compile(r"(?P<q>valor|preco|importancia|quantia)(?P<meio>[^;]{0,170}?)r\$ ?(?P<v>\d{1,3}(?:\.\d{3})*,\d\d)(?!\d)")
+_DIA = r"(?:(\d{1,2})(?:º|o|°)? ?[/.-] ?(\d{1,2}) ?[/.-] ?(\d{4})|(\d{1,2})(?:º|o|°)? de (" + "|".join(_MES) + r") de (\d{4}))"
+_DE_ATE = re.compile(r"(?:vigencia|vigorara|vigente|prazo)[^;]{0,220}?" + _DIA + r"[^\d;]{1,60}?" + _DIA)
+_DURA = re.compile(r"(?:vigencia|vigorara|prazo (?:de vigencia|contratual|de duracao))[^;]{0,150}?(?P<n>\d{1,3}) ?(?:\([^)]*\) ?)?(?P<u>meses|mes|anos?|dias)\b")
+_LOCAL = re.compile(r"(?:(?P<uf>[a-z]{3,} ?[-/(,] ?[a-z]{2}\)?)|[a-z]{4,}),? ?[-–,]? ?(?:em |aos |data ?:? ?)?" + _DIA)
+_OUTRA = re.compile(r"\blei|decreto|portaria|instrucao|resolucao|normativa|conjunta|abertura|processo|\bata\b|vigencia|vigorara|diario oficial|publicad|feira|contar|contados|\bate\b|\bde$")
+
+
+def _data_de(g: tuple) -> date | None:
+    try:
+        return date(int(g[2]), int(g[1]), int(g[0])) if g[0] else date(int(g[5]), _MES.index(g[4]) + 1, int(g[3]))
+    except (ValueError, TypeError):
+        return None
+
+
+def ficha(docs: list[Documento]) -> dict:
+    """Rascunho do cadastro de um contrato que não está no PNCP: a pessoa confere cada campo. `onde` diz a página de cada um."""
+    cs = [c for d in docs if not d.igual_a and not d.erro for c in d.clausulas if len(c.texto) > 1]
+    x, onde_, t = "", [], ""
+    for c in cs:  # o texto corrido, com a posição de cada cláusula: a frase costuma quebrar entre elas
+        y = " ".join(c.texto.split())
+        z = dobrar(y)
+        onde_.append((len(x), c))
+        x, t = x + (y if len(y) == len(z) else z) + " ", t + z + " "
+    pagina = lambda p: next((c.pagina for a, c in reversed(onde_) if a <= p), None)
+    out: dict = {k: None for k in ("orgao", "numero", "objeto", "valor", "assinatura", "inicio", "fim", "meses")}
+    onde: dict = {}
+
+    def poe(k: str, v, p: int) -> None:
+        out[k], onde[k] = v, pagina(p)
+
+    cabeca = t[:9000]
+    if m := _NUMERO.search(cabeca):
+        poe("numero", re.sub(r"\s", "", m["v"]), m.start())
+    # o órgão é o último nome de instituição antes da palavra contratante, perto do CNPJ
+    fim_ = next((m.start() for m in re.finditer(r"\bcontratante\b", cabeca) if m.start() > 150), 4000)
+    ms = [m for m in _ORG.finditer(cabeca, 0, fim_ + 60) if re.search(r"cnpj|pessoa juridica|inscrit", cabeca[m.end() : m.end() + 260])]
+    ms = [m for m in ms if len(m["v"].split()) > 1 and not re.search(r"outro lado|\b(?:de|do|da|o|e)$", m["v"])]
+    if not ms and (m := re.search(r"celebram(?: entre si)?,? ?(?:de um lado,? )?(?:o|a|os|as) ", cabeca)):  # sem CNPJ perto: "que entre si celebram o Município de ..."
+        ms = [m for m in [_ORG.match(cabeca, m.end())] if m and len(m["v"].split()) > 1]
+    if ms:  # quem assina é o município ou o estado; a secretaria aparece antes só como setor
+        m = next((m for m in ms if re.match(r"municipio|prefeitura|uniao|camara|fundo|consorcio|instituto", m["v"])), ms[0])
+        poe("orgao", x[slice(*m.span("v"))].strip(" .–-"), m.start())
+    if m := _OBJ.search(t):
+        poe("objeto", x[slice(*m.span("v"))].strip()[:500], m.start())
+    notas = []
+    for m in _VALOR.finditer(t):
+        antes, n = t[max(0, m.start() - 60) : m.start()], float(m["v"].replace(".", "").replace(",", "."))
+        nota = 3 * bool(re.search(r"\b(?:total|global)", m["meio"][:60])) + 2 * bool(re.search(r"contrat", m["meio"])) + bool(re.search(r"\b(?:e|sera|perfaz\w*|importa\w*)\b", m["meio"])) - 3 * bool(re.search(r"unitari|mensal|\bitem\b|lote|multa|garantia|limite|ate o valor|hora|inferior|superior|empenho|estimad\w+ da multa", m["meio"] + antes))
+        notas.append((nota, -m.start(), n, m.start()))
+    # entre os que dizem ser o total, o maior: parcela e preço unitário vêm com as mesmas palavras
+    if notas and (alto := max(n[0] for n in notas)) >= 3:
+        melhor = max((n for n in notas if n[0] >= max(3, alto - 1)), key=lambda n: n[2])
+        poe("valor", melhor[2], melhor[3])
+    avisos = []
+    # "Cidade/UF, 12 de maio de 2026": a última do tipo, de preferência com a sigla do estado
+    datas = [(bool(m["uf"]), m.start(), d) for m in _LOCAL.finditer(t) if (d := _data_de(m.groups()[1:])) and 2015 <= d.year <= 2100 and not _OUTRA.search(t[max(0, m.start() - 45) : m.start()] + m[0][:12])]
+    if datas:
+        poe("assinatura", *max(datas)[:0:-1])
+        avisos.append("a data da assinatura é a escrita no texto: se foi assinado por meio eletrônico, vale a da última assinatura")
+    for m in _DE_ATE.finditer(t):
+        a, b = _data_de(m.groups()[:6]), _data_de(m.groups()[6:])
+        if a and b and 25 <= (b - a).days <= 3700:
+            poe("inicio", a, m.start())
+            poe("fim", b, m.start())
+            break
+    if not out["fim"] and (m := next((m for m in _DURA.finditer(t) if not re.search(r"garantia|proposta|prorrog|ate o limite|entrega", m[0])), None)):
+        n = int(m["n"])
+        # "12 meses, contados de 27 de junho de 2025"
+        d = re.match(r"[^;]{0,60}?(?:de|desde|partir de|em) " + _DIA, t[m.end() : m.end() + 110])
+        out["meses"] = None if m["u"] == "dias" else n * (12 if m["u"].startswith("ano") else 1)
+        if a := (d and _data_de(d.groups())) or out["assinatura"]:
+            poe("inicio", a, m.start())
+            poe("fim", a + timedelta(n) if m["u"] == "dias" else mais_meses(a, n * (12 if m["u"].startswith("ano") else 1)), m.start())
+            if not d:
+                avisos.append(f"o contrato diz {n} {'mês' if m['u'] == 'mes' else m['u']} de vigência; contamos da data da assinatura, confira se é de outra")
+        else:
+            avisos.append(f"o contrato diz {n} {m['u']} de vigência, mas a data de início não foi localizada")
+    if out["valor"] and out["valor"] < 1000:
+        avisos.append("o valor parece baixo para o contrato todo: confira")
+    falta = [n for k, n in (("orgao", "órgão"), ("valor", "valor"), ("inicio", "início"), ("fim", "fim da vigência")) if not out[k]]
+    if falta:
+        avisos.append(f"não localizado no arquivo: {', '.join(falta)}")
+    if any(c.ocr for c in cs):
+        avisos.append("lido de imagem: confira os números")
+    return {**{k: v.isoformat() if isinstance(v, date) else v for k, v in out.items()}, "onde": onde, "avisos": avisos}
 
 
 def montar(docs: list[Documento], meta: dict | None = None) -> dict:
@@ -109,7 +205,7 @@ def montar(docs: list[Documento], meta: dict | None = None) -> dict:
     ruins = [{"documento": d.nome, "pagina": p or None, "motivo": m} for d in docs for p, m in sorted(d.inseguras.items())]
     ruins += [{"documento": d.nome, "pagina": None, "motivo": d.erro} for d in docs if d.erro]
     return {
-        "contrato": True, "aviso": "Este resumo mostra onde o contrato trata de cada assunto. Leia o trecho antes de decidir. Aditivo que não foi publicado no PNCP não aparece aqui.",
+        "contrato": True, "ficha": ficha(docs), "aviso": "Este resumo mostra onde o contrato trata de cada assunto. Leia o trecho antes de decidir. Aditivo que não foi publicado no PNCP não aparece aqui.",
         "contratacao": meta or {}, "fatos": {}, "regras": ler(docs), "nao_lido_com_seguranca": ruins,
         "documentos": [{"nome": d.nome, "tipo": d.tipo, "paginas": d.paginas, "clausulas": len(d.clausulas), "erro": d.erro, "igual_a": d.igual_a, "versao_antiga": False} for d in docs],
         "contradicoes": [], "anexos_nao_encontrados": [], "campos_em_branco": [], "retificacoes": [], "exigencias": [], "nao_encontrados": [], "dispensas": [],

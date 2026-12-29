@@ -89,14 +89,17 @@ CNPJ = "84716302000150"  # não consta na Receita
 EMPRESA = "Aroeira Norte Engenharia e Serviços Ltda."  # empresa, cidade e pessoas inventadas
 TIMBRE = {"razao": EMPRESA, "cidade": "Serra Alva", "uf": "GO", "endereco": "Av. das Aroeiras, 1200, sala 4, Centro", "contato": "contratos@exemplo.com.br", "assina": "Mariana Costa", "cargo": "Diretora de Contratos", "logo": "data:image/png;base64," + base64.b64encode((AQUI / "logo_exemplo.png").read_bytes()).decode()}
 MESA = [("vamos", DONA, 9), ("", "", 5), ("vamos", CONTRATOS, 16), ("talvez", DONA, 22), ("", "", 28), ("nao", "", 12), ("vamos", CONTRATOS, 37)]
-# (o que comprova, quem emitiu, início e fim em dias, quantidades, registro no conselho)
+# pedidos já feitos ao órgão: contrato no PNCP, etapa, processo e há quantos dias foi protocolado
+PEDIDOS = [("13100722000160-2-000111/2025", "protocolado", "2026/00418-7", 9), ("37115482000135-2-000157/2025", "analise", "00052-00031874/2026-55", 37), ("00509968000148-2-004643/2025", "publicado", "6002314/2026-00", 41)]
+BALANCO = {"exercicio": 2025, "ativo_circulante": 4_218_300.40, "realizavel": 312_000, "ativo_total": 7_905_640.15, "passivo_circulante": 2_604_118.90, "passivo_longo": 1_122_450, "patrimonio": 4_179_071.25, "capital": 2_000_000}
+# (o que comprova, quem emitiu, início e fim em dias, quantidades, registro no conselho, CAT, responsável técnico)
 ATESTADOS = [
-    ("Serviços de limpeza, asseio e conservação predial, com fornecimento de mão de obra, materiais e equipamentos", "Prefeitura de Serra Alva", -1400, -305, [(12500, "m²"), (42, "postos")], False),
-    ("Fornecimento de lâmpadas LED e material elétrico para prédios públicos", "Câmara Municipal de Serra Alva", -800, -440, [(3200, "unidades")], False),
-    ("Execução de pavimentação asfáltica, terraplanagem e drenagem de vias urbanas", "Município de Pedra Clara", -1100, -500, [(18000, "m²")], True),
-    ("Serviços de portaria e controle de acesso", "Hospital Regional de Serra Alva", -1090, -5, [(65, "postos")], False),
+    ("Serviços de limpeza, asseio e conservação predial, com fornecimento de mão de obra, materiais e equipamentos", "Prefeitura de Serra Alva", -1400, -305, [(12500, "m²"), (42, "postos")], False, "", ""),
+    ("Fornecimento de lâmpadas LED e material elétrico para prédios públicos", "Câmara Municipal de Serra Alva", -800, -440, [(3200, "unidades")], False, "", ""),
+    ("Execução de pavimentação asfáltica, terraplanagem e drenagem de vias urbanas", "Município de Pedra Clara", -1100, -500, [(18000, "m²")], True, "1020260001847", "Paulo Tavares, engenharia civil"),
+    ("Serviços de portaria e controle de acesso", "Hospital Regional de Serra Alva", -1090, -5, [(65, "postos")], False, "", ""),
 ]
-AVISO = "Os contratos estão publicados no PNCP, mas são de empresas diferentes, reunidos aqui. No radar e nos preços, os nomes dos fornecedores foram omitidos. A busca funciona com as suas palavras, sobre um recorte do PNCP do dia indicado. As certidões, os atestados, as pessoas, a cidade e as datas das licitações também são inventados."
+AVISO = "Os contratos estão publicados no PNCP, mas são de empresas diferentes, reunidos aqui. No radar e nos preços, os nomes dos fornecedores foram omitidos. A busca funciona com as suas palavras, sobre um recorte do PNCP do dia indicado. As certidões, os atestados, o balanço, os pedidos ao órgão, as pessoas, a cidade e as datas das licitações também são inventados."
 
 
 def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
@@ -154,9 +157,15 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
                 g.campos("carteira", ids[x["base"]["controle"]], termos=json.dumps(x["termos"]), termos_em=time.time(), leitura=a, dados=json.dumps(resumir(rel)))
             for tipo, nome, n in PAPEIS:
                 g.novo_papel(e, tipo, nome, None if n is None else d(n))
-            for o, org, a, z, qs, cat in ATESTADOS:
-                corpo = {"objeto": o, "orgao": org, "inicio": d(a), "fim": d(z), "quantidades": [{"quanto": n, "unidade": u} for n, u in qs], "conselho": cat}
+            for o, org, a, z, qs, registro, cat, tecnico in ATESTADOS:
+                corpo = {"objeto": o, "orgao": org, "inicio": d(a), "fim": d(z), "quantidades": [{"quanto": n, "unidade": u} for n, u in qs], "conselho": registro, "cat": cat, "profissional": tecnico}
                 c.post(f"/api/empresas/{e}/atestados", json=corpo).raise_for_status()
+            c.put(f"/api/empresas/{e}/balanco", json=BALANCO).raise_for_status()
+            for controle, etapa, processo, n in PEDIDOS:
+                i, ficha = ids[controle], c.get(f"/api/contratos/{ids[controle]}").json()
+                x = c.get(f"/api/contratos/{i}/reajuste?indice={ficha['dados'].get('reajuste') or 'IPCA'}").json()
+                corpo = {"desde": x["desde"], "estado": etapa, "processo": processo, "protocolado": d(-n), "mes": x["mes"], "antes": round(x["atrasado_total"] - x["atrasado"], 2), "indice": x["indice"], "percentual": x["percentual"]}
+                c.put(f"/api/contratos/{i}/pedido", json=corpo).raise_for_status()
             nomes = {}
             for x, (dec, quem, n) in zip(exemplos, MESA):
                 a = banco.nova(conta, x["nome"])
@@ -190,7 +199,8 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
             guarda("radar", {**r, "clientes": clientes, "conferindo": False, "itens": [{**x, "plano": mercado["planos"].get(x["controle"])} for x in r["itens"]]})
             for n, x in enumerate(mercado["precos"].values()):
                 guarda(f"precos-{n}" if n else "precos", x)
-            guarda("atestados", ver(f"empresas/{e}/atestados"))
+            for x in ("atestados", "pedidos", "balanco"):
+                guarda(x, ver(f"empresas/{e}/{x}"))
             for i in ids.values():
                 if ver(f"contratos/{i}")["s"]["reajuste"]:
                     padrao = ver(f"contratos/{i}/reajuste")
@@ -205,7 +215,7 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
                 guarda("c-" + i, {**ver(f"contratos/{i}"), "leitura": "1"})
             for a, i in nomes.items():
                 p = saida.parent / i / "analise.json"
-                p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), **{k: v for k, v in ver(f"analises/{a}").items() if k in ("mesa", "cruzado", "sinal", "limite_pedido", "sessao", "atestados", "tem_atestados")}}, ensure_ascii=False), encoding="utf-8")
+                p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), **{k: v for k, v in ver(f"analises/{a}").items() if k in ("mesa", "cruzado", "sinal", "limite_pedido", "sessao", "atestados", "tem_atestados", "economica")}}, ensure_ascii=False), encoding="utf-8")
     usuario = {"email": DONA, "dono": DONA, "membro": False, "assinante": False, "plano": "empresa", "usadas": len(exemplos), "total": 400}
     return {"hoje": dia.isoformat(), "demo": {"aviso": AVISO, "usuario": usuario}, "contratos": list(ids.values())}
 
@@ -280,7 +290,7 @@ def main(destino: str, *pacotes: str) -> None:
         pag = trocar(pag, f'"/{a}"', f'"{base}/{a}"')
     pag = trocar(pag, f'<script src="{base}/empresa.js">', f'<script src="{base}/demo.js"></script>\n<script src="{base}/empresa.js">')  # fmt: skip
     pag = trocar(pag, '<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">')
-    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "consulta", "exemplos", "comparativo", "resultados", "entrar", "hoje", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "precos", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
+    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "consulta", "exemplos", "comparativo", "resultados", "entrar", "hoje", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "balanco", "pedidos", "precos", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
         (saida / r).parent.mkdir(parents=True, exist_ok=True)
         (saida / r).write_text(pag, encoding="utf-8")
     for f in (AQUI.parent / "docs" / "video").glob("video.*"):

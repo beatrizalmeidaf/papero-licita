@@ -18,8 +18,8 @@ const empurra=history.pushState.bind(history);history.pushState=(a,b,u)=>empurra
 const busca=window.fetch.bind(window);
 /* o painel: a análise aberta a partir dele continua com o menu dele */
 let veioDoPainel=false;
-const noPainel=p=>{if(/^\/(hoje|licitacoes|radar|abertas|contratos|documentos|atestados|precos)/.test(p))veioDoPainel=true;else if(!p.startsWith('/a/'))veioDoPainel=false;return veioDoPainel};
-const TELA_P=[[/^\/api\/empresas$/,'empresas'],[/^\/api\/painel\//,'painel'],[/^\/api\/empresas\/[^/]+\/(contratos|papeis|licitacoes|radar|abertas|atestados)$/,1],[/^\/api\/contratos\/([\w-]+)\/reajuste$/,1,'r-'],[/^\/api\/contratos\/([\w-]+)$/,1,'c-']];
+const noPainel=p=>{if(/^\/(hoje|licitacoes|radar|abertas|contratos|documentos|atestados|balanco|pedidos|precos)/.test(p))veioDoPainel=true;else if(!p.startsWith('/a/'))veioDoPainel=false;return veioDoPainel};
+const TELA_P=[[/^\/api\/empresas$/,'empresas'],[/^\/api\/painel\//,'painel'],[/^\/api\/empresas\/[^/]+\/(contratos|papeis|licitacoes|radar|abertas|atestados|balanco|pedidos)$/,1],[/^\/api\/contratos\/([\w-]+)\/reajuste$/,1,'r-'],[/^\/api\/contratos\/([\w-]+)$/,1,'c-']];
 const doPainel=u=>{for(const[p,n,a='']of TELA_P){const m=u.match(p);if(m)return'painel/'+a+(n===1?m[1]:n)}};
 /* a busca com as palavras de quem visita: roda no navegador, sobre um recorte do PNCP por estado (recorte.py).
    Mesmas regras do servidor (radar.py e abertas.py), menos o que ele confere na hora: aditivos, plano anual e itens. */
@@ -49,19 +49,20 @@ const RX=(()=>{
   const dia=v=>{v=String(v||'').slice(0,10);return/^\d{4}-\d\d-\d\d$/.test(v)&&!isNaN(new Date(v+'T12:00Z'))&&new Date(v+'T12:00Z').toISOString().startsWith(v)&&v>='1950'&&v<'2151'?v:null};
   const mais=(d,n)=>new Date(Date.parse(d+'T12:00Z')+n*864e5).toISOString().slice(0,10),entre=(a,b)=>Math.round((Date.parse(b+'T12:00Z')-Date.parse(a+'T12:00Z'))/864e5);
   const anos=(d,n)=>{const[a,m,x]=d.split('-').map(Number),u=new Date(Date.UTC(a+n,m,0)).getUTCDate();return`${String(a+n).padStart(4,'0')}-${String(m).padStart(2,'0')}-${String(Math.min(x,u)).padStart(2,'0')}`};
-  const br=d=>d.split('-').reverse().join('/'),PRO=/prorrog|vigencia|prazo (do contrato|contratual|de execucao)|renova(cao|r)\b|dilacao/,REA=/reajust|repactua|\bipca\b|\binpc\b|\bigp-?m\b/,REQ=/reequilibrio|revisao (?:dos? |de )?(?:preco|valor)/,RES=/rescis|extincao|distrato/;
+  const br=d=>d.split('-').reverse().join('/'),PRO=/prorrog|vigencia|prazo (do contrato|contratual|de execucao)|renova(cao|r)\b|dilacao/,REA=/reajust|repactua|\bipca\b|\binpc\b|\bigp-?m\b/,REQ=/reequilibrio|revisao (?:dos? |de )?(?:preco|valor)/,RES=/rescis|extincao|distrato/,SAL=/ressalv|sem prejuizo d[oe][^.;]{0,40}reajust/;
   const texto=(t,...ks)=>dobra(ks.map(k=>String(t[k]||'')).join(' '));
   function noTexto(x,novo,ass){const ds=[...x.matchAll(/\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b/g)].map(m=>dia(`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`)).filter(Boolean).sort(),d=ds.at(-1),p=d&&Math.abs(entre(d,novo));return d&&p>3&&p<=200&&d>(ass?mais(ass,60):'0001-03-02')?d:null}
-  function vigencia(c,ts){let fim=dia(c.fim),resc=null,duv=[],pend=null;
+  function vigencia(c,ts){const base=dia(c.fim),pro=[];let fim=base,resc=null,duv=[],pend=null;
     const ord=t=>[String(t.dataAssinatura||t.dataPublicacaoPncp||'').slice(0,10),t.sequencialTermoContrato||0];
     for(const t of[...(ts||[])].sort((a,b)=>{const[x,m]=ord(a),[y,n]=ord(b);return x<y?-1:x>y?1:m-n})){
       const nome=`${t.tipoTermoContratoNome||'termo'} ${t.numeroTermoContrato||t.sequencialTermoContrato||''}`.trim(),x=texto(t,'objetoTermoContrato','informativoObservacao','informacaoComplementar'),novo=dia(t.dataVigenciaFim),ass=dia(t.dataAssinatura),diz=!!t.qualificacaoVigencia;
       if(RES.test(dobra(t.tipoTermoContratoNome||''))){resc=novo||ass||dia(t.dataPublicacaoPncp);continue}
+      if(ass&&(diz||novo&&PRO.test(x))&&!(novo&&base&&novo<base))pro.push({nome,data:ass,ressalva:SAL.test(x)});
       if(novo&&(!fim||novo>=fim)){if(diz||PRO.test(x)){fim=novo;duv=[];pend=null;const d=noTexto(x,novo,ass);if(d)duv.push([`o ${nome} tem ${br(novo)} no campo da data, mas ${br(d)} no texto`,d])}else if(novo!==fim)duv.push([`o ${nome} traz a data ${br(novo)}, mas não diz que prorroga`,novo])}
       else if(novo&&diz)duv.push([`o ${nome} traz uma data anterior, ${br(novo)}`,novo]);
       else if(!novo&&diz){duv.push([`o ${nome} muda o prazo, mas o PNCP não traz a nova data`,null]);pend=ass||fim}
       else if(!novo&&fim&&ass&&entre(ass,fim)>=-30&&entre(ass,fim)<=90&&!t.qualificacaoAcrescimoSupressao&&dobra(nome).includes('aditivo'))duv.push([`o ${nome} foi assinado perto do fim e não traz data: pode ser prorrogação`,null])}
-    return{fim,resc,conferir:duv.map(d=>d[0])}}
+    return{fim,resc,prorrogou:pro,conferir:duv.map(d=>d[0])}}
   function reajuste(c,ts,v,hoje){const base=dia(c.assinatura)||dia(c.inicio),fim=v.fim;if(!base||!fim||v.resc||fim<mais(anos(base,1),30))return null;let ult=null,req=null;
     for(const t of ts||[]){const d=dia(t.dataAssinatura);if(!d||d>hoje)continue;const x=texto(t,'objetoTermoContrato','informativoObservacao'),q=REQ.test(x);if(REA.test(x)||t.qualificacaoReajuste&&!q){if(!ult||d>ult)ult=d}else if(q&&(!req||d>req))req=d}
     let n=1;while(anos(base,n)<mais(hoje,-60))n++;let prox=anos(base,n),pas=n>1?anos(base,n-1):null;const tratado=a=>!!ult&&ult>=mais(a,-120);
@@ -84,8 +85,11 @@ const RX=(()=>{
   function conta(I,de,valor,hoje,fim){if(fim&&anos(de,1)<=mais(fim,-30)&&mais(fim,-30)<hoje)hoje=mais(fim,-30);let n=0;while(anos(de,n+1)<=hoje)n++;if(!n)return{motivo:'cedo',quando:anos(de,1)};
     const[y,m]=de.split('-').map(Number),us=[...Array(12*n)].map((_,k)=>{const j=y*12+m+k;return`${Math.floor(j/12)}-${String(j%12+1).padStart(2,'0')}`}),faltam=us.filter(k=>I[k]==null);us.length-=faltam.length;if(faltam.length&&(faltam.length>2||faltam[0]<=us.at(-1)))return{motivo:'falta',mes:faltam[0]};
     const f=us.reduce((s,k)=>s*(1+I[k]/100),1),o={anos:n,aniversario:anos(de,n),primeiro:us[0],ultimo:us.at(-1),percentual:Math.round((f-1)*1e6)/1e4};if(faltam.length)o.faltam=faltam;if(valor){o.valor=valor;o.novo=Math.round(valor*(1+o.percentual/100)*100)/100;o.diferenca=Math.round((o.novo-valor)*100)/100}return o}
+  /* reajuste.py: periodos */
+  function periodos(I,de,valor,ms,ini,hoje,fim,pro=[]){const c=conta(I,de,valor,hoje,fim),out=[];for(let k=1;k<=(c.anos||0);k++){const a=anos(de,k),b=k<c.anos?anos(de,k+1):null,ate=conta(I,de,valor,a),ano=conta(I,anos(de,k-1),null,a),x={aniversario:a,primeiro:ano.primeiro,ultimo:ano.ultimo,percentual:ano.percentual,acumulado:ate.percentual,mes:0,meses:0,atrasado:0,ate:b,prorrogou:[...pro].sort((p,q)=>p.data<q.data?-1:p.data>q.data?1:0).find(t=>t.data>=a&&t.data<=hoje)||null},d=ini&&ini>a?ini:a;
+    if(ms&&ate.diferenca>0&&(!b||d<b)){const p=parcelas(ate.diferenca,ms,d,b&&b<hoje?b:hoje,fim);Object.assign(x,{mes:p.mes,meses:p.meses_atraso,atrasado:p.atrasado})}out.push(x)}return out}
   const valido=n=>{if(!/^\d{14}$/.test(n)||/^(\d)\1+$/.test(n))return false;for(const k of[12,13]){const p=(k===12?[]:[6]).concat([5,4,3,2,9,8,7,6,5,4,3,2]);let s=0;for(let i=0;i<k;i++)s+=n[i]*p[i];if(+n[k]!==(s%11<2?0:11-s%11))return false}return true};
-  const comParcelas=(r,ms,ini,hoje,fim)=>ms&&r.diferenca>0?{...r,...parcelas(r.diferenca,ms,ini&&ini>r.aniversario?ini:r.aniversario,hoje,fim)}:r;
+  const comParcelas=(r,ms,ini,hoje,fim,I,de,pro)=>{if(ms&&r.diferenca>0)r={...r,...parcelas(r.diferenca,ms,ini&&ini>r.aniversario?ini:r.aniversario,hoje,fim)};if(r.anos){const ps=periodos(I,de,r.valor,ms,ini,hoje,fim,pro);r={...r,periodos:ps,atrasado_total:Math.round(ps.reduce((s,p)=>s+p.atrasado,0)*100)/100}}return r};
   async function um(k){const m=k.match(/^(\d{14})-2-(\d+)\/(\d{4})$/);if(!m)return null;const fim=new AbortController,t=setTimeout(()=>fim.abort(),12e3);
     try{const r=await busca(`https://pncp.gov.br/api/pncp/v1/orgaos/${m[1]}/contratos/${m[3]}/${+m[2]}/termos`,{signal:fim.signal});if(!r.ok)return null;const x=await r.text(),L=x?JSON.parse(x):[];return Array.isArray(L)?L:null}catch{return null}finally{clearTimeout(t)}}
   const diaDe=()=>new Date(Date.now()-108e5).toISOString().slice(0,10),VISTOS={};let BASES;
@@ -98,15 +102,28 @@ const RX=(()=>{
       return{numero:d.numeroContratoEmpenho||'',unidade:d.unidadeOrgao?.nomeUnidade||'',objeto:d.objetoContrato||x.c.objeto,assinatura:x.c.assinatura,fornecedor:d.nomeRazaoSocialFornecedor||'',aditivos:x.ts?x.ts.length:null}}
     const hoje=diaDe(),I=(await BASES).indices,vg=vigencia(x.c,x.ts),ult=reajuste(x.c,x.ts,vg,hoje)?.ultimo,ms=Math.max(0,+q.get('meses')||0)||cobre(x.c),ind=q.get('indice')||'';let de=dia(q.get('de')),onde='informada por você';
     if(!de){const b=dia(x.c.assinatura)||dia(x.c.inicio);de=b&&contarDe(b,ult);onde=de!==b?'aniversário do último reajuste publicado':'assinatura do contrato'}
-    const valor=q.get('valor')?+q.get('valor'):x.c.valor,o={meses:ms||null,indices:Object.keys(I),lido:'',indice:ind,de,de_onde:onde,valor_pedido:valor,aditivo_valor:(x.ts||[]).some(t=>t.valorAcrescido||t.qualificacaoAcrescimoSupressao)};return!ind||!de?{...o,motivo:ind?'data':'indice'}:{...o,...comParcelas(conta(I[ind],de,valor,hoje,vg.fim),ms,dia(x.c.inicio),hoje,vg.fim)}}
+    const valor=q.get('valor')?+q.get('valor'):x.c.valor,o={meses:ms||null,indices:Object.keys(I),lido:'',indice:ind,de,de_onde:onde,valor_pedido:valor,aditivo_valor:(x.ts||[]).some(t=>t.valorAcrescido||t.qualificacaoAcrescimoSupressao)};return!ind||!de?{...o,motivo:ind?'data':'indice'}:{...o,...comParcelas(conta(I[ind],de,valor,hoje,vg.fim),ms,dia(x.c.inicio),hoje,vg.fim,I[ind],de,vg.prorrogou)}}
   async function ver(n){const hoje=diaDe(),J=u=>busca(`${BASE}/dados/cnpj/${u}.json`).then(r=>{if(!r.ok)throw Error(u);return r.json()}),[B,S]=await Promise.all([BASES=BASES||J('base').catch(e=>{BASES=null;throw e}),J(n.slice(5,8))]);
     const cs=(S[n.slice(0,8)]||[]).map(([controle,orgao,objeto,valor,assinatura,inicio,fim,vezes,mao])=>({controle,orgao,objeto,valor,assinatura,inicio,fim,vezes,mao})).filter(c=>c.fim>=hoje),fila=candidatos(cs,hoje),termos={};
     await Promise.all([0,1,2].map(async()=>{for(let c;c=fila.shift();)termos[c.controle]=await um(c.controle)}));for(const c of cs)VISTOS[c.controle]={c,ts:termos[c.controle]};return{...resumir(cs,termos,B.indices.IPCA,hoje),cobertura:B.cobertura}}
-  return{valido,ver,resumir,pede,conta,contarDe,parcelas}})();
+  return{valido,ver,resumir,pede,conta,contarDe,parcelas,periodos,vigencia}})();
+/* os pedidos mudam de etapa só nesta visita */
+const MEXEU={};
+async function comPedidos(u){const le=n=>busca(`${BASE}/dados/painel/${n}.json`).then(r=>r.json()),D=await le('pedidos'),m=u.match(/^\/api\/contratos\/([\w-]+)$/),soma=(L,k)=>Math.round(L.reduce((s,x)=>s+(x[k]||0),0)*100)/100;
+  const ficha=x=>({contrato:x.contrato,orgao:x.orgao,numero:x.numero,objeto:x.objeto,fim:x.fim}),P=new Map(D.pedidos.map(x=>[x.contrato,x]));let Z=D.a_pedir;
+  for(const[i,p]of Object.entries(MEXEU)){const x=P.get(i)||Z.find(y=>y.contrato===i);Z=Z.filter(y=>y.contrato!==i);p?P.set(i,{...x&&ficha(x),...p}):P.delete(i)}
+  const L=[...P.values()].sort((a,b)=>b.parado-a.parado),funil={a_pedir:{n:Z.length,mes:soma(Z,'mes'),parado:soma(Z,'parado')}};for(const k in D.etapas){const v=L.filter(x=>x.estado===k);funil[k]={n:v.length,mes:soma(v,'mes'),parado:soma(v,'parado')}}
+  if(m){const c=await le('c-'+m[1]);return m[1]in MEXEU?{...c,pedido:MEXEU[m[1]]}:c}
+  if(u.startsWith('/api/painel/'))return{...await le('painel'),pedidos:funil};return{...D,a_pedir:Z,pedidos:L,funil}}
+async function mudaPedido(i,d){const c=await comPedidos('/api/contratos/'+i),a=c.pedido||{};if(!d.estado){MEXEU[i]=null;return{pedido:null}}
+  const p={processo:'',nota:'',antes:0,percentual:0,protocolado:EU.hoje,contrato:i,...a,...d};p.protocolado=p.protocolado||EU.hoje;if(!a.mes)p.parado=RX.parcelas(p.mes,1,p.desde,EU.hoje,c.s.fim).atrasado+p.antes;return{pedido:MEXEU[i]=p}}
 window.fetch=(u,o)=>{const me=(o&&o.method)||'GET';
   const rx=me==='GET'&&u.match(/^\/api\/raiox\/(\d*)$/);if(rx)return RX.valido(rx[1])?RX.ver(rx[1]).then(x=>new Response(JSON.stringify(x)),()=>new Response('{"detail":"não foi possível baixar os contratos; tente de novo"}',{status:502})):Promise.resolve(new Response('{"detail":"confira o CNPJ: os dígitos não batem"}',{status:400}));
   const rp=me==='GET'&&u.match(/^\/api\/raiox\/(\d{14})\/(reajuste|contrato|empresa)(?:\?(.*))?$/);if(rp)return RX.pede(rp[1],rp[2],new URLSearchParams(rp[3])).then(x=>new Response(JSON.stringify(x)),()=>new Response('{"detail":"não foi possível buscar agora; tente de novo"}',{status:502}));
   if(me==='PUT'&&/\/atribuir$/.test(u))return Promise.resolve(new Response(JSON.stringify({responsavel:JSON.parse(o.body).email})));
+  const pd=me==='PUT'&&u.match(/^\/api\/contratos\/([\w-]+)\/pedido$/);if(pd)return mudaPedido(pd[1],JSON.parse(o.body)).then(x=>new Response(JSON.stringify(x)));
+  if(me==='GET'&&Object.keys(MEXEU).length&&/^\/api\/(painel\/|contratos\/[\w-]+$|empresas\/[^/]+\/pedidos$)/.test(u))return comPedidos(u).then(x=>new Response(JSON.stringify(x)));
+  if(me==='PUT'&&/\/balanco$/.test(u))return Promise.resolve(new Response('{"detail":"na demonstração os números do balanço não mudam"}',{status:400}));
   if(me==='PUT'&&/\/cadastro$/.test(u))return Promise.resolve(new Response('{"ok":true}'));
   if(me!=='GET'&&/^\/api\/(resolver|licitacoes\/[\w-]+)$/.test(u))return Promise.resolve(new Response('{"ok":true}'));
   if(me==='PUT'&&/\/abertas$/.test(u)||me==='PUT'&&/\/radar$/.test(u)&&/seguir/.test(o.body))return Promise.resolve(new Response('{"ok":true}'));
