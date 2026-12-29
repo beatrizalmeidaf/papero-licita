@@ -21,10 +21,12 @@ AVISAR_CONTRATO, AVISAR_PAPEL, AVISAR_REAJUSTE = 120, 30, 45  # dias de anteced�
 
 
 def dia(v) -> date | None:
+    """A data, ou None. Ano como 9999 ou 0202, que alguns órgãos publicam, não é data de contrato."""
     try:
-        return date.fromisoformat(str(v or "")[:10])
+        d = date.fromisoformat(str(v or "")[:10])
     except ValueError:
         return None
+    return d if 1950 <= d.year <= 2150 else None
 
 
 def br(d: date | None) -> str:
@@ -229,7 +231,7 @@ def sinal(x: dict, contas: list[dict] | None, papeis: int, atestados: int, hoje:
     ms: list[dict] = []
     por = lambda nivel, texto, aba, acao="", tipos=(), **mais: ms.append({"nivel": nivel, "texto": texto, "aba": aba, "grave": nivel == "impede", "acao": acao, "docs": [{"tipo": t, "nome": nomes(t)} for t in tipos], **mais})
     um_so = (cruz.get("soma") or {}).get("pode") is False
-    sem = []
+    sem, chega = [], []
     for c in contas or []:
         pede = quanto(c["pede"], c["unidade"])
         if c["situacao"] == "falta":
@@ -238,6 +240,8 @@ def sinal(x: dict, contas: list[dict] | None, papeis: int, atestados: int, hoje:
             sem.append((pede, c.get("fonte")))
         elif c["situacao"] == "alcanca" and c.get("maior") is not None and c["maior"] < c["pede"] and not cruz.get("soma"):
             por("resolver", f"Só a soma dos atestados alcança {pede}, e a regra do edital sobre somatório não foi localizada", "ate", "soma", fontes=[c.get("fonte")])
+        elif c["situacao"] == "alcanca" and c["tipo"] == "quantidade":
+            chega.append((pede, c.get("fonte")))
     if sem:
         por("resolver", ("1 exigência não localizada" if len(sem) == 1 else f"{len(sem)} exigências não localizadas") + f" nos atestados cadastrados: {', '.join(p for p, _ in sem[:4])}{'…' if len(sem) > 4 else ''}", "ate", "atestado", fontes=[f for _, f in sem])
     if cruz.get("sem_registro"):
@@ -258,6 +262,8 @@ def sinal(x: dict, contas: list[dict] | None, papeis: int, atestados: int, hoje:
             por("resolver", "Nenhuma certidão cadastrada", "docs", "certidao")
         if not atestados and "atestado" in (x.get("tipos") or ()):
             por("resolver", "O edital pede atestado, e nenhum está cadastrado", "ate", "atestado")
+    if chega:  # a comparação é pela unidade: metro quadrado de asfalto alcança pedido de bloco
+        por("atento", f"Os números dos atestados alcançam {', '.join(p for p, _ in chega[:4])}: confira se o serviço é o mesmo", "ate", fontes=[f for _, f in chega])
     for p in r.get("pontos") or []:
         if p in PONTOS:
             por("atento", PONTOS[p], "reg", assunto=p)

@@ -48,9 +48,9 @@ def main(url: str, indice: str, quantos: str = "3000") -> None:
         hoje, contas = date.today(), []
         for _ in range(3000):
             de = date(2019, 1, 31) + timedelta(sorte.randrange(2900))
-            contas.append((sorte.choice(list(series)), de, round(sorte.uniform(100, 5e7), 2), de + timedelta(sorte.randrange(1500)) if sorte.random() < 0.5 else None))
-        aqui = [{**reajuste.conta(series[k], de, v, hoje), "contar_de": reajuste.contar_de(de, u).isoformat()} for k, de, v, u in contas]
-        la = pg.evaluate("([I, h, L]) => L.map(([k, d, v, u]) => ({...RX.conta(I[k], d, v, h), contar_de: RX.contarDe(d, u)}))", [{k: {m: str(x) for m, x in s.items()} for k, s in series.items()}, hoje.isoformat(), [[k, de.isoformat(), v, u and u.isoformat()] for k, de, v, u in contas]])
+            contas.append((sorte.choice(list(series)), de, round(sorte.uniform(100, 5e7), 2), de + timedelta(sorte.randrange(1500)) if sorte.random() < 0.5 else None, de + timedelta(sorte.randrange(300, 3000)) if sorte.random() < 0.7 else None))
+        aqui = [{**reajuste.conta(series[k], de, v, hoje, f), "contar_de": reajuste.contar_de(de, u).isoformat()} for k, de, v, u, f in contas]
+        la = pg.evaluate("([I, h, L]) => L.map(([k, d, v, u, f]) => ({...RX.conta(I[k], d, v, h, f), contar_de: RX.contarDe(d, u)}))", [{k: {m: str(x) for m, x in s.items()} for k, s in series.items()}, hoje.isoformat(), [[k, de.isoformat(), v, u and u.isoformat(), f and f.isoformat()] for k, de, v, u, f in contas]])
         perto = lambda a, b: a.keys() == b.keys() and all(abs(a[k] - b[k]) <= {"percentual": 1e-4}.get(k, 0.011) if isinstance(a[k], float) else a[k] == b[k] for k in a)
         for c, a, b in zip(contas, aqui, la):
             if not perto(a, b):

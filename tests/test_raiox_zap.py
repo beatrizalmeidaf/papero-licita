@@ -172,8 +172,9 @@ def test_sinal_separa_o_que_impede_do_que_so_pede_leitura():
 def test_sinal_avisa_quando_so_a_soma_alcanca():
     c = {**CONTA, "tem": 30000, "maior": 18000, "situacao": "alcanca"}
     assert "somatório não foi localizada" in G.sinal(lic(), [c], 3, 2, HOJE, cruz={"soma": None})["motivos"][0]["texto"]
-    assert G.sinal(lic(), [c], 3, 2, HOJE, cruz={"soma": {"pode": True}})["cor"] == "verde"
-    assert G.sinal(lic(), [{**c, "maior": 29000}], 3, 2, HOJE, cruz={"soma": None})["cor"] == "verde"
+    assert G.sinal(lic(), [c], 3, 2, HOJE, cruz={"soma": {"pode": True}})["motivos"][0]["texto"].endswith("confira se o serviço é o mesmo")
+    s = G.sinal(lic(), [{**c, "maior": 29000}], 3, 2, HOJE, cruz={"soma": None})  # o número chega, mas a unidade não diz o serviço
+    assert s["cor"] == "amarelo" and [m["nivel"] for m in s["motivos"]] == ["atento"]
     assert "em um único atestado" in G.sinal(lic(), [CONTA], 3, 2, HOJE, cruz={"soma": {"pode": False}})["motivos"][0]["texto"]
     assert "CAT" in G.sinal(lic(), [], 3, 2, HOJE, cruz={"sem_registro": True})["motivos"][0]["texto"]
 
@@ -313,8 +314,32 @@ def test_reequilibrio_nao_conta_como_reajuste():
 def test_atrasado_conta_mes_inteiro_e_para_no_fim():
     p = lambda hoje, fim=None: R.parcelas(1200.0, 12, date(2026, 1, 31), hoje, fim)
     assert p(date(2026, 2, 27))["meses_atraso"] == 0 and p(date(2026, 2, 28))["meses_atraso"] == 1
-    assert p(date(2026, 7, 31)) == {"mes": 100.0, "ano": 1200.0, "desde": "2026-01-31", "meses_atraso": 6, "atrasado": 600.0}
+    assert p(date(2026, 7, 31)) == {"mes": 100.0, "restam": None, "ate_fim": None, "fim": None, "desde": "2026-01-31", "meses_atraso": 6, "atrasado": 600.0}
     assert p(date(2027, 7, 31), date(2026, 4, 29))["meses_atraso"] == 3
+
+
+def test_reajuste_so_alcanca_o_que_falta_executar():
+    # 36 meses, ano feito no 24º: o ganho é o de doze meses, e não o do contrato inteiro
+    meses = {f"{a}-{m:02}": Decimal("0.5") for a in range(2024, 2027) for m in range(1, 13)}
+    r = R.conta(meses, date(2024, 9, 10), 3_600_000, HOJE, date(2027, 9, 9))
+    p = R.parcelas(r["diferenca"], 36, date(2026, 9, 10), HOJE, date(2027, 9, 9))
+    assert p["restam"] == 12 and p["ate_fim"] == round(p["mes"] * 12, 2) and abs(p["ate_fim"] - r["diferenca"] / 3) < 0.1
+    assert p["meses_atraso"] == 3 and p["atrasado"] == round(p["mes"] * 3, 2)
+
+
+def test_painel_e_oficio_contam_o_mesmo_aniversario_no_fim_do_contrato():
+    x = c(assinatura="2024-12-23", inicio="2024-12-23", fim="2026-12-31")
+    s = G.situacao(x, [], {}, HOJE)
+    e = X.estimar(x, s, UM, HOJE)
+    r = R.conta(UM, date(2024, 12, 23), x["valor"], HOJE, s["fim"])
+    assert r["anos"] == 1 and r["percentual"] == e["percentual"]
+
+
+def test_data_e_valor_absurdos_do_pncp_nao_entram_na_conta():
+    assert G.dia("9999-12-31") is None and G.dia("0202-01-01") is None and G.dia("2026-12-31") == date(2026, 12, 31)
+    assert X.resumir([c(fim="9999-12-31")], {"c1": []}, UM, HOJE)["em_vigor"] == 0
+    r = X.resumir([c(valor=3.9e12)], {"c1": []}, UM, HOJE)
+    assert r["valor"] == 0 and r["por_mes"] == 0
 
 
 def test_resumo_poe_o_reajuste_com_valor_na_frente():

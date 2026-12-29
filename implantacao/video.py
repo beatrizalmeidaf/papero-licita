@@ -95,7 +95,7 @@ def fotografar(url: str, t: Path) -> dict:
             pg.wait_for_timeout(300)
             if pg.locator("#reajuste .minuta").count():
                 c = json.loads(pg.evaluate("async h => (await fetch('/api/contratos/' + h.split('/').pop())).text()", h))
-                melhor = melhor if mao_de_obra(c) or c["dados"].get("reajuste") != "IPCA" else max(melhor, (real(pg.locator("#reajuste .fatos").first.inner_text().split("mais")[-1]), h))
+                melhor = melhor if mao_de_obra(c) or c["dados"].get("reajuste") != "IPCA" else max(melhor, (real(pg.locator("#reajuste .ganhos").inner_text().split("fim do contrato")[-1]), h))
         abre(melhor[1].removeprefix("/papero-licita") if casa != url else melhor[1], "#reajuste")
         pg.click("text=Fazer a conta")
         pg.wait_for_selector("#reajuste form")
@@ -184,7 +184,7 @@ cena(T2,n,t=>{const g=t+T1,k=D.teclas.filter(x=>x<=g).length,c=D.clique-T1;surge
   const m=mole((t-c+1)/.85),ap=lim(1-Math.abs(t-c)/.12);bt.style.transform=`scale(${1-.05*ap})`;bt.style.background=t>=c?'#084f37':'#0b6b4a';se.style.opacity=lim((t-c+1.05)/.25);se.style.transform=`translate(${1500+(1390-1500)*m}px,${930+(620-930)*m}px) scale(${1-.12*ap})`})}
 {const n=cria(`<div class="txt"><h2>O dinheiro a pedir aparece primeiro</h2><p>Os contratos que fizeram um ano sem reajuste publicado, e quanto isso pode valer por mês.</p></div><div class="jan"><img src="${F.hoje.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),j=n.querySelector('.jan'),[ax,ay]=D.alvo_mes;
 cena(T3,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(j,t,.05,90);camera(j.firstChild,F.hoje,990,780,[[0,F.hoje.w/2,300,F.hoje.w],[.9,F.hoje.w/2,300,F.hoje.w*.99],[2.9,ax,ay,620],[8,ax,ay,585]],t)})}
-{const w=990,hc=F.conta.h*w/F.conta.w,n=cria(`<div class="txt"><h2>A conta do mês e do que já atrasou</h2><div class="num"><span></span><small>no total de um contrato${D.servico?' de '+D.servico:''} de R$&nbsp;${mil(D.valor)}</small></div><p>Por IPCA, INPC, IGP-M, INCC ou convenção coletiva.</p></div><div class="jan" style="top:${540-hc/2}px;height:${hc}px"><img src="${F.conta.src}"></div>${pe}`),[h,c,p]=n.querySelector('.txt').children,a=n.querySelector('.jan');
+{const w=990,hc=F.conta.h*w/F.conta.w,n=cria(`<div class="txt"><h2>A conta do mês e do que já atrasou</h2><div class="num"><span></span><small>até o fim de um contrato${D.servico?' de '+D.servico:''} de R$&nbsp;${mil(D.valor)}</small></div><p>Por IPCA, INPC, IGP-M, INCC ou convenção coletiva.</p></div><div class="jan" style="top:${540-hc/2}px;height:${hc}px"><img src="${F.conta.src}"></div>${pe}`),[h,c,p]=n.querySelector('.txt').children,a=n.querySelector('.jan');
 cena(T4,n,t=>{surge(h,t,.15);surge(c,t,.4);surge(p,t,.9);c.firstChild.textContent='+ R$ '+br(Math.round(D.diferenca*mole((t-.5)/1.6)));surge(a,t,.1,90);camera(a.firstChild,F.conta,w,hc,[[0,F.conta.w/2,F.conta.h/2,F.conta.w]],t)})}
 {const n=cria(`<div class="txt"><h2>E o ofício já sai no Word, pronto para assinar</h2><p>Papel timbrado, índice, período e valores. Você revisa e envia.</p></div><div class="jan" style="top:90px;height:900px"><img src="${F.oficio.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),b=n.querySelector('.jan'),o=F.oficio;
 cena(T5,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(b,t,.05,120);const v=o.w*900/990/2;camera(b.firstChild,o,990,900,[[0,o.w/2,v,o.w],[1.3,o.w/2,v,o.w],[4.4,o.w/2,o.h*.93-v,o.w],[9,o.w/2,o.h*.93-v,o.w]],t)})}

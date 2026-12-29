@@ -60,7 +60,11 @@ def guardada(indice: str, guarda: Path) -> dict[str, Decimal] | None:
         return None
 
 
-def conta(meses: dict[str, Decimal], de: date, valor: float | None, hoje: date) -> dict:
+def conta(meses: dict[str, Decimal], de: date, valor: float | None, hoje: date, fim: date | None = None) -> dict:
+    """O percentual do período e a diferença sobre o valor cheio, que serve de base para `parcelas`: o reajuste só alcança
+    o que for executado depois do aniversário. Aniversário a menos de um mês do `fim` não conta, como no painel."""
+    if fim and mais_anos(de, 1) <= (ate := fim - timedelta(days=30)):
+        hoje = min(hoje, ate)
     anos = 0
     while mais_anos(de, anos + 1) <= hoje:
         anos += 1
@@ -74,12 +78,13 @@ def conta(meses: dict[str, Decimal], de: date, valor: float | None, hoje: date) 
     fator = Decimal(1)
     for m in usados:
         fator *= 1 + meses[m] / 100
-    out = {"anos": anos, "aniversario": mais_anos(de, anos).isoformat(), "primeiro": usados[0], "ultimo": usados[-1], "percentual": float(((fator - 1) * 100).quantize(Decimal("0.0001"), ROUND_HALF_UP))}
+    pct = ((fator - 1) * 100).quantize(Decimal("0.0001"), ROUND_HALF_UP)
+    out = {"anos": anos, "aniversario": mais_anos(de, anos).isoformat(), "primeiro": usados[0], "ultimo": usados[-1], "percentual": float(pct)}
     if faltam:
         out["faltam"] = faltam  # prévia: os últimos meses ainda não foram publicados
     if valor:
-        v = Decimal(str(valor))
-        novo = (v * fator).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        v = Decimal(str(valor))  # sobre o percentual escrito, de quatro casas: quem refaz a conta acha o mesmo número
+        novo = (v * (1 + pct / 100)).quantize(Decimal("0.01"), ROUND_HALF_UP)
         out |= {"valor": float(v), "novo": float(novo), "diferenca": float(novo - v)}
     return out
 
@@ -92,13 +97,17 @@ def mais_meses(d: date, n: int) -> date:
 
 def parcelas(diferenca: float, meses: int, desde: date, hoje: date, fim: date | None) -> dict:
     """A diferença dividida por igual nos meses que o valor cobre, e quanto já se acumulou desde que o reajuste
-    passou a valer. Só conta mês inteiro, e para no fim do contrato."""
-    ate = min(hoje, fim + timedelta(days=1)) if fim else hoje
-    n = 0
-    while mais_meses(desde, n + 1) <= ate:
-        n += 1
+    passou a valer. `ate_fim` é o que ele rende de `desde` até o fim do contrato. Só conta mês inteiro."""
+    def inteiros(ate: date) -> int:
+        n = 0
+        while mais_meses(desde, n + 1) <= ate:
+            n += 1
+        return n
+
+    acaba = fim + timedelta(days=1) if fim else None
+    n, restam = inteiros(min(hoje, acaba) if acaba else hoje), inteiros(acaba) if acaba else None
     centavos = math.floor(diferenca * 100 / meses + 0.5)
-    return {"mes": centavos / 100, "ano": centavos * 12 / 100, "desde": desde.isoformat(), "meses_atraso": n, "atrasado": centavos * n / 100}
+    return {"mes": centavos / 100, "restam": restam, "ate_fim": centavos * restam / 100 if restam is not None else None, "fim": fim and fim.isoformat(), "desde": desde.isoformat(), "meses_atraso": n, "atrasado": centavos * n / 100}
 
 
 def pascoa(a: int) -> date:

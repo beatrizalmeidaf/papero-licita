@@ -12,6 +12,7 @@ from decimal import Decimal
 from . import gestao, reajuste
 from .modelo import dobrar
 
+VALOR_MAXIMO = 1e10  # acima disso é erro de digitação do órgão: não entra em soma nem em estimativa
 CONFERIR = 12  # contratos com os aditivos consultados na hora
 
 
@@ -39,7 +40,7 @@ def estimar(contrato: dict, s: dict, meses: dict[str, Decimal] | None, hoje: dat
     último aniversário), e quanto já se acumulou desde esse aniversário. None se falta
     dado, se o índice caiu, se já houve reequilíbrio no período ou se o serviço parece ter mão de obra dedicada."""
     ano, n, valor = fez_ano(s, hoje), meses_de(contrato), contrato.get("valor")
-    if not ano or not n or not valor or valor <= 0 or not meses or mao_de_obra(contrato) or (s.get("reajuste") or {}).get("reequilibrio"):
+    if not ano or not n or not valor or not 0 < valor <= VALOR_MAXIMO or not meses or mao_de_obra(contrato) or (s.get("reajuste") or {}).get("reequilibrio"):
         return None
     c = reajuste.conta(meses, s["reajuste"]["de"], valor, ano)
     if c.get("motivo") or c["percentual"] <= 0:
@@ -82,5 +83,5 @@ def resumir(linhas: list[dict], termos: dict[str, list[dict] | None], meses: dic
             "vezes": c.get("vezes", 1), "mao": mao_de_obra(c), "estimativa": estimar(c, s, meses, hoje) if ts is not None else None, "conferir": s["conferir"][:1], "reequilibrio": q.isoformat() if (q := (s["reajuste"] or {}).get("reequilibrio")) else None})  # fmt: skip
     out.sort(key=lambda x: (not (x["fez_ano"] and x["conferido"]), -((x["estimativa"] or {}).get("mes") or 0), x["fim"], x["controle"]))
     certos = [x for x in out if x["fez_ano"] and x["conferido"]]
-    return {"em_vigor": len(out), "valor": round(sum(x["valor"] or 0 for x in out), 2), "fizeram_ano": len(certos), "por_mes": round(sum((x["estimativa"] or {}).get("mes") or 0 for x in certos), 2), "atrasado": round(sum((x["estimativa"] or {}).get("atrasado") or 0 for x in certos), 2),
+    return {"em_vigor": len(out), "valor": round(sum(x["valor"] or 0 for x in out if (x["valor"] or 0) <= VALOR_MAXIMO), 2), "fizeram_ano": len(certos), "por_mes": round(sum((x["estimativa"] or {}).get("mes") or 0 for x in certos), 2), "atrasado": round(sum((x["estimativa"] or {}).get("atrasado") or 0 for x in certos), 2),
             "por_conferir": sum(bool(x["fez_ano"]) and not x["conferido"] for x in out), "contratos": out[:60]}  # fmt: skip

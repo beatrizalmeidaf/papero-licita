@@ -46,7 +46,7 @@ async function procura(qual){
 /* o CNPJ na página inicial. As mesmas contas de gestao.py e raiox.py (conferidas uma contra a outra em benchmark/confere_raiox.py):
    os contratos vêm do recorte publicado aqui; os aditivos, do PNCP, na hora. */
 const RX=(()=>{
-  const dia=v=>{v=String(v||'').slice(0,10);return/^\d{4}-\d\d-\d\d$/.test(v)&&!isNaN(new Date(v+'T12:00Z'))&&new Date(v+'T12:00Z').toISOString().startsWith(v)?v:null};
+  const dia=v=>{v=String(v||'').slice(0,10);return/^\d{4}-\d\d-\d\d$/.test(v)&&!isNaN(new Date(v+'T12:00Z'))&&new Date(v+'T12:00Z').toISOString().startsWith(v)&&v>='1950'&&v<'2151'?v:null};
   const mais=(d,n)=>new Date(Date.parse(d+'T12:00Z')+n*864e5).toISOString().slice(0,10),entre=(a,b)=>Math.round((Date.parse(b+'T12:00Z')-Date.parse(a+'T12:00Z'))/864e5);
   const anos=(d,n)=>{const[a,m,x]=d.split('-').map(Number),u=new Date(Date.UTC(a+n,m,0)).getUTCDate();return`${String(a+n).padStart(4,'0')}-${String(m).padStart(2,'0')}-${String(Math.min(x,u)).padStart(2,'0')}`};
   const br=d=>d.split('-').reverse().join('/'),PRO=/prorrog|vigencia|prazo (do contrato|contratual|de execucao)|renova(cao|r)\b|dilacao/,REA=/reajust|repactua|\bipca\b|\binpc\b|\bigp-?m\b/,REQ=/reequilibrio|revisao (?:dos? |de )?(?:preco|valor)/,RES=/rescis|extincao|distrato/;
@@ -69,21 +69,21 @@ const RX=(()=>{
   const somaMes=(d,n)=>{const[a,m,x]=d.split('-').map(Number),k=a*12+m-1+n,y=Math.floor(k/12),z=k%12;return`${y}-${String(z+1).padStart(2,'0')}-${String(Math.min(x,new Date(Date.UTC(y,z+1,0)).getUTCDate())).padStart(2,'0')}`};
   const cobre=c=>{const a=dia(c.inicio)||dia(c.assinatura),b=dia(c.fim);return a&&b&&b>a?Math.max(1,Math.round(entre(a,b)/30.4375)):0};
   /* reajuste.py: parcelas */
-  function parcelas(dif,ms,desde,hoje,fim){const f=fim&&mais(fim,1),ate=f&&f<hoje?f:hoje;let n=0;while(somaMes(desde,n+1)<=ate)n++;const c=Math.floor(dif*100/ms+.5);return{mes:c/100,ano:c*12/100,desde,meses_atraso:n,atrasado:c*n/100}}
+  function parcelas(dif,ms,desde,hoje,fim){const f=fim&&mais(fim,1),ints=ate=>{let n=0;while(somaMes(desde,n+1)<=ate)n++;return n},n=ints(f&&f<hoje?f:hoje),restam=f?ints(f):null,c=Math.floor(dif*100/ms+.5);return{mes:c/100,restam,ate_fim:f?c*restam/100:null,fim:fim||null,desde,meses_atraso:n,atrasado:c*n/100}}
   const fez=(r,hoje)=>!r?null:r.data&&r.data<=hoje?r.data:r.passado;
-  function estima(c,ano,I,hoje,fim,req,de){const n=cobre(c);if(!ano||!n||!(c.valor>0)||c.mao||req)return null;
+  function estima(c,ano,I,hoje,fim,req,de){const n=cobre(c);if(!ano||!n||!(c.valor>0&&c.valor<=1e10)||c.mao||req)return null;
     const r=conta(I,de,c.valor,ano);if(r.motivo||r.percentual<=0)return null;const i=dia(c.inicio),p=parcelas(r.diferenca,n,i&&i>ano?i:ano,hoje,fim);return{percentual:r.percentual,mes:p.mes,atrasado:p.atrasado}}
   function resumir(cs,termos,I,hoje){const out=[];for(const c of cs){const ts=termos[c.controle]??null,v=vigencia(c,ts);if(v.resc&&v.resc<=hoje||!v.fim||v.fim<hoje||dia(c.inicio)>hoje)continue;const r=reajuste(c,ts,v,hoje),ano=fez(r,hoje);
       out.push({controle:c.controle,orgao:c.orgao,objeto:c.objeto,valor:c.valor,inicio:c.inicio,fim:v.fim,conferido:!!ts,fez_ano:ano,vezes:c.vezes||1,mao:!!c.mao,proximo:r?.data>hoje?r.data:null,estimativa:ts?estima(c,ano,I,hoje,v.fim,r?.reequilibrio,r?.de):null,conferir:v.conferir.slice(0,1),reequilibrio:r?.reequilibrio||null})}
     const k=x=>[x.fez_ano&&x.conferido?0:1,-(x.estimativa?.mes||0),x.fim,x.controle];out.sort((a,b)=>{const p=k(a),q=k(b);for(let i=0;i<4;i++)if(p[i]!==q[i])return p[i]<q[i]?-1:1;return 0});
     const ok=out.filter(x=>x.fez_ano&&x.conferido),s=(L,f)=>Math.round(L.reduce((t,x)=>t+(f(x)||0),0)*100)/100;
-    return{em_vigor:out.length,valor:s(out,x=>x.valor),fizeram_ano:ok.length,por_mes:s(ok,x=>x.estimativa?.mes),atrasado:s(ok,x=>x.estimativa?.atrasado),por_conferir:out.filter(x=>x.fez_ano&&!x.conferido).length,contratos:out.slice(0,60)}}
+    return{em_vigor:out.length,valor:s(out,x=>x.valor<=1e10?x.valor:0),fizeram_ano:ok.length,por_mes:s(ok,x=>x.estimativa?.mes),atrasado:s(ok,x=>x.estimativa?.atrasado),por_conferir:out.filter(x=>x.fez_ano&&!x.conferido).length,contratos:out.slice(0,60)}}
   const candidatos=(cs,hoje)=>cs.filter(c=>fez(reajuste(c,null,vigencia(c,null),hoje),hoje)).sort((a,b)=>(b.valor||0)-(a.valor||0)||(a.controle<b.controle?-1:1)).slice(0,12);
   /* reajuste.py: contar_de e conta */
   function contarDe(base,ult){let n=0;while(ult&&mais(anos(base,n+1),-120)<=ult)n++;return anos(base,n)}
-  function conta(I,de,valor,hoje){let n=0;while(anos(de,n+1)<=hoje)n++;if(!n)return{motivo:'cedo',quando:anos(de,1)};
+  function conta(I,de,valor,hoje,fim){if(fim&&anos(de,1)<=mais(fim,-30)&&mais(fim,-30)<hoje)hoje=mais(fim,-30);let n=0;while(anos(de,n+1)<=hoje)n++;if(!n)return{motivo:'cedo',quando:anos(de,1)};
     const[y,m]=de.split('-').map(Number),us=[...Array(12*n)].map((_,k)=>{const j=y*12+m+k;return`${Math.floor(j/12)}-${String(j%12+1).padStart(2,'0')}`}),faltam=us.filter(k=>I[k]==null);us.length-=faltam.length;if(faltam.length&&(faltam.length>2||faltam[0]<=us.at(-1)))return{motivo:'falta',mes:faltam[0]};
-    const f=us.reduce((s,k)=>s*(1+I[k]/100),1),o={anos:n,aniversario:anos(de,n),primeiro:us[0],ultimo:us.at(-1),percentual:Math.round((f-1)*1e6)/1e4};if(faltam.length)o.faltam=faltam;if(valor){o.valor=valor;o.novo=Math.round(valor*f*100)/100;o.diferenca=Math.round((o.novo-valor)*100)/100}return o}
+    const f=us.reduce((s,k)=>s*(1+I[k]/100),1),o={anos:n,aniversario:anos(de,n),primeiro:us[0],ultimo:us.at(-1),percentual:Math.round((f-1)*1e6)/1e4};if(faltam.length)o.faltam=faltam;if(valor){o.valor=valor;o.novo=Math.round(valor*(1+o.percentual/100)*100)/100;o.diferenca=Math.round((o.novo-valor)*100)/100}return o}
   const valido=n=>{if(!/^\d{14}$/.test(n)||/^(\d)\1+$/.test(n))return false;for(const k of[12,13]){const p=(k===12?[]:[6]).concat([5,4,3,2,9,8,7,6,5,4,3,2]);let s=0;for(let i=0;i<k;i++)s+=n[i]*p[i];if(+n[k]!==(s%11<2?0:11-s%11))return false}return true};
   const comParcelas=(r,ms,ini,hoje,fim)=>ms&&r.diferenca>0?{...r,...parcelas(r.diferenca,ms,ini&&ini>r.aniversario?ini:r.aniversario,hoje,fim)}:r;
   async function um(k){const m=k.match(/^(\d{14})-2-(\d+)\/(\d{4})$/);if(!m)return null;const fim=new AbortController,t=setTimeout(()=>fim.abort(),12e3);
@@ -96,9 +96,9 @@ const RX=(()=>{
     const x=VISTOS[q.get('controle')];if(!x)throw Error();
     if(qual==='contrato'){const m=x.c.controle.match(/^(\d{14})-2-(\d+)\/(\d{4})$/),d=await busca(`https://pncp.gov.br/api/pncp/v1/orgaos/${m[1]}/contratos/${m[3]}/${+m[2]}`).then(r=>r.ok?r.json():{}).catch(()=>({}));if(!x.ts)x.ts=await um(x.c.controle);
       return{numero:d.numeroContratoEmpenho||'',unidade:d.unidadeOrgao?.nomeUnidade||'',objeto:d.objetoContrato||x.c.objeto,assinatura:x.c.assinatura,fornecedor:d.nomeRazaoSocialFornecedor||'',aditivos:x.ts?x.ts.length:null}}
-    const hoje=diaDe(),I=(await BASES).indices,vg=vigencia(x.c,x.ts),ult=reajuste(x.c,x.ts,vg,hoje)?.ultimo,ms=+q.get('meses')||cobre(x.c),ind=q.get('indice')||'';let de=dia(q.get('de')),onde='informada por você';
+    const hoje=diaDe(),I=(await BASES).indices,vg=vigencia(x.c,x.ts),ult=reajuste(x.c,x.ts,vg,hoje)?.ultimo,ms=Math.max(0,+q.get('meses')||0)||cobre(x.c),ind=q.get('indice')||'';let de=dia(q.get('de')),onde='informada por você';
     if(!de){const b=dia(x.c.assinatura)||dia(x.c.inicio);de=b&&contarDe(b,ult);onde=de!==b?'aniversário do último reajuste publicado':'assinatura do contrato'}
-    const valor=q.get('valor')?+q.get('valor'):x.c.valor,o={meses:ms||null,indices:Object.keys(I),lido:'',indice:ind,de,de_onde:onde,valor_pedido:valor};return!ind||!de?{...o,motivo:ind?'data':'indice'}:{...o,...comParcelas(conta(I[ind],de,valor,hoje),ms,dia(x.c.inicio),hoje,vg.fim)}}
+    const valor=q.get('valor')?+q.get('valor'):x.c.valor,o={meses:ms||null,indices:Object.keys(I),lido:'',indice:ind,de,de_onde:onde,valor_pedido:valor,aditivo_valor:(x.ts||[]).some(t=>t.valorAcrescido||t.qualificacaoAcrescimoSupressao)};return!ind||!de?{...o,motivo:ind?'data':'indice'}:{...o,...comParcelas(conta(I[ind],de,valor,hoje,vg.fim),ms,dia(x.c.inicio),hoje,vg.fim)}}
   async function ver(n){const hoje=diaDe(),J=u=>busca(`${BASE}/dados/cnpj/${u}.json`).then(r=>{if(!r.ok)throw Error(u);return r.json()}),[B,S]=await Promise.all([BASES=BASES||J('base').catch(e=>{BASES=null;throw e}),J(n.slice(5,8))]);
     const cs=(S[n.slice(0,8)]||[]).map(([controle,orgao,objeto,valor,assinatura,inicio,fim,vezes,mao])=>({controle,orgao,objeto,valor,assinatura,inicio,fim,vezes,mao})).filter(c=>c.fim>=hoje),fila=candidatos(cs,hoje),termos={};
     await Promise.all([0,1,2].map(async()=>{for(let c;c=fila.shift();)termos[c.controle]=await um(c.controle)}));for(const c of cs)VISTOS[c.controle]={c,ts:termos[c.controle]};return{...resumir(cs,termos,B.indices.IPCA,hoje),cobertura:B.cobertura}}

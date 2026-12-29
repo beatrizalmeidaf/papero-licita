@@ -1103,7 +1103,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         return {
             "maior": maior and {"id": maior["id"], "orgao": maior["orgao"], "mes": maior["estimativa"]["mes"], "atrasado": maior["estimativa"]["atrasado"]}, "risco": risco,
             "empresa": ficha, "agenda": g.agenda(u["id"], e["id"]), "novidades": g.novidades(u["id"], u["so"]), "abertas": n_abertas(e), "equipe": g.pessoas(u["id"], e["id"]),
-            "vigentes": len(viv), "valor": sum(c["valor"] or 0 for c in viv), "sem_conferir": sum(c["termos"] is None and not c["manual"] and c["eh_contrato"] and c["s"]["estado"] in ("vigente", "a_iniciar", "incerto") for c in cs), "lidos": sum(bool(c["dados"]) for c in viv),
+            "vigentes": len(viv), "valor": sum(c["valor"] or 0 for c in viv if (c["valor"] or 0) <= raiox.VALOR_MAXIMO), "sem_conferir": sum(c["termos"] is None and not c["manual"] and c["eh_contrato"] and c["s"]["estado"] in ("vigente", "a_iniciar", "incerto") for c in cs), "lidos": sum(bool(c["dados"]) for c in viv),
             "reajuste": {"contratos": len(anos), "mes": round(sum((c.get("estimativa") or {}).get("mes") or 0 for c in anos), 2), "atrasado": round(sum((c.get("estimativa") or {}).get("atrasado") or 0 for c in anos), 2)},
             "em_disputa": len(lic), "papeis": len(papeis), "cobertura": v.indice.cobertura() if v.indice else None, "hoje": hoje().isoformat(),
         }  # fmt: skip
@@ -1233,11 +1233,11 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         if meses and not (meses.isdigit() and 1 <= int(meses) <= 600):
             raise HTTPException(400, "confira os meses")
         cobre = int(meses) if meses else raiox.meses_de(c)
-        out = {"meses": cobre or None, "indices": list(reajuste.SERIES), "lido": lido, "indice": indice, "de": base and base.isoformat(), "de_onde": onde, "valor_pedido": quanto}
+        out = {"meses": cobre or None, "indices": list(reajuste.SERIES), "lido": lido, "indice": indice, "de": base and base.isoformat(), "de_onde": onde, "valor_pedido": quanto, "aditivo_valor": any(t.get("valorAcrescido") or t.get("qualificacaoAcrescimoSupressao") for t in c.get("termos") or [])}
         if not indice or not base:
             return {**out, "motivo": "indice" if not indice else "data"}
         try:
-            r = reajuste.conta(reajuste.serie(indice, cfg.dados), base, quanto, hoje())
+            r = reajuste.conta(reajuste.serie(indice, cfg.dados), base, quanto, hoje(), fim)
         except ValueError as x:
             raise HTTPException(502, str(x)) from x
         if cobre and r.get("diferenca", 0) > 0:

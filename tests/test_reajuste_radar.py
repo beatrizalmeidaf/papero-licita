@@ -14,7 +14,8 @@ IPCA_2023 = dict(zip((f"2023-{m:02}" for m in range(1, 13)), map(Decimal, "0.53 
 def test_reajuste_bate_com_o_acumulado_oficial():
     r = R.conta(IPCA_2023, date(2022, 12, 10), 100000, date(2024, 1, 5))
     assert round(r["percentual"], 2) == 4.62 and (r["primeiro"], r["ultimo"]) == ("2023-01", "2023-12")
-    assert r["novo"] == 104621.11 and r["diferenca"] == 4621.11 and r["anos"] == 1
+    assert r["novo"] == 104621.1 and r["diferenca"] == 4621.1  # 4,6211% de cem mil, como se lê no ofício
+    assert r["percentual"] == 4.6211 and r["anos"] == 1
 
 
 def test_sem_um_ano_ou_sem_o_indice_nao_ha_conta():
@@ -27,7 +28,7 @@ def test_sem_um_ano_ou_sem_o_indice_nao_ha_conta():
 def test_ultimo_mes_sem_indice_vira_previa():
     r = R.conta(IPCA_2023, date(2023, 1, 15), 100000, date(2024, 2, 1))
     assert r["faltam"] == ["2024-01"] and (r["primeiro"], r["ultimo"], r["anos"]) == ("2023-02", "2023-12", 1)
-    assert r["percentual"] == 4.0695 and r["novo"] == 104069.55 and r["aniversario"] == "2024-01-15"
+    assert r["percentual"] == 4.0695 and r["novo"] == 104069.5 and r["aniversario"] == "2024-01-15"
     assert "faltam" not in R.conta(IPCA_2023, date(2022, 12, 10), 1, date(2024, 1, 5))
 
 
