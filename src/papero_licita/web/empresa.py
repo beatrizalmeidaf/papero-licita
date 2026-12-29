@@ -21,7 +21,7 @@ import requests
 from fastapi import Body, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from .. import abertas, atestados, balanco, cadastro, gestao, ocr, pca, pncp, precos, radar, raiox, reajuste
+from .. import abertas, atestados, balanco, cadastro, gestao, ocr, pca, pncp, precos, radar, raiox, ramo, reajuste, vendas
 from ..assunto import trocas
 from ..contratos import CAMPOS, Indice, cnpj_valido, coletar
 from ..habilitacao import TIPOS
@@ -971,12 +971,27 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         freia("raiox:" + req.client.host, 30, 3600)
         if not v.indice:
             raise HTTPException(503, "a consulta por CNPJ não está ligada neste servidor")
-        dia = hoje()
-        cs = raiox.em_vigor(v.indice.do_fornecedor(n), dia)
+        dia, fonte = hoje(), vendas.trazer(v.indice, n)
+        todos = v.indice.do_fornecedor(n)
+        cs = raiox.em_vigor(todos, dia)
         cand = [c["controle"] for c in raiox.candidatos(cs, dia)]
         with ThreadPoolExecutor(4) as varios:
             termos = dict(zip(cand, varios.map(lambda k: v.indice.termos(k)[0], cand)))
-        return {**raiox.resumir(cs, termos, reajuste.guardada("IPCA", cfg.dados), dia), "cobertura": v.indice.cobertura()}
+        return {**raiox.resumir(cs, termos, reajuste.guardada("IPCA", cfg.dados), dia), "historico": vendas.resumir(todos, dia), "fonte": fonte, "cobertura": v.indice.cobertura()}
+
+    @app.get("/api/raiox/{cnpj}/ramo")
+    def raio_x_ramo(cnpj: str, req: Request):
+        """Licitações abertas e contratos que vão acabar parecidos com os que a empresa já tem."""
+        freia("raiox-ramo:" + req.client.host, 30, 3600)
+        n, dia = cnpj_valido(cnpj), hoje()
+        if not n or not v.indice:
+            raise HTTPException(404, "CNPJ não encontrado")
+        cs = [c for c in v.indice.do_fornecedor(n) if not c.get("receita")]
+        chave = f"ramo:{n}:{dia}:{len(cs)}"
+        if not (r := v.indice.no_cofre([chave], 6 * 3600).get(chave)):
+            r = ramo.achar(v.indice, sorted(cs, key=lambda c: (c.get("assinatura") or "", c["controle"]), reverse=True), n, dia)
+            v.indice.por_no_cofre(chave, r)
+        return r
 
     @app.get("/api/raiox/{cnpj}/reajuste")
     def raio_x_conta(cnpj: str, req: Request, controle: str, indice: str = "", de: str = "", valor: str = "", meses: str = ""):

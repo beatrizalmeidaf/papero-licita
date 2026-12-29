@@ -33,7 +33,7 @@
 | **Foco** | Achar editais e participar da disputa | **Recuperar o reajuste** dos contratos que você já tem e entrar na próxima disputa sem surpresa |
 | **O que você recebe** | Alerta, filtro e resumo do edital | **O documento pronto:** ofício de reajuste em Word, no papel timbrado, e pedido de esclarecimento com base na Lei 14.133/2021 |
 | **Leitura do edital** | Lista de exigências e respostas sobre o texto | **Conferência cruzada** com os anexos, o contrato e os seus atestados: valor que muda de uma página para outra, metragem que falta, se aceita somar atestados |
-| **Para começar** | Criar a conta e cadastrar a empresa | **Digitar o CNPJ:** os contratos vêm do PNCP e o valor estimado aparece sem cadastro |
+| **Para começar** | Criar a conta e cadastrar a empresa | **Digitar o CNPJ:** o painel abre sem cadastro, com contratos em vigor, reajuste estimado, gráficos e licitações abertas parecidas |
 | **Pendências** | Lista do que falta | **Um botão para cada uma:** emitir a certidão, enviar o atestado, gerar o esclarecimento |
 
 <sub>"O mais comum" resume o que cinco ferramentas anunciam nas páginas delas, consultadas em 27 e 28/12/2026. Algumas fazem mais que isso; o [comparativo](https://beatrizalmeidaf.github.io/papero-licita/comparativo/) mostra item por item, com as fontes. Não testamos esses produtos.</sub>
@@ -106,7 +106,7 @@ Testado em 496 licitações reais, de todos os estados. Toda exigência aponta a
 
 ## Planos e contato
 
-A consulta por CNPJ é grátis e não pede cadastro. Para acompanhar os contratos e editais da empresa:
+O painel com os dados públicos de qualquer CNPJ é grátis e não pede cadastro. Para acompanhar os contratos e editais da empresa:
 
 | Individual | Escritório | Empresa |
 |:---:|:---:|:---:|

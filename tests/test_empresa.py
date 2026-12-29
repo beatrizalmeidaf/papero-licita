@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from papero_licita import vendas
 from papero_licita import gestao as G
 from papero_licita.contratos import Indice, cnpj_valido, linha
 from papero_licita.modelo import Clausula, Documento
@@ -268,6 +269,7 @@ def painel(site, monkeypatch, tmp_path):
     v.indice.guardar([registro(1), registro(2, dataVigenciaFim="2027-01-10")])
     monkeypatch.setattr(v.indice, "termos", lambda c, validade=0: ([], time.time()))
     monkeypatch.setattr(v, "ler_contrato", lambda *a: None)
+    monkeypatch.setattr(vendas, "_pede", lambda **k: {"items": [], "total": 0})  # sem rede
     entrar(site)
     r = site.post("/api/empresas", json={"cnpj": "11.222.333/0001-81"})
     assert r.status_code == 200 and r.json()["contratos"] == 2

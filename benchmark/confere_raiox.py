@@ -14,7 +14,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from papero_licita import gestao, raiox, reajuste
+from papero_licita import gestao, raiox, ramo, reajuste, vendas
 from papero_licita.contratos import Indice
 
 
@@ -44,6 +44,31 @@ def main(url: str, indice: str, quantos: str = "3000") -> None:
                     ruins += 1
                     if ruins <= 5:
                         print(dia, c["controle"], "\n  python:", a, "\n  js:    ", b)
+        # o painel do CNPJ: contratos em vigor, história e a parecença com o ramo, sobre fornecedores ao acaso
+        with i.abre() as b:
+            raizes = sorted({r[0] for r in b.execute("select substr(cnpj,1,8) from contratos where publicado>'2026-11-01' limit 40000")})
+            abertas_ = [dict(r) for r in b.execute("select controle, objeto, fim from abertas limit 1500")]
+            firmas = [[dict(r) for r in b.execute("select * from contratos where substr(cnpj,1,8)=?", (x,))] for x in sorte.sample(raizes, 400)]
+        volta = lambda x: json.loads(json.dumps(x))
+        hoje_ = dias[0].isoformat()
+        la = pg.evaluate("([F, h]) => F.map(L => [RX.emVigor(L, h).map(c => [c.controle, c.vezes]), RX.historia(L, h)])", [firmas, hoje_])
+        for L, (vig, hist) in zip(firmas, la):
+            a, h = [[c["controle"], c["vezes"]] for c in raiox.em_vigor(L, dias[0])], volta(vendas.resumir(L, dias[0]))
+            ok = a == vig and all(h[k] == hist[k] for k in ("contratos", "orgaos")) and abs(h["valor"] - hist["valor"]) < 0.02 and [x[:2] for x in h["por_ano"]] == [x[:2] for x in hist["por_ano"]]
+            if not ok:
+                ruins += 1
+                print("firma", L[0]["controle"], a[:3], vig[:3], h, hist)
+        muitos = [L for L in firmas if len(L) > 3][:25]
+        la = pg.evaluate("async ([F, A]) => {const X = await RX.assunto(), o = []; for (const L of F) o.push((await RX.parecidos(A, L, X)).map(x => [x.controle, x.parecida, x.com])); return o}", [muitos, abertas_])
+        iguais = 0
+        for L, v in zip(muitos, la):
+            a = [[x["controle"], x["parecida"], x["com"]] for x in ramo.parecidos(abertas_, L, i.peso())]
+            # a palavra que aparece uma vez só no índice vai sem peso próprio: a nota pode mudar na segunda casa
+            if [x[0] for x in a] != [x[0] for x in v] or any(abs(x[1] - y[1]) > 0.011 for x, y in zip(a, v)):
+                ruins += 1
+                print("ramo", L[0]["controle"], [x for x in a if x not in v][:3], [x for x in v if x not in a][:3])
+            iguais += len(a)
+        print(len(firmas), "fornecedores e", iguais, "licitações parecidas conferidas")
         # a conta que se abre em cada contrato: datas e valores ao acaso, nos sete índices
         hoje, contas = date.today(), []
         for _ in range(3000):

@@ -121,7 +121,7 @@ docker compose exec app python -c "import sqlite3; sqlite3.connect('/dados/paper
 
 **Exemplos do site.** `PAPERO_EXEMPLOS` recebe endereços do PNCP separados por espaço. O servidor analisa cada um ao subir e eles aparecem sem login. Mantenha a concorrência do Espírito Santo em primeiro: o destaque da página inicial aponta para ela.
 
-**Contratos do PNCP.** O PNCP não tem busca pública por fornecedor. Por isso o servidor lê todos os contratos publicados, dia a dia, e monta um índice próprio. Só guarda fornecedor com CNPJ.
+**Contratos do PNCP.** A consulta grátis pede à busca pública do portal os contratos do CNPJ, de qualquer data, e guarda a resposta por 12 horas. Essa busca derruba parte das conexões: o programa repete com pausa e, sem resposta, usa o índice e avisa na tela. O radar, as filiais e os preços dependem do índice. Para isso o servidor lê todos os contratos publicados, dia a dia, e monta um índice próprio. Só guarda fornecedor com CNPJ.
 
 - A carga começa sozinha ao subir, do dia mais novo para trás. Leva de 3 a 4 horas por ano de contratos, estimativa feita com cerca de um mês carregado. O site funciona enquanto isso e mostra desde quando os contratos aparecem.
 - Reserve de 2 a 3 GB de disco por ano carregado, com folga.

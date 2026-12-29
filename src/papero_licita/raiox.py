@@ -5,14 +5,16 @@ nos meses da vigência. É a mesma conta do ofício, de `reajuste.conta`; falta 
 
 from __future__ import annotations
 
+import math
 import re
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from . import gestao, reajuste
 from .modelo import dobrar
 
 VALOR_MAXIMO = 1e10  # acima disso é erro de digitação do órgão: não entra em soma nem em estimativa
+LISTA = 1000  # contratos que a página recebe
 CONFERIR = 12  # contratos com os aditivos consultados na hora
 
 
@@ -49,6 +51,22 @@ def estimar(contrato: dict, s: dict, meses: dict[str, Decimal] | None, hoje: dat
     return {"percentual": c["percentual"], "mes": p["mes"], "atrasado": p["atrasado"]}
 
 
+def doze_meses(meses: dict[str, Decimal] | None) -> float:
+    """O índice acumulado nos últimos doze meses publicados, em %."""
+    f = 1.0
+    for k in sorted(meses or {})[-12:]:
+        f *= 1 + float(meses[k]) / 100
+    return math.floor((f - 1) * 1e6 + 0.5) / 1e4 if len(meses or {}) >= 12 else 0.0
+
+
+def projetar(contrato: dict, percentual: float) -> float | None:
+    """Quanto por mês o reajuste somaria no próximo aniversário se o índice repetisse os últimos doze meses. Não é valor devido."""
+    n, valor = meses_de(contrato), contrato.get("valor")
+    if percentual <= 0 or not n or not valor or not 0 < valor <= VALOR_MAXIMO or mao_de_obra(contrato):
+        return None
+    return math.floor(valor * percentual / n + 0.5) / 100
+
+
 def candidatos(linhas: list[dict], hoje: date) -> list[dict]:
     """Os que, sem olhar os aditivos, fizeram ano sem reajuste: do maior valor ao menor."""
     vs = [c for c in linhas if fez_ano(gestao.situacao(c, None, {}, hoje), hoje)]
@@ -71,17 +89,19 @@ def em_vigor(linhas: list[dict], hoje: date) -> list[dict]:
 
 
 def resumir(linhas: list[dict], termos: dict[str, list[dict] | None], meses: dict[str, Decimal] | None, hoje: date) -> dict:
-    out = []
+    out, doze, ate = [], doze_meses(meses), hoje + timedelta(days=365)
     for c in linhas:
         ts = termos.get(c["controle"])
         s = gestao.situacao(c, ts, {}, hoje)
         if s["estado"] != "vigente":  # rescindido por um termo que só agora foi lido
             continue
         ano, prox = fez_ano(s, hoje), (s["reajuste"] or {}).get("data")
-        out.append({k: c.get(k) for k in ("controle", "orgao", "objeto", "valor", "inicio")} | {
+        out.append({k: c.get(k) for k in ("controle", "orgao", "objeto", "valor", "inicio", "uf", "municipio")} | {
             "fim": s["fim"].isoformat(), "conferido": ts is not None, "fez_ano": ano and ano.isoformat(), "proximo": prox.isoformat() if prox and prox > hoje else None,
-            "vezes": c.get("vezes", 1), "mao": mao_de_obra(c), "estimativa": estimar(c, s, meses, hoje) if ts is not None else None, "conferir": s["conferir"][:1], "reequilibrio": q.isoformat() if (q := (s["reajuste"] or {}).get("reequilibrio")) else None})  # fmt: skip
+            "vezes": c.get("vezes", 1), "mao": mao_de_obra(c), "estimativa": estimar(c, s, meses, hoje) if ts is not None else None, "conferir": s["conferir"][:1], "reequilibrio": q.isoformat() if (q := (s["reajuste"] or {}).get("reequilibrio")) else None,
+            "projecao": projetar(c, doze) if prox and hoje < prox <= ate and not ano else None})  # fmt: skip
     out.sort(key=lambda x: (not (x["fez_ano"] and x["conferido"]), -((x["estimativa"] or {}).get("mes") or 0), x["fim"], x["controle"]))
+    futuros = [x["projecao"] for x in out if x["projecao"]]
     certos = [x for x in out if x["fez_ano"] and x["conferido"]]
     return {"em_vigor": len(out), "valor": round(sum(x["valor"] or 0 for x in out if (x["valor"] or 0) <= VALOR_MAXIMO), 2), "fizeram_ano": len(certos), "por_mes": round(sum((x["estimativa"] or {}).get("mes") or 0 for x in certos), 2), "atrasado": round(sum((x["estimativa"] or {}).get("atrasado") or 0 for x in certos), 2),
-            "por_conferir": sum(bool(x["fez_ano"]) and not x["conferido"] for x in out), "contratos": out[:60]}  # fmt: skip
+            "por_conferir": sum(bool(x["fez_ano"]) and not x["conferido"] for x in out), "projecao": {"contratos": len(futuros), "mes": round(sum(futuros), 2), "percentual": doze}, "contratos": out[:LISTA]}  # fmt: skip

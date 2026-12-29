@@ -38,11 +38,11 @@ class Ritmo:
 
 
 # a consulta (dados em massa) recusa cedo; a API dos processos aguenta mais
-RITMOS = {"/api/consulta/": Ritmo(1.0), "": Ritmo(0.25)}
+RITMOS = {"/api/consulta/": Ritmo(1.0), "/api/search/": Ritmo(0.5), "": Ritmo(0.25)}
 _local = threading.local()
 
 
-def pegar(url: str, params: dict | None = None, *, tempo: float = 60, fundo: bool = False, tentativas: int = 4, **k) -> requests.Response:
+def pegar(url: str, params: dict | None = None, *, tempo: float = 60, fundo: bool = False, tentativas: int = 4, pausa: float = 2, **k) -> requests.Response:
     """GET com ritmo. Devolve a resposta de 200, 204 ou 404; o resto vira `Indisponivel`."""
     s = getattr(_local, "s", None)
     if s is None:
@@ -56,7 +56,7 @@ def pegar(url: str, params: dict | None = None, *, tempo: float = 60, fundo: boo
             r = s.get(url, params=params, timeout=tempo, **k)
         except requests.RequestException as e:
             motivo = type(e).__name__
-            time.sleep(2 * (n + 1))
+            time.sleep(pausa * (n + 1))
             continue
         if r.status_code in (200, 204, 404):
             return r
