@@ -199,8 +199,8 @@ const rg=n.querySelector('.regra');
 cena(T9,n,t=>{surge(h,t,.15);surge(p,t,.5);if(rg)surge(rg,t,1.6);surge(bs,t,.1,70);for(const[e,w]of[[b1,mole((t-.4)/1.2)*B],[b2,mole((t-1)/1.2)*B*prop]]){e.style.width=w+'px';e.style.paddingLeft=Math.min(26,w/2)+'px'}f.style.opacity=mole((t-2)/.6)})}
 {const w=990,hf=Math.min(820,F.farol.h*w/F.farol.w),n=cria(`<div class="txt"><h2>Saiba o que falta antes de decidir</h2><p>Cada pendência com o botão que resolve: emitir a certidão, enviar o PDF, gerar o esclarecimento.</p></div><div class="jan" style="top:${540-hf/2}px;height:${hf}px"><img src="${F.farol.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),s=n.querySelector('.jan');
 cena(T10,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(s,t,.05,90);const v=hf*F.farol.w/w/2;camera(s.firstChild,F.farol,w,hf,[[0,F.farol.w/2,v,F.farol.w],[1.6,F.farol.w/2,v,F.farol.w],[4,F.farol.w/2,F.farol.h-v,F.farol.w],[9,F.farol.w/2,F.farol.h-v,F.farol.w]],t)})}
-{const n=cria(`<div class="meio"><img src="${D.logo}" style="height:140px"><h2 style="margin-top:26px">Consulte o CNPJ da sua empresa</h2><p>${D.dominio||'É grátis e não pede cadastro.'}</p></div>`,'escura'),e=n.querySelector('.meio').children;
-cena(T11,n,t=>{surge(e[0],t,.1);surge(e[1],t,.5);surge(e[2],t,.9)})}
+{const n=cria(`<div class="meio"><img src="${D.logo}" style="height:140px"><h2 style="margin-top:26px">Consulte o CNPJ da sua empresa</h2><p>É grátis e não pede cadastro.</p>${D.dominio?`<p style="color:#fff;font-weight:600">${D.dominio}</p>`:''}</div>`,'escura'),e=n.querySelector('.meio').children;
+cena(T11,n,t=>{surge(e[0],t,.1);surge(e[1],t,.5);surge(e[2],t,.9);if(e[3])surge(e[3],t,1.2)})}
 /* as cenas se cruzam: a que sai continua andando enquanto a outra chega, e o fundo muda de cor junto */
 const escuro=document.querySelector('.fundo.escuro');
 function pinta(t){let e=0;for(const[k,c]of C.entries()){const u=t-c.de,sai=k===C.length-1?0:mole((t-c.ate+PASSA*.6)/(PASSA*.85)),entra=k?mole((u-PASSA*.02)/(PASSA*.8)):1,o=Math.min(entra,1-sai);c.no.style.opacity=o;c.no.style.visibility=o>0?'visible':'hidden';c.no.style.transform=`translateY(${-70*sai}px) scale(${1+.012*lim(u/5)-.03*sai})`;if(o>0)c.pinta(Math.max(0,u));if(c.escura)e=Math.max(e,k?mole((u+PASSA*.5)/PASSA)*(1-sai):1-sai)}
@@ -210,7 +210,7 @@ const prontas=Promise.all([document.fonts.ready,...[...document.images].map(i=>i
 
 # fim de cada cena, na batida da música (compasso de 2,4 s); a ponte é a sexta
 TEMPOS = [3.6, 8.4, 13.2, 17.4, 21.6, 24.0, 28.8, 33.0, 37.2, 41.4, 46.2]
-CNPJ = "00.000.000/0001-00"  # o da empresa fictícia, que não existe: o mesmo do exemplo da página e do ofício
+CNPJ = "84.716.302/0001-50"  # o da empresa fictícia; não consta na Receita: o mesmo do exemplo da página e do ofício
 TECLAS = [round(TEMPOS[0] + 0.85 + k * 0.105 + 0.03 * (k * 7 % 3), 3) for k in range(len(CNPJ))]
 CLIQUE = TEMPOS[1] - 0.7
 

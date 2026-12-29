@@ -111,13 +111,22 @@ def vigencia(contrato: dict, termos: list[dict] | None, ajustes: dict | None = N
             "termos_lidos": termos is not None}  # fmt: skip
 
 
+def contar_de(base: date, ultimo: date | None) -> date:
+    """O aniversário de onde a conta parte: a data-base, ou o do último reajuste publicado."""
+    n = 0
+    while ultimo and mais_anos(base, n + 1) - timedelta(days=120) <= ultimo:
+        n += 1
+    return mais_anos(base, n)
+
+
 def reajuste(contrato: dict, termos: list[dict] | None, v: dict, ajustes: dict | None, hoje: date) -> dict | None:
     """Os aniversários que pedem conferir reajuste. Só para contrato que passa de um ano.
 
     A lei conta o ano a partir do orçamento estimado, que o PNCP não informa. Por isso a data daqui é a
     da assinatura (ou a que a pessoa informou) e o aviso sai antes. `data` é o próximo aniversário, ou
     None se não há outro com ao menos um mês de contrato pela frente. `passado` é o último aniversário
-    que já ficou para trás sem reajuste publicado."""
+    que já ficou para trás sem reajuste publicado. `de` é de onde a conta parte: a data-base, ou o
+    aniversário do último reajuste publicado."""
     ajustes = ajustes or {}
     informado = dia(ajustes.get("reajuste"))
     base = informado or dia(contrato.get("assinatura")) or dia(contrato.get("inicio"))
@@ -147,7 +156,7 @@ def reajuste(contrato: dict, termos: list[dict] | None, v: dict, ajustes: dict |
         passado = None
     data = prox if prox + folga <= fim else None
     ano = data if data and data <= hoje else passado
-    return {"data": data, "ultimo": ultimo, "passado": passado, "reequilibrio": reeq if ano and reeq and reeq > mais_anos(ano, -1) else None, "base": "informada por você" if informado else "assinatura do contrato"}
+    return {"data": data, "de": contar_de(base, ultimo), "ultimo": ultimo, "passado": passado, "reequilibrio": reeq if ano and reeq and reeq > mais_anos(ano, -1) else None, "base": "informada por você" if informado else "assinatura do contrato"}
 
 
 def eh_contrato(c: dict) -> bool:

@@ -65,17 +65,16 @@ const RX=(()=>{
   function reajuste(c,ts,v,hoje){const base=dia(c.assinatura)||dia(c.inicio),fim=v.fim;if(!base||!fim||v.resc||fim<mais(anos(base,1),30))return null;let ult=null,req=null;
     for(const t of ts||[]){const d=dia(t.dataAssinatura);if(!d||d>hoje)continue;const x=texto(t,'objetoTermoContrato','informativoObservacao'),q=REQ.test(x);if(REA.test(x)||t.qualificacaoReajuste&&!q){if(!ult||d>ult)ult=d}else if(q&&(!req||d>req))req=d}
     let n=1;while(anos(base,n)<mais(hoje,-60))n++;let prox=anos(base,n),pas=n>1?anos(base,n-1):null;const tratado=a=>!!ult&&ult>=mais(a,-120);
-    if(prox<=mais(hoje,120)&&tratado(prox)){prox=anos(base,n+1);pas=null}if(pas&&tratado(pas))pas=null;const data=mais(prox,30)<=fim?prox:null,ano=data&&data<=hoje?data:pas;return{data,passado:pas,ultimo:ult,reequilibrio:ano&&req&&req>anos(ano,-1)?req:null}}
+    if(prox<=mais(hoje,120)&&tratado(prox)){prox=anos(base,n+1);pas=null}if(pas&&tratado(pas))pas=null;const data=mais(prox,30)<=fim?prox:null,ano=data&&data<=hoje?data:pas;return{data,de:contarDe(base,ult),passado:pas,ultimo:ult,reequilibrio:ano&&req&&req>anos(ano,-1)?req:null}}
   const somaMes=(d,n)=>{const[a,m,x]=d.split('-').map(Number),k=a*12+m-1+n,y=Math.floor(k/12),z=k%12;return`${y}-${String(z+1).padStart(2,'0')}-${String(Math.min(x,new Date(Date.UTC(y,z+1,0)).getUTCDate())).padStart(2,'0')}`};
   const cobre=c=>{const a=dia(c.inicio)||dia(c.assinatura),b=dia(c.fim);return a&&b&&b>a?Math.max(1,Math.round(entre(a,b)/30.4375)):0};
   /* reajuste.py: parcelas */
   function parcelas(dif,ms,desde,hoje,fim){const f=fim&&mais(fim,1),ate=f&&f<hoje?f:hoje;let n=0;while(somaMes(desde,n+1)<=ate)n++;const c=Math.floor(dif*100/ms+.5);return{mes:c/100,ano:c*12/100,desde,meses_atraso:n,atrasado:c*n/100}}
   const fez=(r,hoje)=>!r?null:r.data&&r.data<=hoje?r.data:r.passado;
-  function estima(c,ano,I,hoje,fim,req){const n=cobre(c);if(!ano||!n||!(c.valor>0)||c.mao||req)return null;
-    const de=anos(ano,-1);if(anos(de,1)>hoje)return null;const[y,m]=de.split('-').map(Number);let f=1;for(let k=1;k<=12;k++){const j=y*12+m-1+k,x=I[`${Math.floor(j/12)}-${String(j%12+1).padStart(2,'0')}`];if(x==null)return null;f*=1+x/100}
-    const pct=Math.round((f-1)*1e6)/1e4,dif=Math.round((Math.round(c.valor*f*100)/100-c.valor)*100)/100;if(pct<=0)return null;const i=dia(c.inicio),p=parcelas(dif,n,i&&i>ano?i:ano,hoje,fim);return{percentual:pct,mes:p.mes,atrasado:p.atrasado}}
+  function estima(c,ano,I,hoje,fim,req,de){const n=cobre(c);if(!ano||!n||!(c.valor>0)||c.mao||req)return null;
+    const r=conta(I,de,c.valor,ano);if(r.motivo||r.percentual<=0)return null;const i=dia(c.inicio),p=parcelas(r.diferenca,n,i&&i>ano?i:ano,hoje,fim);return{percentual:r.percentual,mes:p.mes,atrasado:p.atrasado}}
   function resumir(cs,termos,I,hoje){const out=[];for(const c of cs){const ts=termos[c.controle]??null,v=vigencia(c,ts);if(v.resc&&v.resc<=hoje||!v.fim||v.fim<hoje||dia(c.inicio)>hoje)continue;const r=reajuste(c,ts,v,hoje),ano=fez(r,hoje);
-      out.push({controle:c.controle,orgao:c.orgao,objeto:c.objeto,valor:c.valor,inicio:c.inicio,fim:v.fim,conferido:!!ts,fez_ano:ano,vezes:c.vezes||1,mao:!!c.mao,proximo:r?.data>hoje?r.data:null,estimativa:ts?estima(c,ano,I,hoje,v.fim,r?.reequilibrio):null,conferir:v.conferir.slice(0,1),reequilibrio:r?.reequilibrio||null})}
+      out.push({controle:c.controle,orgao:c.orgao,objeto:c.objeto,valor:c.valor,inicio:c.inicio,fim:v.fim,conferido:!!ts,fez_ano:ano,vezes:c.vezes||1,mao:!!c.mao,proximo:r?.data>hoje?r.data:null,estimativa:ts?estima(c,ano,I,hoje,v.fim,r?.reequilibrio,r?.de):null,conferir:v.conferir.slice(0,1),reequilibrio:r?.reequilibrio||null})}
     const k=x=>[x.fez_ano&&x.conferido?0:1,-(x.estimativa?.mes||0),x.fim,x.controle];out.sort((a,b)=>{const p=k(a),q=k(b);for(let i=0;i<4;i++)if(p[i]!==q[i])return p[i]<q[i]?-1:1;return 0});
     const ok=out.filter(x=>x.fez_ano&&x.conferido),s=(L,f)=>Math.round(L.reduce((t,x)=>t+(f(x)||0),0)*100)/100;
     return{em_vigor:out.length,valor:s(out,x=>x.valor),fizeram_ano:ok.length,por_mes:s(ok,x=>x.estimativa?.mes),atrasado:s(ok,x=>x.estimativa?.atrasado),por_conferir:out.filter(x=>x.fez_ano&&!x.conferido).length,contratos:out.slice(0,60)}}

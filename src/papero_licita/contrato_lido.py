@@ -28,7 +28,8 @@ INDICES = {"IPCA-E": r"\bipca-?e\b", "IPCA": r"\bipca\b(?!-?e\b)", "INPC": r"\bi
 _INDICE = {k: re.compile(p) for k, p in INDICES.items()}
 _PCT = re.compile(r"(\d{1,2}(?:,\d+)?) ?%")
 _PAGA = re.compile(r"pagamentos?[^.;]{0,110}?(?:efetuad|realizad|feit|prazo)[^.;]{0,90}?(?:em ate|no prazo|ate o?|maximo de|sera de|prazo de)[^.;\d]{0,30}(\d{1,3}) ?(?:\([^)]+\) ?)?dias?( uteis| corridos)?")
-_BASE = re.compile(r"(?:orcamento(?: estimado| estimativo| de referencia)?|data-? ?base)[^.;\d]{0,60}(\d{1,2})[/.](\d{1,2})[/.](\d{4})")
+_BASE = re.compile(r"(?:orcamento(?: estimado| estimativo| de referencia)?|data-? ?base)[^.;\d]{0,60}(\d{1,2})o?(?:[/.](\d{1,2})[/.]| de ([a-z]{4,9}) de )(\d{4})")
+_MES = ("janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
 # trecho melhor para mostrar primeiro, e o que costuma ser só título ou caso particular
 SOBE = {"vigencia": r"(vigencia|prazo)[^.;]{0,80}(e|sera|tera|de)[^.;]{0,30}\d+ ?(\([^)]+\) ?)?(meses|dias|anos?)", "reajuste": r"orcamento|fixos e irreajustaveis|\bipca|\binpc|\bigp|\bincc|\bicti", "pagamento": _PAGA.pattern, "garantia": r"\d ?%|nao havera"}  # fmt: skip
 _SOBE = {k: re.compile(p) for k, p in SOBE.items()}
@@ -70,7 +71,7 @@ def data_base(trechos: list[str]) -> str:
             continue
         for m in _BASE.finditer(t):
             try:
-                v.add(date(int(m[3]), int(m[2]), int(m[1])))
+                v.add(date(int(m[4]), int(m[2]) if m[2] else _MES.index(m[3]) + 1, int(m[1])))
             except ValueError:
                 return ""
     return v.pop().isoformat() if len(v) == 1 else ""

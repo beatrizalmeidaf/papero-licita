@@ -1,7 +1,7 @@
 """O que dá para dizer de uma empresa só com o CNPJ: contratos em vigor e os que fizeram ano sem reajuste publicado.
 
-O valor por mês é uma estimativa: o último aniversário, pelo índice, com o valor do contrato dividido por igual
-nos meses da vigência. Serve para mostrar o tamanho do assunto; a conta de verdade é a de `reajuste.conta`."""
+O valor por mês é uma estimativa: o índice da assinatura (ou do último reajuste publicado) até o último aniversário, com o valor do contrato dividido por igual
+nos meses da vigência. É a mesma conta do ofício, de `reajuste.conta`; falta a pessoa confirmar índice e data-base no contrato."""
 
 from __future__ import annotations
 
@@ -35,12 +35,13 @@ def fez_ano(s: dict, hoje: date) -> date | None:
 
 
 def estimar(contrato: dict, s: dict, meses: dict[str, Decimal] | None, hoje: date) -> dict | None:
-    """Quanto o reajuste do último aniversário somaria por mês, e quanto já se acumulou desde ele. None se falta
+    """Quanto o reajuste somaria por mês, pela mesma conta do ofício (da data-base, ou do último reajuste, até o
+    último aniversário), e quanto já se acumulou desde esse aniversário. None se falta
     dado, se o índice caiu, se já houve reequilíbrio no período ou se o serviço parece ter mão de obra dedicada."""
     ano, n, valor = fez_ano(s, hoje), meses_de(contrato), contrato.get("valor")
     if not ano or not n or not valor or valor <= 0 or not meses or mao_de_obra(contrato) or (s.get("reajuste") or {}).get("reequilibrio"):
         return None
-    c = reajuste.conta(meses, gestao.mais_anos(ano, -1), valor, hoje)
+    c = reajuste.conta(meses, s["reajuste"]["de"], valor, ano)
     if c.get("motivo") or c["percentual"] <= 0:
         return None
     p = reajuste.parcelas(c["diferenca"], n, max(ano, gestao.dia(contrato.get("inicio")) or ano), hoje, s["fim"])

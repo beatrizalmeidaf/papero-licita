@@ -18,7 +18,7 @@ from pathlib import Path
 
 import requests
 
-from .gestao import dia, mais_anos
+from .gestao import contar_de, dia, mais_anos
 
 SERIES = {"IPCA": 433, "INPC": 188, "IGP-M": 189, "IGP-DI": 190, "IPCA-E": 10764, "INCC-DI": 192, "INCC-M": 7456}
 _trava = threading.Lock()
@@ -57,14 +57,6 @@ def guardada(indice: str, guarda: Path) -> dict[str, Decimal] | None:
         return {k: Decimal(v) for k, v in json.loads((guarda / f"indice-{indice}.json").read_text(encoding="utf-8"))["meses"].items()}
     except (OSError, ValueError, KeyError):
         return None
-
-
-def contar_de(base: date, ultimo: date | None) -> date:
-    """O aniversário de onde a conta parte: a data-base, ou o do último reajuste publicado."""
-    n = 0
-    while ultimo and mais_anos(base, n + 1) - timedelta(days=120) <= ultimo:
-        n += 1
-    return mais_anos(base, n)
 
 
 def conta(meses: dict[str, Decimal], de: date, valor: float | None, hoje: date) -> dict:

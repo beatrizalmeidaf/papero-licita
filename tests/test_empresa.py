@@ -210,6 +210,8 @@ def test_contrato_so_afirma_o_que_e_unico():
     assert r["garantia"]["dado"] == ""
     r = {x["assunto"]: x for x in ler([doc("O reajuste será pelo IPCA conforme a lei vigente aplicável.", "O reajuste dos insumos será pelo INPC, na data prevista.")])}
     assert r["reajuste"]["dado"] == "" and r["reajuste"]["data_base"] == ""
+    r = {x["assunto"]: x for x in ler([doc("Os preços são irreajustáveis no prazo de um ano contado da data do orçamento estimado, em 09 de setembro de 2024.")])}
+    assert r["reajuste"]["data_base"] == "2024-09-09"
 
 
 # --- índice

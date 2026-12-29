@@ -38,9 +38,13 @@ def test_estimativa_divide_pelos_meses_da_vigencia():
     assert r["fizeram_ano"] == 1 and r["por_mes"] == x["estimativa"]["mes"]
 
 
-def test_dois_aniversarios_contam_so_o_ultimo():
+def test_dois_aniversarios_contam_como_no_oficio():
+    """A estimativa e a conta que abre a partir dela têm de dar o mesmo número: os dois anos, até o último aniversário."""
     r = X.resumir([c(assinatura="2024-10-01", inicio="2024-10-01", fim="2027-10-01")], {"c1": []}, UM, HOJE)
-    assert r["contratos"][0]["fez_ano"] == "2026-10-01" and r["contratos"][0]["estimativa"]["percentual"] == ANO
+    x = r["contratos"][0]
+    assert x["fez_ano"] == "2026-10-01" and x["estimativa"]["percentual"] == R.conta(UM, date(2024, 10, 1), 1, HOJE)["percentual"] > 2 * ANO
+    r = X.resumir([c(assinatura="2024-10-01", inicio="2024-10-01", fim="2027-10-01")], {"c1": [termo("2025-10-20", "Reajuste pelo IPCA")]}, UM, HOJE)
+    assert r["contratos"][0]["estimativa"]["percentual"] == ANO
 
 
 def test_sem_aditivo_lido_nao_afirma_nada():

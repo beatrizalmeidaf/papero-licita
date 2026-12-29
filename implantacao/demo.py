@@ -84,6 +84,7 @@ def exemplo(pacote: Path, id_: str, ex: Path) -> dict:
 # o que é inventado no painel de exemplo: certidões, decisões e a data de cada licitação
 PAPEIS = [("fgts", "", 3), ("cndt", "", 20), ("fazenda_federal", "", 101), ("fazenda_estadual", "", 12), ("fazenda_municipal", "", 47), ("falencia", "", -6), ("cnpj", "", None), ("ato_constitutivo", "", None), ("atestado", "limpeza predial", None)]
 DONA, CONTRATOS, PAPELADA = (f"{n}@exemplo.com.br" for n in ("mariana.costa", "rafael.nogueira", "luiza.andrade"))
+CNPJ = "84716302000150"  # não consta na Receita
 EMPRESA = "Aroeira Norte Engenharia e Serviços Ltda."  # empresa, cidade e pessoas inventadas
 TIMBRE = {"razao": EMPRESA, "cidade": "Serra Alva", "uf": "GO", "endereco": "Av. das Aroeiras, 1200, sala 4, Centro", "contato": "contratos@exemplo.com.br", "assina": "Mariana Costa", "cargo": "Diretora de Contratos", "logo": "data:image/png;base64," + base64.b64encode((AQUI / "logo_exemplo.png").read_bytes()).decode()}
 MESA = [("vamos", DONA, 9), ("", "", 5), ("vamos", CONTRATOS, 16), ("talvez", DONA, 22), ("", "", 28), ("nao", "", 12), ("vamos", CONTRATOS, 37)]
@@ -130,7 +131,7 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
         with TestClient(app, base_url="http://127.0.0.1", headers={"X-Papero": "1"}) as c:
             g, banco = app.state.gestao, app.state.vigia.banco
             conta = banco.usuario_local()["id"]
-            e = g.nova_empresa(conta, "00000000000191", EMPRESA, 5)
+            e = g.nova_empresa(conta, CNPJ, EMPRESA, 5)
             with banco.abre() as b:  # a conta de exemplo é da Mariana; Rafael e Luiza entraram na equipe
                 b.execute("update usuarios set email=?, cuida=? where id=?", (DONA, json.dumps({"documentos": PAPELADA, "contratos": CONTRATOS}), conta))
                 for x in (CONTRATOS, PAPELADA):
@@ -138,7 +139,7 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
                     b.execute("insert into usuarios(publico,email,criado,plano,conta_de) values(?,?,?,'local',?)", (x, x, time.time(), conta))
             banco.usuario_local = lambda: dict(_linhas(banco, f"select * from usuarios where id={conta}")[0])
             g.campos("empresas", e, oficio=json.dumps(TIMBRE, ensure_ascii=False))
-            g.guardar_contratos(e, [{**x["base"], "cnpj": "00000000000191"} for x in reais])
+            g.guardar_contratos(e, [{**x["base"], "cnpj": CNPJ} for x in reais])
             ids = {x["controle"]: x["id"] for x in map(dict, _linhas(banco, "select id, controle from carteira"))}
             for x in reais:
                 a = banco.nova(conta, "Contrato")
@@ -170,8 +171,7 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
             g.avisar(conta, "mudou:exemplo", "urgente", "Mudou: " + empresa.gestao.encurtar(mudou["nome"]), f"Saiu arquivo novo do edital. Arquivos relidos: {n} mudanças com efeito provável.", f"/a/{mudou['id']}")
 
             def guarda(nome: str, x) -> None:
-                # o servidor só aceita CNPJ válido, e este é de um banco: na página sai um que não existe
-                txt = json.dumps(x, ensure_ascii=False).replace("00000000000191", "00000000000100")
+                txt = json.dumps(x, ensure_ascii=False)
                 for a, i in nomes.items():
                     txt = txt.replace(a, i)
                 (saida / f"{nome}.json").write_text(txt, encoding="utf-8")
