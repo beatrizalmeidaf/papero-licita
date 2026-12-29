@@ -145,3 +145,4 @@ button.peq{min-height:2.25rem;padding:.3rem .8rem}button.lk.peq{min-height:0;pad
 .vantagens{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.2rem 2rem;padding-top:.8rem}.vantagens dt{font-weight:600;margin-bottom:.3rem}
 @media(max-width:62rem){.vantagens{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:44rem){.vantagens{grid-template-columns:minmax(0,1fr)}.dif thead{display:none}.dif tr,.dif tbody,.dif{display:grid}.dif tr{padding:1rem 0;border-bottom:1px solid var(--linha);gap:.5rem}.dif tbody th,.dif td,.dif td:nth-child(2){border:0;padding:0;width:auto}.dif td:last-child{padding:.6rem .8rem;border-radius:8px}.dif td::before{content:attr(data-c);display:block;font-size:.85rem;color:var(--fraco)}}
+.testado{border-block:1px solid var(--linha);padding:1.4rem 0}.testado p{max-width:52rem}.merc.curto{min-width:0}

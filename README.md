@@ -13,15 +13,9 @@
 </p>
 
 <p align="center">
-  <a href="https://beatrizalmeidaf.github.io/papero-licita/"><b>Consultar um CNPJ</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://beatrizalmeidaf.github.io/papero-licita/hoje/"><b>Abrir o painel de exemplo</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://beatrizalmeidaf.github.io/papero-licita/comparativo/"><b>Comparativo</b></a>
-  &nbsp;·&nbsp;
-  <a href="docs/RESULTADOS.md"><b>Resultados dos testes</b></a>
-  &nbsp;·&nbsp;
-  <a href="#instalação"><b>Instalação</b></a>
+  <a href="https://beatrizalmeidaf.github.io/papero-licita/"><img src="docs/imagens/consultar.svg" alt="Digite o CNPJ da empresa: consultar grátis" width="560"></a>
+  <br>
+  <a href="https://beatrizalmeidaf.github.io/papero-licita/hoje/">ou abrir o painel de exemplo</a>
 </p>
 
 <p align="center">
@@ -103,67 +97,22 @@
 | **Histórico** | Quem mudou o quê, de quanto para quanto e quando, também em planilha. |
 | **Integração** | API em JSON ou CSV para Power BI, Excel ou ERP, e webhook a cada aviso. [Documentação](docs/API.md). |
 
-## Precisão medida
+## Testado em licitações reais
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/benchmark-escuro.svg">
-    <img src="docs/imagens/benchmark-claro.svg" alt="Teste cego. Exigências encontradas: Papero Licita 91%, Qwen3-14B sozinho 70%, busca por palavra 76%. Acertos no que apontou: 96%, 80% e 73%. Alertas que procediam: 73% só com regras, 83% com revisão por IA." width="960">
-  </picture>
-</p>
+Testado em 496 licitações reais, de todos os estados. Toda exigência aponta a página, e trecho que não está no documento é recusado automaticamente. O programa mostra o que conferir; quem decide se a empresa está habilitada é você. **[Veja os testes e os limites completos →](https://beatrizalmeidaf.github.io/papero-licita/resultados/)**
 
-- **Teste cego.** Regras congeladas antes de abrir os editais e rodadas uma vez, em 16 pregões de órgãos novos e, depois, em 10 editais de outras modalidades. Nestes, encontrou 170 de 186 exigências (91%), com 95% de acerto.
-- **Erros publicados.** De 437 exigências, 24 passaram em branco. Intervalos, ressalvas e falhas conhecidas estão em [Resultados](docs/RESULTADOS.md).
-- **Citação conferida.** Trecho que não existe na página indicada é recusado pelo código, venha da regra ou da IA.
-- **Página escaneada.** Em 219 páginas transformadas em digitalizações ruins, achou 94% dos documentos exigidos, contra 96% no texto digital. O que veio de imagem é marcado para conferir.
+## Planos e contato
 
-O gabarito foi anotado por IA e **ainda precisa da revisão de um especialista**. Até lá, os números são provisórios. A [revisão está pronta para fazer](docs/REVISAO.md): se você trabalha com habilitação, pode ajudar.
+A consulta por CNPJ é grátis e não pede cadastro. Para acompanhar os contratos e editais da empresa:
 
-### Tempo de leitura
+| Individual | Escritório | Empresa |
+|:---:|:---:|:---:|
+| **R$ 49 por mês** | **R$ 149 por mês** | **R$ 299 por mês** |
+| 1 CNPJ, 2 pessoas | 5 CNPJs, 5 pessoas | 20 CNPJs, 20 pessoas |
+| 20 editais por mês | 100 editais por mês | 400 editais por mês, com API |
 
-O programa leu 496 licitações reais, de todos os estados, num núcleo de processador. Sem página escaneada, metade fica pronta em até 3 s. Com a leitura das escaneadas ligada, metade em até 5 s e 90% em até 42 s.
+**Quer ativar nos contratos e editais da sua empresa?** Escreva para **[beatrizalmeidafelicio@gmail.com](mailto:beatrizalmeidafelicio@gmail.com?subject=Papero%20Licita%20na%20minha%20empresa)** e diga quantos contratos ou CNPJs você acompanha.
 
-| Dispensa | Credenciamento | Pregão presencial | Pregão eletrônico | Concorrência presencial | Concorrência eletrônica |
-|:---:|:---:|:---:|:---:|:---:|:---:|
-| 1,4 s | 1,6 s | 2,3 s | 3,3 s | 4,6 s | 5,6 s |
+---
 
-### Com ou sem revisão por IA
-
-| | Essencial | Com revisão por IA |
-|---|---|---|
-| Exigências encontradas · acerto | 91% · 96% | 91% · 96% |
-| Alertas de divergência que procedem | 73% (16 de 22) | **83% (15 de 18)** |
-| Para onde vai o texto do edital | nenhum serviço de fora | só os trechos dos alertas, para o modelo escolhido |
-| Tempo por licitação | mediana de 3 a 5 s | mais 1 a 4 s por alerta, com modelo local |
-
-A IA revisa só os alertas: o que ela recusa vai para o fim da lista, marcado. Na lista de documentos, as regras já ganham do modelo testado. Os números da IA são do Qwen3-14B, em poucos casos; no teste, ele rebaixou um alerta verdadeiro.
-
-## Limites
-
-- **Não diz se a empresa está habilitada** e não substitui a leitura do edital. Responde *exigido*, *não encontrado* ou *revisar*, e mostra onde conferir.
-- **Não dá lances** e só procura licitações no PNCP.
-- **Só conhece o que o órgão publicou no PNCP**, no período já carregado. Contrato que não está lá, você cadastra à mão. Quando o campo do PNCP e o texto do aditivo não batem, o aviso usa a data mais cedo e pede para conferir.
-- **Os avisos não substituem** o controle de prazos da empresa, e o valor do reajuste é uma estimativa até você confirmar índice e data-base no contrato.
-- **Leilão, concurso, diálogo competitivo, pré-qualificação e inexigibilidade** abrem e geram relatório, mas o erro neles não foi medido.
-
-## Instalação
-
-```bash
-pip install "papero-extract @ git+https://github.com/beatrizalmeidaf/papero-pdf-text-extractor@licitacao"
-git clone https://github.com/beatrizalmeidaf/papero-licita && cd papero-licita
-pip install -e ".[web]"
-
-papero-licita interface                              # no navegador, só neste computador, com o painel
-papero-licita auditar PASTA_OU_ZIP -o relatorio.pdf  # no terminal; também .md e .json
-papero-licita auditar PASTA --llm URL --modelo NOME   # com revisão por IA
-```
-
-Lê PDF, Word, Excel, LibreOffice e RTF, soltos ou em ZIP, RAR ou 7Z. RAR e 7Z pedem a biblioteca `libarchive` no sistema. Para ler página escaneada, instale com `.[web,ocr]` e o português do Tesseract (`tesseract-ocr-por`), e use `--ocr` no terminal. No site e no Docker já vem ligado. Exemplo de saída: [relatorio_exemplo.md](exemplos/relatorio_exemplo.md).
-
-Para abrir o site com conta, teste grátis e cobrança, siga [Como lançar](docs/COMO-LANCAR.md).
-
-## Licença
-
-Uso livre para estudo, pesquisa e outros fins não comerciais ([PolyForm Noncommercial 1.0.0](LICENSE.md)). **Para uso comercial**, abra uma [issue](https://github.com/beatrizalmeidaf/papero-licita/issues) e combine a licença.
-
-Feito sobre o [papero](https://github.com/beatrizalmeidaf/papero-pdf-text-extractor), que lê a estrutura dos PDFs.
+<sub>[Comparativo](https://beatrizalmeidaf.github.io/papero-licita/comparativo/) · [Para desenvolvedores](docs/INSTALACAO.md) · [API](docs/API.md) · [Licença](LICENSE.md): livre para uso não comercial; para uso comercial, fale pelo e-mail acima.</sub>

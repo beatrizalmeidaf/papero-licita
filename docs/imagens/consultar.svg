@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="72" viewBox="0 0 560 72" role="img" aria-label="Digite o CNPJ da empresa: consultar grátis" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
+<rect x="1.5" y="1.5" width="557" height="69" rx="12" fill="#fff" stroke="#0b6b4a" stroke-width="3"/>
+<text x="26" y="43" font-size="20" fill="#56635d">Digite o CNPJ da empresa</text>
+<rect x="352" y="10" width="198" height="52" rx="8" fill="#0b6b4a"/>
+<text x="451" y="43" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">Consultar grátis</text>
+</svg>

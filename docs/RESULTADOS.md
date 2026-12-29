@@ -1,6 +1,42 @@
 # Resultados e método
 
-Medições do Papero Licita, com o que elas não cobrem. O resumo está no [README](../README.md).
+Medições do Papero Licita, com o que elas não cobrem. O resumo está em [Testes e limites](https://beatrizalmeidaf.github.io/papero-licita/resultados/).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="imagens/benchmark-escuro.svg">
+    <img src="imagens/benchmark-claro.svg" alt="Teste cego. Exigências encontradas: Papero Licita 91%, Qwen3-14B sozinho 70%, busca por palavra 76%. Acertos no que apontou: 96%, 80% e 73%. Alertas que procediam: 73% só com regras, 83% com revisão por IA." width="960">
+  </picture>
+</p>
+
+O gabarito foi anotado por IA e **ainda precisa da revisão de um especialista**. Até lá, os números são provisórios. A [revisão está pronta para fazer](REVISAO.md): se você trabalha com habilitação, pode ajudar.
+
+### Tempo de leitura
+
+O programa leu 496 licitações reais, de todos os estados, num núcleo de processador. Sem página escaneada, metade fica pronta em até 3 s. Com a leitura das escaneadas ligada, metade em até 5 s e 90% em até 42 s.
+
+| Dispensa | Credenciamento | Pregão presencial | Pregão eletrônico | Concorrência presencial | Concorrência eletrônica |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| 1,4 s | 1,6 s | 2,3 s | 3,3 s | 4,6 s | 5,6 s |
+
+### Com ou sem revisão por IA
+
+| | Essencial | Com revisão por IA |
+|---|---|---|
+| Exigências encontradas · acerto | 91% · 96% | 91% · 96% |
+| Alertas de divergência que procedem | 73% (16 de 22) | **83% (15 de 18)** |
+| Para onde vai o texto do edital | nenhum serviço de fora | só os trechos dos alertas, para o modelo escolhido |
+| Tempo por licitação | mediana de 3 a 5 s | mais 1 a 4 s por alerta, com modelo local |
+
+A IA revisa só os alertas: o que ela recusa vai para o fim da lista, marcado. Na lista de documentos, as regras já ganham do modelo testado. Os números da IA são do Qwen3-14B, em poucos casos; no teste, ele rebaixou um alerta verdadeiro.
+
+## Limites
+
+- **Não diz se a empresa está habilitada** e não substitui a leitura do edital. Responde *exigido*, *não encontrado* ou *revisar*, e mostra onde conferir.
+- **Não dá lances** e só procura licitações no PNCP.
+- **Só conhece o que o órgão publicou no PNCP**, no período já carregado. Contrato que não está lá, você cadastra à mão. Quando o campo do PNCP e o texto do aditivo não batem, o aviso usa a data mais cedo e pede para conferir.
+- **Os avisos não substituem** o controle de prazos da empresa, e o valor do reajuste é uma estimativa até você confirmar índice e data-base no contrato.
+- **Leilão, concurso, diálogo competitivo, pré-qualificação e inexigibilidade** abrem e geram relatório, mas o erro neles não foi medido.
 
 ## Habilitação e alertas
 

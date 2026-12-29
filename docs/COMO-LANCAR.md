@@ -4,7 +4,7 @@ O que falta entre a demonstração e as primeiras vendas, na ordem. Preços cons
 
 | Passo | O que resolve | Quem faz |
 |---|---|---|
-| 1. Revisar o gabarito | os números do README deixam de ser provisórios | alguém que trabalha com licitação |
+| 1. Revisar o gabarito | os números de Testes e limites deixam de ser provisórios | alguém que trabalha com licitação |
 | 2. Mostrar a 5 ou 10 consultorias | saber se alguém paga | você |
 | 3. Escolher o LLM | ligar a versão com IA | você, com uma chave de API |
 | 4. Servidor, domínio e e-mail | o site abre | você |
@@ -17,7 +17,7 @@ Só passe do passo 2 se umas três pessoas aceitarem pagar. Até lá a demonstra
 
 Mande a página de revisão a quem trabalha com habilitação e calcule os números com o arquivo que voltar. O passo a passo está em [REVISAO.md](REVISAO.md).
 
-Se mudar alguma regra depois disso, o número deixa de valer: colete um mês novo e meça de novo. Depois atualize `benchmark/imagem.py` e rode-o para refazer a imagem do README.
+Se mudar alguma regra depois disso, o número deixa de valer: colete um mês novo e meça de novo. Depois atualize `benchmark/imagem.py` e rode-o para refazer a imagem de RESULTADOS.md.
 
 ## 2. Mostrar a quem compra
 

@@ -84,6 +84,7 @@ def exemplo(pacote: Path, id_: str, ex: Path) -> dict:
 # o que é inventado no painel de exemplo: certidões, decisões e a data de cada licitação
 PAPEIS = [("fgts", "", 3), ("cndt", "", 20), ("fazenda_federal", "", 101), ("fazenda_estadual", "", 12), ("fazenda_municipal", "", 47), ("falencia", "", -6), ("cnpj", "", None), ("ato_constitutivo", "", None), ("atestado", "limpeza predial", None)]
 DONA, CONTRATOS, PAPELADA = (f"{n}@exemplo.com.br" for n in ("mariana.costa", "rafael.nogueira", "luiza.andrade"))
+CONTATO = "beatrizalmeidafelicio@gmail.com"  # o que a página mostra para quem quer contratar
 CNPJ = "84716302000150"  # não consta na Receita
 EMPRESA = "Aroeira Norte Engenharia e Serviços Ltda."  # empresa, cidade e pessoas inventadas
 TIMBRE = {"razao": EMPRESA, "cidade": "Serra Alva", "uf": "GO", "endereco": "Av. das Aroeiras, 1200, sala 4, Centro", "contato": "contratos@exemplo.com.br", "assina": "Mariana Costa", "cargo": "Diretora de Contratos", "logo": "data:image/png;base64," + base64.b64encode((AQUI / "logo_exemplo.png").read_bytes()).decode()}
@@ -224,7 +225,7 @@ def main(destino: str, *pacotes: str) -> None:
     with ThreadPoolExecutor(3) as varios:
         exemplos = list(varios.map(lambda x: exemplo(Path(x[1]), x[0], saida / "dados" / x[0]), zip(ids, pacotes)))
     eu = {
-        "local": False, "contato": "", "responsavel": "", "raiox": True, "fale": False, "whatsapp": re.sub(r"\D", "", os.environ.get("PAPERO_WHATSAPP", "")), "exemplos": exemplos, "llm": True, "ocr": 400, "max_mb": 200, "portal": False, "usuario": None,
+        "local": False, "contato": os.environ.get("PAPERO_CONTATO", CONTATO), "responsavel": "", "raiox": True, "fale": False, "whatsapp": re.sub(r"\D", "", os.environ.get("PAPERO_WHATSAPP", "")), "exemplos": exemplos, "llm": True, "ocr": 400, "max_mb": 200, "portal": False, "usuario": None,
         "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "cnpjs": p.cnpjs, "pessoas": p.pessoas, "api": p.api, "aberto": False, "llm": p.llm} for k, p in _planos().items()},
     }  # fmt: skip
     real = os.environ.get("PAPERO_INDICE") or sys.exit("diga em PAPERO_INDICE onde está o índice do PNCP")
@@ -257,7 +258,7 @@ def main(destino: str, *pacotes: str) -> None:
     # sem cadastro nem envio, a chamada é ver os exemplos
     js = trocar(js, "X.length>0&&lk('/exemplos','Ver editais de exemplo')", "lk('/hoje','Testar com uma empresa de exemplo')")  # fmt: skip
     js = trocar(js, ",nv('/entrar','Entrar'),el('a',{class:'bt p so',href:'/entrar'},'Testar grátis')", "")
-    js = trocar(js, "el('a',{class:'bt',href:'/entrar'},'Começar')", "EU.whatsapp?el('a',{class:'bt',target:'_blank',rel:'noopener',href:oi()},'Falar no WhatsApp'):el('span',{class:'bt parado'},'Em breve')")
+    js = trocar(js, "el('a',{class:'bt',href:'/entrar'},'Começar')", "EU.whatsapp?el('a',{class:'bt',target:'_blank',rel:'noopener',href:oi()},'Falar no WhatsApp'):el('a',{class:'bt',href:carta()},'Pedir acesso')")
     js = trocar(js, ",lk('/entrar','Analise o seu de graça')", ",el('a',{href:EU.exemplos.find(e=>e.id===A.id).pncp,target:'_blank',rel:'noopener'},'Ver no PNCP')")  # fmt: skip
     (saida / "app.js").write_text(js, encoding="utf-8")
     emp = (TELAS / "empresa.js").read_text(encoding="utf-8").replace("location.pathname", "caminho()")
@@ -279,7 +280,7 @@ def main(destino: str, *pacotes: str) -> None:
         pag = trocar(pag, f'"/{a}"', f'"{base}/{a}"')
     pag = trocar(pag, f'<script src="{base}/empresa.js">', f'<script src="{base}/demo.js"></script>\n<script src="{base}/empresa.js">')  # fmt: skip
     pag = trocar(pag, '<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">')
-    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "consulta", "exemplos", "comparativo", "entrar", "hoje", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "precos", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
+    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "consulta", "exemplos", "comparativo", "resultados", "entrar", "hoje", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "precos", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
         (saida / r).parent.mkdir(parents=True, exist_ok=True)
         (saida / r).write_text(pag, encoding="utf-8")
     for f in (AQUI.parent / "docs" / "video").glob("video.*"):
