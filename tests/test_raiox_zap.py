@@ -65,7 +65,9 @@ def test_reajuste_publicado_ou_rescisao_tiram_da_conta():
 
 
 def test_indice_que_falta_ou_caiu_nao_vira_numero():
-    assert X.resumir([c(assinatura="2025-12-20")], {"c1": []}, {k: v for k, v in UM.items() if k != "2026-12"}, HOJE)["contratos"][0]["estimativa"] is None
+    assert X.resumir([c(assinatura="2025-12-20")], {"c1": []}, {k: v for k, v in UM.items() if k != "2026-06"}, HOJE)["contratos"][0]["estimativa"] is None
+    previa = X.resumir([c(assinatura="2025-12-20")], {"c1": []}, {k: v for k, v in UM.items() if k != "2026-12"}, HOJE)["contratos"][0]["estimativa"]
+    assert previa["percentual"] == 11.5668  # onze meses de 1%: o último ainda não saiu
     assert X.resumir([c()], {"c1": []}, {k: Decimal(-1) for k in UM}, HOJE)["por_mes"] == 0
 
 

@@ -19,7 +19,16 @@ def test_reajuste_bate_com_o_acumulado_oficial():
 
 def test_sem_um_ano_ou_sem_o_indice_nao_ha_conta():
     assert R.conta(IPCA_2023, date(2023, 6, 1), 1, date(2024, 5, 31)) == {"motivo": "cedo", "quando": "2024-06-01"}
-    assert R.conta(IPCA_2023, date(2023, 1, 15), 1, date(2024, 2, 1)) == {"motivo": "falta", "mes": "2024-01"}
+    assert R.conta(IPCA_2023, date(2023, 3, 15), 1, date(2024, 3, 20)) == {"motivo": "falta", "mes": "2024-01"}  # três meses sem índice
+    furada = {k: v for k, v in IPCA_2023.items() if k != "2023-06"}
+    assert R.conta(furada, date(2022, 12, 10), 1, date(2024, 1, 5)) == {"motivo": "falta", "mes": "2023-06"}
+
+
+def test_ultimo_mes_sem_indice_vira_previa():
+    r = R.conta(IPCA_2023, date(2023, 1, 15), 100000, date(2024, 2, 1))
+    assert r["faltam"] == ["2024-01"] and (r["primeiro"], r["ultimo"], r["anos"]) == ("2023-02", "2023-12", 1)
+    assert r["percentual"] == 4.0695 and r["novo"] == 104069.55 and r["aniversario"] == "2024-01-15"
+    assert "faltam" not in R.conta(IPCA_2023, date(2022, 12, 10), 1, date(2024, 1, 5))
 
 
 def test_conta_parte_do_ultimo_reajuste():

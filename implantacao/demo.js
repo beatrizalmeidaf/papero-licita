@@ -82,8 +82,8 @@ const RX=(()=>{
   /* reajuste.py: contar_de e conta */
   function contarDe(base,ult){let n=0;while(ult&&mais(anos(base,n+1),-120)<=ult)n++;return anos(base,n)}
   function conta(I,de,valor,hoje){let n=0;while(anos(de,n+1)<=hoje)n++;if(!n)return{motivo:'cedo',quando:anos(de,1)};
-    const[y,m]=de.split('-').map(Number),us=[...Array(12*n)].map((_,k)=>{const j=y*12+m+k;return`${Math.floor(j/12)}-${String(j%12+1).padStart(2,'0')}`}),falta=us.find(k=>I[k]==null);if(falta)return{motivo:'falta',mes:falta};
-    const f=us.reduce((s,k)=>s*(1+I[k]/100),1),o={anos:n,aniversario:anos(de,n),primeiro:us[0],ultimo:us.at(-1),percentual:Math.round((f-1)*1e6)/1e4};if(valor){o.valor=valor;o.novo=Math.round(valor*f*100)/100;o.diferenca=Math.round((o.novo-valor)*100)/100}return o}
+    const[y,m]=de.split('-').map(Number),us=[...Array(12*n)].map((_,k)=>{const j=y*12+m+k;return`${Math.floor(j/12)}-${String(j%12+1).padStart(2,'0')}`}),faltam=us.filter(k=>I[k]==null);us.length-=faltam.length;if(faltam.length&&(faltam.length>2||faltam[0]<=us.at(-1)))return{motivo:'falta',mes:faltam[0]};
+    const f=us.reduce((s,k)=>s*(1+I[k]/100),1),o={anos:n,aniversario:anos(de,n),primeiro:us[0],ultimo:us.at(-1),percentual:Math.round((f-1)*1e6)/1e4};if(faltam.length)o.faltam=faltam;if(valor){o.valor=valor;o.novo=Math.round(valor*f*100)/100;o.diferenca=Math.round((o.novo-valor)*100)/100}return o}
   const valido=n=>{if(!/^\d{14}$/.test(n)||/^(\d)\1+$/.test(n))return false;for(const k of[12,13]){const p=(k===12?[]:[6]).concat([5,4,3,2,9,8,7,6,5,4,3,2]);let s=0;for(let i=0;i<k;i++)s+=n[i]*p[i];if(+n[k]!==(s%11<2?0:11-s%11))return false}return true};
   const comParcelas=(r,ms,ini,hoje,fim)=>ms&&r.diferenca>0?{...r,...parcelas(r.diferenca,ms,ini&&ini>r.aniversario?ini:r.aniversario,hoje,fim)}:r;
   async function um(k){const m=k.match(/^(\d{14})-2-(\d+)\/(\d{4})$/);if(!m)return null;const fim=new AbortController,t=setTimeout(()=>fim.abort(),12e3);

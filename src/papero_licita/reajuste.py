@@ -1,8 +1,9 @@
 """A conta do reajuste por índice e o último dia para perguntar ao órgão.
 
 O reajuste usa a fórmula comum dos contratos, V x (I - I0) / I0, com I0 no mês da data-base e I no mês do
-aniversário: é a variação acumulada dos doze meses seguintes ao da data-base. Se falta o índice de algum
-mês, não há conta. Os índices vêm do Banco Central (SGS)."""
+aniversário: é a variação acumulada dos doze meses seguintes ao da data-base. Se os últimos
+meses (até dois) ainda não foram publicados, a conta sai como prévia, com os que já saíram, e diz quais faltam;
+se falta algum no meio, não há conta. Os índices vêm do Banco Central (SGS)."""
 
 from __future__ import annotations
 
@@ -66,12 +67,16 @@ def conta(meses: dict[str, Decimal], de: date, valor: float | None, hoje: date) 
     if not anos:
         return {"motivo": "cedo", "quando": mais_anos(de, 1).isoformat()}
     usados = [mes(de, k) for k in range(1, 12 * anos + 1)]
-    if faltam := [m for m in usados if m not in meses]:
+    faltam = [m for m in usados if m not in meses]
+    usados = usados[: len(usados) - len(faltam)]
+    if faltam and (len(faltam) > 2 or faltam[0] <= usados[-1]):  # buraco no meio, ou série parada: não há conta
         return {"motivo": "falta", "mes": faltam[0]}
     fator = Decimal(1)
     for m in usados:
         fator *= 1 + meses[m] / 100
     out = {"anos": anos, "aniversario": mais_anos(de, anos).isoformat(), "primeiro": usados[0], "ultimo": usados[-1], "percentual": float(((fator - 1) * 100).quantize(Decimal("0.0001"), ROUND_HALF_UP))}
+    if faltam:
+        out["faltam"] = faltam  # prévia: os últimos meses ainda não foram publicados
     if valor:
         v = Decimal(str(valor))
         novo = (v * fator).quantize(Decimal("0.01"), ROUND_HALF_UP)

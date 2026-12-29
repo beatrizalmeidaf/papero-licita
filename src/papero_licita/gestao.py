@@ -221,25 +221,25 @@ def sinal(x: dict, contas: list[dict] | None, papeis: int, atestados: int, hoje:
     Cada motivo tem um nível: `impede` (sem resolver, a participação corre risco), `resolver` (falta documento, dado ou
     resposta do órgão) ou `atento` (o edital trata do assunto e alguém precisa ler). Verde quer dizer que nada foi
     localizado contra, e não que a empresa está habilitada. `contas` vem de `atestados.cruzar`, assim como `cruz`, que
-    traz a regra de soma e de registro. `acao` e `docs` dizem o que a tela oferece ao lado do motivo. Sem data, ou com a disputa já passada, não há sinal."""
+    traz a regra de soma e de registro. `acao` e `docs` dizem o que a tela oferece ao lado do motivo; `fontes` e `assunto`, onde isso está no edital. Sem data, ou com a disputa já passada, não há sinal."""
     sessao, r = dia(x.get("sessao")), x.get("resumo") or {}
     if not sessao or sessao < hoje or x.get("estado", "pronta") != "pronta":
         return None
     falta, cruz = (sessao - hoje).days, cruz or {}
     ms: list[dict] = []
-    por = lambda nivel, texto, aba, acao="", tipos=(): ms.append({"nivel": nivel, "texto": texto, "aba": aba, "grave": nivel == "impede", "acao": acao, "docs": [{"tipo": t, "nome": nomes(t)} for t in tipos]})
+    por = lambda nivel, texto, aba, acao="", tipos=(), **mais: ms.append({"nivel": nivel, "texto": texto, "aba": aba, "grave": nivel == "impede", "acao": acao, "docs": [{"tipo": t, "nome": nomes(t)} for t in tipos], **mais})
     um_so = (cruz.get("soma") or {}).get("pode") is False
     sem = []
     for c in contas or []:
         pede = quanto(c["pede"], c["unidade"])
         if c["situacao"] == "falta":
-            por("impede", f"Faltam {quanto(c['pede'] - c['tem'], c['unidade'])} nos atestados cadastrados: o edital pede {pede}" + (" em um único atestado" if um_so else ""), "ate", "atestado")
+            por("impede", f"Faltam {quanto(c['pede'] - c['tem'], c['unidade'])} nos atestados cadastrados: o edital pede {pede}" + (" em um único atestado" if um_so else ""), "ate", "atestado", fontes=[c.get("fonte")])
         elif c["situacao"] == "sem_dado" and atestados:
-            sem.append(pede)
+            sem.append((pede, c.get("fonte")))
         elif c["situacao"] == "alcanca" and c.get("maior") is not None and c["maior"] < c["pede"] and not cruz.get("soma"):
-            por("resolver", f"Só a soma dos atestados alcança {pede}, e a regra do edital sobre somatório não foi localizada", "ate", "soma")
+            por("resolver", f"Só a soma dos atestados alcança {pede}, e a regra do edital sobre somatório não foi localizada", "ate", "soma", fontes=[c.get("fonte")])
     if sem:
-        por("resolver", ("1 exigência não localizada" if len(sem) == 1 else f"{len(sem)} exigências não localizadas") + f" nos atestados cadastrados: {', '.join(sem[:4])}{'…' if len(sem) > 4 else ''}", "ate", "atestado")
+        por("resolver", ("1 exigência não localizada" if len(sem) == 1 else f"{len(sem)} exigências não localizadas") + f" nos atestados cadastrados: {', '.join(p for p, _ in sem[:4])}{'…' if len(sem) > 4 else ''}", "ate", "atestado", fontes=[f for _, f in sem])
     if cruz.get("sem_registro"):
         por("resolver", "O edital trata de CAT ou registro no conselho, e nenhum atestado do assunto está marcado como registrado", "ate")
     docs = {k: v for k, v in (x.get("cruzado") or {}).items() if v.get("direto")}
@@ -260,7 +260,7 @@ def sinal(x: dict, contas: list[dict] | None, papeis: int, atestados: int, hoje:
             por("resolver", "O edital pede atestado, e nenhum está cadastrado", "ate", "atestado")
     for p in r.get("pontos") or []:
         if p in PONTOS:
-            por("atento", PONTOS[p], "reg")
+            por("atento", PONTOS[p], "reg", assunto=p)
     ms.sort(key=lambda m: NIVEIS.index(m["nivel"]))
     soma = ("sim" if cruz["soma"]["pode"] else "nao") if cruz.get("soma") else "sem" if any(c["tipo"] != "percentual" for c in contas or []) else None
     if not papeis and not atestados:

@@ -334,7 +334,7 @@ def criar_app(cfg: Config) -> FastAPI:
         if cruz and any(a["nivel"] == "parece" for a in cruz["lista"]) and "atestado" in x["tipos"]:
             cruzado["atestado"] = {"situacao": "confira", "validade": None, "nome": "", "direto": False}
         x["cruzado"] = cruzado
-        return {**prazo, "sinal": vigia.sinal(x, ps, ats) if x["decisao"] != "nao" else None, "tem_atestados": len(ats), "atestados": cruz, "mesa": {k: x[k] for k in ("empresa", "decisao", "responsavel", "nota", "acompanha", "conferida", "pncp")},
+        return {**prazo, "sinal": vigia.sinal(x, ps, ats) if x["decisao"] != "nao" else None, "tem_atestados": len(ats), "atestados": cruz, "mesa": {k: x[k] for k in ("empresa", "decisao", "responsavel", "nota", "acompanha", "conferida", "pncp")} | {"equipe": gestao.pessoas(a["usuario"], emp)},
                 "cruzado": cruzado}  # fmt: skip
 
     @app.delete("/api/analises/{i}")
