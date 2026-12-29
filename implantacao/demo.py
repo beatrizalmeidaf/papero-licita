@@ -253,7 +253,7 @@ def main(destino: str, *pacotes: str) -> None:
         raise SystemExit("sobrou endereço do GitHub na demonstração")  # fmt: skip
     # aberta pelo painel, a licitação usa a data inventada dele
     js = trocar(js, "itens=[];document.title=A.nome", "itens=[],DP=EU.usuario&&A.sessao;if(DP){F.sessao=null;c.encerramento=DP}document.title=A.nome")
-    js = trocar(js, "    el('section',{class:'faixa meia'},el('div',{class:'col'},el('h2',{},'Do CNPJ ao ofício", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,width:1920,height:1080,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração em vídeo, com música e sem narração'}),el('figcaption',{class:'fraco peq'},'46 segundos, com música.')),
+    js = trocar(js, "    el('section',{class:'faixa meia'},el('div',{class:'col'},el('h2',{},'Do CNPJ ao ofício", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,width:1920,height:1080,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração em vídeo, com música e sem narração'}),el('figcaption',{class:'fraco peq'},'58 segundos, com música.')),
     el('section',{class:'faixa meia'},el('div',{class:'col'},el('h2',{},'Do CNPJ ao ofício""")
     # sem cadastro nem envio, a chamada é ver os exemplos
     js = trocar(js, "X.length>0&&lk('/exemplos','Ver editais de exemplo')", "lk('/hoje','Testar com uma empresa de exemplo')")  # fmt: skip

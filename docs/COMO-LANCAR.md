@@ -231,7 +231,7 @@ python implantacao/demo.py pagina PACOTE [PACOTE ...]   # pastas baixadas do PNC
 
 A consulta por CNPJ da demonstração usa um recorte do índice: publique de novo quando ele andar. `PAPERO_WHATSAPP` mostra o botão de contato.
 
-**Domínio próprio na demonstração.** Rode com `PAPERO_DEMO_DOMINIO=licita.exemplo.com.br`: as páginas passam para a raiz e o arquivo `CNAME` sai junto. No Registro.br, aponte um `CNAME` do subdomínio para `beatrizalmeidaf.github.io`. O final do vídeo também passa a mostrar o domínio.
+**Domínio próprio na demonstração.** Rode com `PAPERO_DEMO_DOMINIO=licita.exemplo.com.br`: as páginas passam para a raiz e o arquivo `CNAME` sai junto. No Registro.br, aponte um `CNAME` do subdomínio para `beatrizalmeidaf.github.io`. O fim do vídeo mostra o e-mail de `CONTATO` (em `implantacao/demo.py`), e não o endereço do site.
 
 O vídeo sai de `implantacao/video.py`, com a demonstração aberta num endereço local. Grave de novo quando as telas mudarem:
 
