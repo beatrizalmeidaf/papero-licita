@@ -35,6 +35,8 @@ Os CNPJs da lista e os dos clientes são lidos de novo toda madrugada. Abra `htt
 
 > "Vocês têm 6 contratos com um ano ou mais sem reajuste publicado. Pela conta do IPCA, dá perto de R$ 9 mil por mês. É estimativa: o índice certo está no contrato, e pode haver pedido que o órgão ainda não publicou. Posso mostrar um por um?"
 
+Em limpeza e vigilância, a tela costuma dar o número de contratos sem valor: a mão de obra sobe pela convenção coletiva, e não por índice. Diga só quantos contratos são e peça a convenção em PDF para fazer a conta da repactuação na hora.
+
 Não diga que a empresa perdeu dinheiro. Diga que não há reajuste publicado.
 
 **Durante a conversa**, nesta ordem: abrir um contrato, baixar o ofício em Word, mostrar as notas a receber. Depois pergunte:
