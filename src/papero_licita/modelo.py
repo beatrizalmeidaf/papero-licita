@@ -49,6 +49,7 @@ class Documento:
     inseguras: dict[int, str] = field(default_factory=dict)
     erro: str = ""
     igual_a: str = ""
+    assinaturas: list[str] = field(default_factory=list)  # datas das assinaturas digitais embutidas no PDF
 
 
 def citacao_valida(trecho: str, c: Clausula, minimo: int = 12) -> bool:

@@ -143,3 +143,82 @@ def test_pdf_cortado_diz_o_que_fazer(tmp_path):
     from papero_licita.pacote import abrir
     (tmp_path / "a.pdf").write_bytes(b"%PDF-1.7\n1 0 obj\n<<" + b"x" * 500)
     assert "baixe o arquivo de novo" in abrir(tmp_path / "a.pdf")[0].erro
+
+
+@pytest.mark.parametrize("vigencia, inicio, fim", [
+    ("2.1. O prazo de vigência da contratação será até 12 de setembro de 2026, contado da data de assinatura.", "2026-06-17", "2026-09-12"),
+    ("O contrato terá vigência até 31 de dezembro 2026, podendo ser prorrogado até o limite legal.", "2026-06-17", "2026-12-31"),
+    ("A vigência terá término previsto para o dia 30/12/2027, com início a partir de 31/12/2026.", "2026-12-31", "2027-12-30"),
+    ("O contrato vigerá pelo prazo de 12 (doze) meses, podendo ser prorrogado.", "2026-06-17", "2027-06-17"),
+    ("A vigência será de 12 (doze) meses, observado o art. 105 da Lei nº 14.133, de 1º de abril de 2021.", "2026-06-17", "2027-06-17"),
+    ("O início dos serviços será em até 05 (cinco) dias após a assinatura. O prazo de vigência do contrato será de 6 (seis) meses.", "2026-06-17", "2026-12-17"),
+    ("O prazo de vigência é de 6 (seis) meses, contados da assinatura. Validade da certidão: de 25/11/2025 a 27/08/2026. Prazo de 25/11/2025 a 27/08/2026.", "2026-06-17", "2026-12-17"),
+    ("O prazo de vigência é de 12 (doze) meses, contados da publicação no Portal Nacional de Contratações Públicas.", None, None),
+    ("O prazo de vigência da contratação é de 90 (noventa) dias a mais do prazo previsto para a execução.", None, None),
+])  # fmt: skip
+def test_formas_de_dizer_a_vigencia(vigencia, inicio, fim):
+    f = ficha(doc(CABECA, vigencia, "Lavrado em duas vias de igual teor. Pedra Clara - GO, 17 de junho de 2026."))
+    assert (f["inicio"], f["fim"]) == (inicio, fim)
+
+
+def test_prazo_sem_inicio_volta_para_a_tela_calcular():
+    f = ficha(doc(CABECA, "O prazo de vigência é de 1 (um) ano, contado da publicação do extrato."))
+    assert f["meses"] == 12 and any("preencha a data de início" in a for a in f["avisos"])
+
+
+@pytest.mark.parametrize("t, valor, aviso", [
+    ("O valor total da contratação é de R$ 35.066,35 (trinta e cinco mil, sessenta e seis reais e trinta e cinco centavos).", 35066.35, None),
+    ("O valor total da contratação é de R$ 35.066,35 (trinta e cinco mil, seiscentos e seis reais).", 35066.35, "por extenso"),
+    ("VALOR TOTAL | 34.518,30", 34518.3, None),
+    ("O valor da garantia, 5% do valor total do contrato, pelo valor de R$ 23.476,98. O valor global do contrato é de R$ 469.539,76.", 469539.76, None),
+    ("O valor mensal do contrato é de R$ 65.314,87 (sessenta e cinco mil, trezentos e quatorze reais e oitenta e sete centavos). VALOR TOTAL (12 MESES) (R$) | R$ 783.778,44", 783778.44, None),
+    ("A contratação terá o valor total a ser adquirido de R$ 34.518,30. O valor total da presente adesão perfaz R$ 696.723,14.", 34518.3, None),
+    ("A CONTRATANTE pagará à CONTRATADA R$ 6.200,00 por mês, perfazendo o valor anual de R$ 74.400,00 (setenta e quatro mil e quatrocentos reais).", 74400.0, None),
+    ("O valor total da contratação se dará em caso de êxito, equivalente a R$ 0,20 (vinte centavos) para cada R$ 1,00.", None, None),
+])  # fmt: skip
+def test_valor_total_no_meio_de_outros(t, valor, aviso):
+    f = ficha(doc(CABECA, t))
+    assert f["valor"] == valor and (aviso is None) == (not any("por extenso:" in a for a in f["avisos"]))
+
+
+def test_por_extenso():
+    from papero_licita.contrato_lido import por_extenso
+
+    assert por_extenso("um milhao, oitocentos e sete mil, seiscentos e oitenta reais e quarenta e seis centavos") == 1807680.46
+    assert por_extenso("cem mil reais") == 100000 and por_extenso("sei mil reais") is None
+
+
+def test_assinatura_eletronica_e_data_escrita():
+    fecho = "Lavrado em duas vias de igual teor. Pedra Clara - GO, 17 de junho de 2026."
+    carimbo = "Documento assinado eletronicamente por Fulana de Tal, Reitora, em 19/06/2026, às 05:21, conforme horário oficial de Brasília."
+    f = ficha(doc(CABECA, fecho, carimbo))
+    assert f["assinatura"] == "2026-06-17" and any("19/06/2026" in a for a in f["avisos"])
+    assert ficha(doc(CABECA, carimbo))["assinatura"] == "2026-06-19"
+    d = doc(CABECA)
+    d[0].assinaturas = ["2026-06-18", "2026-06-22"]
+    assert ficha(d)["assinatura"] == "2026-06-22"
+    # a data do orçamento e a do empenho não são a da assinatura
+    assert ficha(doc(CABECA, "Os preços são irreajustáveis por um ano contado da data do orçamento estimado, em 04/08/2025. Nota de empenho emitida em 20 de agosto de 2025."))["assinatura"] is None
+
+
+def test_assinatura_digital_embutida_no_pdf():
+    from papero_licita.pacote import assinaturas
+
+    sig = lambda m: b"7 0 obj\n<</Type/Sig/Contents<00>/ByteRange[0 1 2 3]/M(D:" + m + b")>>\nendobj\n"
+    assert assinaturas(b"%PDF-1.7\n" + sig(b"20260701013000Z") + sig(b"20260702090000-03'00'")) == ["2026-06-30", "2026-07-02"]
+    assert assinaturas(b"%PDF-1.7\n1 0 obj\n<</Type/Annot/M(D:20260101000000Z)>>\nendobj") == []
+
+
+def test_validade_do_produto_nao_e_vigencia():
+    f = ficha(doc(CABECA, "Produto conforme as normas vigentes - RDC nº 429, de 8 de outubro de 2020. Validade: 12 meses.", "O recurso será analisado conforme a lei vigente no prazo de 90 (noventa) dias.",
+                  "O contrato terá vigência até 31 de dezembro 2026.", "Lavrado em duas vias de igual teor. Pedra Clara - GO, 17 de junho de 2026."))  # fmt: skip
+    assert f["fim"] == "2026-12-31"
+
+
+@pytest.mark.parametrize("t, valor", [
+    ("O valor da contratação é de R$ 2.700,00 (dois mil e setecentos reais) por parcela. A importância correspondente ao valor global é de R$ 32.400,00 (trinta e dois mil e quatrocentos reais).", 32400.0),
+    ("O valor total da contratação é de R$ 196,600,00.", 196600.0),
+    ("O valor total deste contrato é de R$131.580, pago em doze vezes.", 131580.0),
+])  # fmt: skip
+def test_parcela_e_pontuacao_trocada(t, valor):
+    assert ficha(doc(CABECA, t))["valor"] == valor

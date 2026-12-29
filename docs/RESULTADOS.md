@@ -198,7 +198,18 @@ Como as datas são tratadas:
 
 **Data-base.** A lei conta o ano da data do orçamento estimado (Lei 14.133/2021, art. 25, § 7º, e art. 92, § 3º), e o PNCP só traz a da assinatura. A tela diz qual data usou e troca pela do contrato quando ela está escrita nele. Muitos contratos dizem só "data do orçamento estimado", sem a data: aí é preciso buscar no edital.
 
-**Contrato enviado em PDF.** Em 38 contratos do PNCP com texto, comparados com o cadastro do órgão, a leitura acertou o número em 30, o órgão em 32 e o valor em 32. O fim da vigência saiu igual em 15: o texto traz a data escrita, e o PNCP, em geral, a da assinatura eletrônica. São os mesmos contratos usados para ajustar as regras, então não é uma taxa de acerto. A pessoa confere cada campo, com a página ao lado, antes de salvar.
+**Contrato enviado em PDF.** Comparamos a leitura com o cadastro do PNCP em 312 contratos sorteados, de 312 órgãos, inclusive digitalizados. O cadastro também erra, então igual ao PNCP não é o mesmo que certo.
+
+| Campo | Igual ao PNCP | Diferente | Não achado |
+|---|---|---|---|
+| Valor total | 275 | 16 | 21 |
+| Data da assinatura | 218 | 75 | 19 |
+| Início da vigência | 174 | 60 | 78 |
+| Fim da vigência | 156 | 83 | 73 |
+
+Parte desses contratos serviu para corrigir as regras. Em 105 lidos antes de qualquer correção feita a partir deles, o valor saiu igual em 92, diferente em 7 e em branco em 6; o fim da vigência, igual em 51.
+
+Lemos à mão as 16 diferenças de valor que restam: em 11, o contrato traz o valor que lemos e o PNCP traz outro; em 3, o próprio contrato se contradiz; em 2, o arquivo mistura documentos. Das 83 diferenças de fim da vigência, 37 são de um dia (há órgão que conta até a véspera), 32 têm a mesma duração com outro início e 14 têm outra duração; dessas 14, em 11 o contrato diz o que lemos. Dos 73 em branco, 27 contam o prazo da publicação ou da ordem de serviço, data que não está no arquivo: a pessoa informa o início e a tela calcula o fim. Quando a data escrita e a da assinatura eletrônica diferem, usamos a escrita e avisamos. A pessoa confere cada campo, com a página ao lado, antes de salvar.
 
 **Balanço.** Em 105 editais que não serviram para escrever as regras, o programa achou exigência de índice, patrimônio ou capital em 49. A leitura foi revista à mão, sem anotação independente, então a parte que escapa não foi medida. A conta diz se o número alcança o que o trecho pede. Não confere registro, assinatura nem prazo do balanço.
 

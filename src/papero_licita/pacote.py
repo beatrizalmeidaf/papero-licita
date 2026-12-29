@@ -9,6 +9,7 @@ import io
 import re
 import zipfile
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
 
@@ -365,11 +366,28 @@ def _tipifica(doc: Documento) -> None:
     doc.tipo = doc.tipo or tipo_de(doc.nome, inicio)
 
 
+def assinaturas(dados: bytes) -> list[str]:
+    """O dia de cada assinatura digital embutida no PDF, no horário de Brasília. Não valida o certificado."""
+    dias, p = set(), 0
+    while (p := dados.find(b"/ByteRange", p)) >= 0:
+        a, b = dados.rfind(b" obj", 0, p), dados.find(b"endobj", p)
+        if m := re.search(rb"/M ?\(D:(\d{12})\d{0,2}([Z+-]?)(\d\d)?", dados[max(a, 0) : b if b > 0 else None]):
+            try:
+                d = datetime.strptime(m[1].decode(), "%Y%m%d%H%M")
+                fuso = int(m[3] or 0) * (-1 if m[2] == b"-" else 1) if m[2] else -3
+                dias.add((d - timedelta(hours=fuso + 3)).date().isoformat())
+            except (ValueError, OverflowError):
+                pass
+        p += 10
+    return sorted(dias)
+
+
 def ler(nome: str, dados: bytes) -> Documento:
     try:
         fim, dentro = Path(nome).suffix.lower(), formatos.do_zip(dados) if dados[:2] == b"PK" else ""
         if b"%PDF" in dados[:1024]:
             doc = _pdf(nome, dados)
+            doc.assinaturas = assinaturas(dados)
         elif dentro == "docx":
             doc = _docx(nome, dados)
         elif dentro == "xlsx":
