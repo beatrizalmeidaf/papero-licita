@@ -238,7 +238,8 @@ def test_visitas_deixa_os_cnpjs_prontos(painel, monkeypatch):  # noqa: F811
     (v.cfg.dados / "visitas.txt").write_text("33.000.167/0001-01  # quinta\nlixo\n11222333000181\n", encoding="utf-8")
     assert v.visitas() == ["11222333000181", "33000167000101"]
     monkeypatch.setattr(v, "ramo", lambda *a: {})
-    v.aquecer(v.visitas())
+    with v._consulta:  # a carga do índice segura esta trava por mais de uma hora: a visita não pode esperar por ela
+        v.aquecer(v.visitas())
     assert not painel.get("/api/raiox/33000167000101?rapido=1").json()["fonte"]["completando"]
 
 

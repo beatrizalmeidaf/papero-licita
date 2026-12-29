@@ -706,17 +706,18 @@ class Vigia:
         return list(dict.fromkeys(ns))[:VISITAS]
 
     def aquecer(self, ns: list[str]) -> int:
-        """Busca um CNPJ de cada vez e devolve quantos ficaram prontos. A carga do índice espera entre um e outro."""
+        """Busca um CNPJ de cada vez, como faria um visitante, e devolve quantos ficaram prontos. Não espera a carga do
+        índice nem a leitura das licitações, que podem levar mais de uma hora."""
         prontos, dia = 0, hoje()
         for n in ns:
             if self._fim.is_set():
                 break
             try:
-                with self._consulta:
-                    prontos += self.raio_x(n, dia)[0]["pncp"]
+                prontos += self.raio_x(n, dia)[0]["pncp"]
                 self.ramo(n, dia)
             except Exception:
                 log.exception("preparar CNPJ")
+            self._fim.wait(1)
         log.info("consulta: %d de %d CNPJs prontos", prontos, len(ns))
         return prontos
 
