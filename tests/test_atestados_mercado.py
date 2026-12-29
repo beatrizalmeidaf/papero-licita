@@ -49,6 +49,8 @@ def test_le_atestado():
     assert r["orgao"] == "PREFEITURA MUNICIPAL DE X" and r["objeto"] == "serviços de limpeza, asseio e conservação predial"
     assert (r["inicio"], r["fim"]) == ("2022-03-01", "2025-02-28") and quantias(r) == [(12500, "m²"), (42, "postos")] and not r["avisos"]
     assert any("CNPJ" in a for a in A.ler(t, "99888777000100")["avisos"])
+    t = "ATESTADO DE CAPACIDADE TÉCNICA\nO Município de Exemplo, CNPJ 11.222.333/0001-81, atesta que a empresa ALFA executou serviços de limpeza predial."
+    assert A.ler(t)["orgao"] == "Município de Exemplo"  # e não "ESTADO DE CAPACIDADE", tirado do título
 
 
 def test_metro_quadrado_que_o_ocr_perdeu():

@@ -153,7 +153,7 @@ _EXTENSO = re.compile(r"(\d{1,2})(?:º|o)? de (" + "|".join(_MESES) + r") de (\d
 _PERIODO = re.compile(r"(?:periodo|vigencia|execucao|inicio|prazo|desde|de) ?(?:de execucao|dos servicos|do contrato|contratual)?[ :]{0,3}(?:de |em )?" + _DATA + r"[^\d]{1,40}" + _DATA)
 _CNPJ = re.compile(r"\d{2}\.?\d{3}\.?\d{3}/\d{4}-?\d{2}")
 _OBJETO = re.compile(r"(?:objeto(?: do contrato| contratado)?|descricao dos servicos) ?[:\-] ?|(?:prestou|presta|vem prestando|executou|executa|vem executando|forneceu|fornece|vem fornecendo|realizou|realiza)(?:,? (?:a|para) (?:est[ea]|nos[a-z]*|ess[ea])(?: [a-z]+){0,2}?(?=,| [oa]?s? ?(?:servico|fornec|obra|execuc|locac|os |as |o |a )),?)?(?: satisfatoriamente| a contento|,? de forma satisfatoria)?,? ?")
-_ORGAO = re.compile(r"((?:prefeitura|municipio|secretaria|camara|tribunal|universidade|instituto|fundacao|ministerio|governo|departamento|companhia|empresa|conselho|hospital|servico|agencia|banco|fundo|consorcio|autarquia|estado)\b[^,;:\n]{3,110})")
+_ORGAO = re.compile(r"\b((?:prefeitura|municipio|secretaria|camara|tribunal|universidade|instituto|fundacao|ministerio|governo|departamento|companhia|empresa|conselho|hospital|servico|agencia|banco|fundo|consorcio|autarquia|estado)\b[^,;:\n]{3,110})")
 
 
 def _data(d: str, m: str, a: str) -> date | None:
