@@ -240,3 +240,86 @@ def test_prazo_condicional_nao_e_vigencia():
 def test_vigencia_dois_pontos_data():
     f = ficha(doc(CABECA, "Vigência: 31 de dezembro de 2026.", "Lavrado em duas vias de igual teor. Pedra Clara - GO, 17 de junho de 2026."))
     assert f["fim"] == "2026-12-31"
+
+
+FECHO = "Lavrado em duas vias de igual teor. Pedra Clara - GO, 17 de junho de 2026."
+
+
+@pytest.mark.parametrize("t, fim, conta", [
+    ("A vigência do presente contrato será determinada: até 10104t2027, considerada da data de sua assinatura.", "2027-04-10", None),
+    ("A vigência do presente contrato será determinada: até o final do exercício financeiro de 2026.", "2026-12-31", None),
+    ("O prazo de vigência está vinculado aos créditos, ou seja, até o dia 31 de dezembro do exercício financeiro correspondente.", "2026-12-31", None),
+    ("O prazo de vigência da contratação é de 02 de junciro de 2028 a 30 de abril de 2027.", "2027-04-30", None),
+    ("O presente contrato terá vigência da data de sua assinatura até 03 (três) eses, contado da data de assinatura do mesmo.", "2026-09-17", ("meses", 3)),
+    ("O prazo de vigência deste contrato é aquele fixado no termo de referência, contado a partir de sua publicação no Portal Nacional, com encerramento em 07 (sete) meses.", None, ("meses", 7)),
+    ("O prazo de vig6ncia da contratação será de 48 (quarenta e oito) meses, contados da data de publicagdo deste termo.", None, ("meses", 48)),
+    ("O prazo de vigência começará a fluir do dia útil seguinte ao do recebimento da autorização de fornecimento, com duração de 180 (cento e oitenta) dias corridos.", None, ("dias", 180)),
+    ("2.1. OO p prraazzoo d dee v viiggêênncciiaa d deessttee C Coonnttrraattoo é é o o d doo t teerrmmoo,, c coomm i inníícciioo n naa a assssiinnaattuurraa e encerramento em 24 d dee Março de 2027.", "2027-03-24", None),
+])  # fmt: skip
+def test_prazo_escrito_de_outro_jeito(t, fim, conta):
+    f = ficha(doc(CABECA, t, FECHO))
+    assert f["fim"] == fim
+    assert conta is None or f[conta[0]] == conta[1]
+
+
+@pytest.mark.parametrize("t, aviso", [
+    ("O prazo de vigência deste contrato é da data de sua assinatura até noventa dias após o recebimento definitivo do objeto.", "90 dias depois do recebimento definitivo"),
+    ("O prazo de vigência do contrato será fixado em 60 (sessenta) dias após o término do prazo de execução.", "60 dias"),
+    ("O prazo de vigência estende-se da data de sua assinatura até o cumprimento integral das obrigações, com recebimento definitivo no prazo de até 90 (noventa) dias.", "até a conclusão do objeto"),
+    ("O prazo de vigência deste instrumento é o prazo que for previsto no termo de referência.", "manda ver no termo de referência"),
+    ("O prazo de vigência da contratação estará limitado à disponibilidade dos créditos orçamentários.", "créditos orçamentários"),
+    ("O presente contrato terá vigência da data de sua assinatura até dia 31/12/2025.", "erro do próprio contrato"),
+])  # fmt: skip
+def test_sem_data_de_fim_diz_o_motivo(t, aviso):
+    f = ficha(doc(CABECA, t, FECHO))
+    assert f["fim"] is None and any(aviso in a for a in f["avisos"]), f["avisos"]
+
+
+def test_prazo_da_apolice_nao_e_do_contrato():
+    f = ficha(doc(CABECA, "A apólice deverá ter validade durante a vigência do contrato e por 30 (trinta) dias após o término da vigência contratual.", FECHO))
+    assert f["fim"] is None and not any("30 dias" in a for a in f["avisos"])
+
+
+@pytest.mark.parametrize("t, valor", [
+    (["Tomografia de abdome total | R$ 551,25", "O valor estimado da presente contratação é de R$ 120.000,00 (cento e vinte mil reais), para fins de empenho."], 120000.0),
+    (["Fica estabelecido o pagamento total de R$ 80.000,00 (oitenta mil reais) após o serviço.", "O valor global mencionado engloba os custos: cachê | R$ 4.800,00"], 80000.0),
+    (["Veículo 145cv | 1,00 unid | R$ 500.800,00", "Total Lote 1 | x1 | R$ 500.800,00"], 500800.0),
+    (["Lavagem e pintura das paredes | Materiais: R$ 48.300,00 | R$ 69.000,00 | Mão de obra: R$ 20.700,00"], 69000.0),
+    (["Caminhão de sucção | 3.299,6666 | 49.494,9990", "pelo valor de R$ 3.299,6666 por diária"], 49495.0),
+    (["Total: R$ 4.500,00", "Importa o presente contrato no valor global de R$ 22.5oo,oo"], 22500.0),
+])  # fmt: skip
+def test_valor_confirmado_por_duas_pistas(t, valor):
+    assert ficha(doc(CABECA, *t))["valor"] == valor
+
+
+def test_valor_sem_confirmacao_fica_em_branco():
+    # dois lotes diferentes, e material + mão de obra que não fecham com nada escrito
+    assert ficha(doc(CABECA, "Total Lote 1 | R$ 5.000,00", "Total Lote 2 | R$ 7.000,00"))["valor"] is None
+    assert ficha(doc(CABECA, "Materiais: R$ 48.300,00 | R$ 70.000,00 | Mão de obra: R$ 20.700,00"))["valor"] is None
+
+
+def test_letra_dobrada_nao_mexe_em_numero():
+    from papero_licita.contrato_lido import _desdobra
+
+    assert _desdobra("O p prraazzoo d doo c coonnttrraattoo lote 1 1.500,00 e 11 22") == "O prazo do contrato lote 1 1.500,00 e 11 22"
+    assert _desdobra("O valor passa a 1.100,00") == "O valor passa a 1.100,00"
+
+
+@pytest.mark.parametrize("t, valor", [
+    ("O valor total do contrato é estimado em R$ 192.000,000 (cento e noventa e dois mil reais).", 192000.0),
+    ("A contratante pagará a contratada o valor de R$ 253.000,00 (duzentos e cinquenta e três mil reais). O valor total do contrato deverá ser pago da seguinte forma: 50% após a assinatura do contrato que corresponde a R$ 126.500,00 (cento e vinte e seis mil e quinhentos reais) e 50% depois.", 253000.0),
+    ("A contratante pagará o valor mensal de R$ 11.200,00 (onze mil e duzentos reais), totalizando o valor de R$ 134.400,00 (cento e trinta e quatro mil e quatrocentos reais).", 134400.0),
+    ("O serviço será realizado no valor global de R$ 415.433'76 (quatrocentos e quinze mil, quatrocentos e trinta e três reais e setenta e seis centavos).", 415433.76),
+    ("O valor total da contratação é de R$ 96898.05.", 96898.05),
+])  # fmt: skip
+def test_valor_da_amostra_nova(t, valor):
+    assert ficha(doc(CABECA, t))["valor"] == valor
+
+
+def test_prazo_de_execucao_nao_vira_vigencia():
+    f = ficha(doc(CABECA, "A vigência do presente contrato será a partir da assinatura, devendo a contratada obedecer ao prazo definido. O prazo de execução do contrato é de 240 (duzentos e quarenta) dias corridos.", FECHO))
+    assert f["fim"] is None
+
+
+def test_prazo_do_contrato_sem_a_palavra_vigencia():
+    assert ficha(doc(CABECA, "5.1. O prazo do presente contrato será de 12 (doze) meses, podendo ser prorrogado.", FECHO))["fim"] == "2027-06-17"

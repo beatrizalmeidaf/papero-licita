@@ -6,6 +6,7 @@ pagamento) quando todos os trechos do assunto dizem o mesmo; se divergem, a pess
 from __future__ import annotations
 
 import re
+from collections import Counter
 from datetime import date, timedelta
 
 from .modelo import Clausula, Documento, dobrar
@@ -114,7 +115,7 @@ _ORG = re.compile(r"\b(?P<v>(?:municipio|prefeitura|camara|secretaria|fundo|fund
 _OBJ = re.compile(r"(?:(?:constitui|e)(?:-se)? )?(?:o )?objeto (?:d(?:o|a|este|esta) )?(?:presente )?(?:contrat\w+|instrumento|termo|licitacao|ajuste)?(?: (?:contratual|de contrato))?[^.;:]{0,25}?(?: e(?:,)? | sera | consiste (?:em|n[ao]) |: ?| compreende )(?:(?:a|o|as|os) )?(?P<v>[^;]{25,1500}?)(?=\.(?: |$)|;|, (?:conforme|nos termos|de acordo|nas condicoes|que sera)|,? (?:conforme|nas condicoes) (?:o |as |a |os )?(?:especific|condic|edital|termo|anexo|descri))")
 _OBJ2 = re.compile(r"(?:tem (?:por|como) objeto|constitui(?:-se)?(?: como)? objeto d\w+ (?:presente |deste |desta )?(?:contrat\w+|licitacao|instrumento)|clausula primeira ?[-–—:.]* ?d?o? ?objeto(?: ?:|(?: da contratacao)? ?1\.1\.?[ -]*)) ?(?:(?:a|o|as|os) )?(?P<v>(?!(?:[\d.: -]|(?:o|a|e) |constitui(?:-se)? )*(?:objeto|presente|constitui|tem))[^;]{25,1500}?)(?=\.(?: |$)|;|:|, (?:conforme|nos termos|de acordo|nas condicoes))")
 _FAZ = re.compile(r"\b(?:contrata(?:cao|r)|credencia|prest|fornec|aquisi|execu|loca[cç]|servic|registro|constru|reform|elabora|manuten|conce|permiss|implant|desenvolv|obra)")
-_NUM = r"(?:\d{1,3}(?:[.,]\d{3})*, ?\d\d(?:0{1,2})?(?![.,]?\d)|\d{1,3}(?:\.\d{3})+(?![.,]?\d))"  # "28.500,0000" e "696.723, 14" também saem de contratos
+_NUM = r"(?:\d{1,3}(?:[.,]\d{3})*, ?\d\d(?:0{1,2})?(?![.,]?\d)|\d{1,3}(?:\.\d{3})+(?![.,]?\d)|\d{3,9}\.\d\d(?![.,]?\d))"  # "28.500,0000" e "696.723, 14" também saem de contratos
 _RS = r"(?:r ?\$|\brs)[ :|.]{0,3}"
 _VALOR = re.compile(r"(?P<q>valor|preco|importancia|quantia|total|pagamento(?= total))(?P<meio>[^;]{0,170}?|[^;]{0,25}; ?)(?:" + _RS + r"|(?<=total|lobal)[ :|]{1,4})(?P<v>" + _NUM + ")")
 _SOLTO = re.compile(_RS + r"(?P<v>" + _NUM + ")")
@@ -126,7 +127,17 @@ _EXTENSO = {"seis": 6, "doze": 12, "dezoito": 18, "vinte e quatro": 24, "trinta"
 _DURA = re.compile(r"(?:vigencia|vigorara|vigera|vigente (?:por|pelo|durante|ate)|validade d\w+ (?:presente )?(?:contrato|termo|instrumento|avenca)|(?:contrato|termo|instrumento) tera validade|prazo (?:contratual|de duracao)|contrato tera duracao)(?:(?!vigencia)[^;]){0,150}?\b(?P<n>\d\.\d{3}|\d{1,4}|" + "|".join(sorted(_EXTENSO, key=len, reverse=True)) + r") ?(?:\([^)]{0,45}?(?:\)|(?=meses|dias|anos?)) ?)?(?P<u>meses|mes|anos?|dias)\b")
 _NAO_DURA = re.compile(r"garantia|proposta|prorrog(?!acao)|ate o limite|(?:igual|superior|inferior|maior|menor)(?: ou (?:igual|superior|inferior))? a\b|(?<!equivalente ao prazo de )entrega|periodo adicional|apolice|seguro|fianca|acrescid|antecedencia|inicio d[oa]s? (?:servic|obra|execuc)|implantacao|disponibiliz|atraso|reajust\w* |interregno|recebimento|pagamento|carencia|ata de registro|termo de responsabilidade")
 _DEPOIS = re.compile(r"[^;.]{0,45}?\b(?:a mais|alem do|(?:apos|a partir d)[ao]? ?(?:o |a )?(?:termino|encerramento|fim|conclusao))")
-_CONTA = re.compile(r"[^;]{0,110}?\b(?P<o>assinatura(?! do termo de receb)|autorizacao (?:de|para)(?: o)? (?:inicio|fornecimento)|recebimento definitivo|nota de empenho|ordem de (?:inicio|servicos?|execucao|fornecimento)|publicacao|divulgacao|portal nacional)\b")
+_CONTA = re.compile(r"[^;]{0,160}?\b(?P<o>assinatura(?! do termo de receb)|autorizacao (?:de|para)(?: o)? (?:inicio|fornecimento)|recebimento definitivo|nota de empenho|ordem de (?:inicio|servicos?|execucao|fornecimento)|publica\w{3,4}|divulgacao|portal nacional)\b")
+# o que só se procura quando as regras acima não acham o prazo
+_PRAZO = r"(?<!durante a )(?<!toda a )(?:prazo de vigencia|vigencia|vigorara|vigera)"
+_DURA2 = re.compile(r"(?:" + _PRAZO + r"|\bprazo d\w+ (?:presente )?(?:termo de )?contrato(?= (?:e|sera) de))(?:(?!vigencia|garantia|proposta|prorrogad|cumprimento|definitiv|execucao)[^;]){0,280}?\b(?:encerramento em|com duracao de|ate|e de|sera de|seri de) (?P<n>\d{1,4}) ?(?:\([^)]{0,45}\) ?|\([^;.]{0,28}?)?(?P<u>meses|eses|mes|anos?|dias)\b(?! (?:uteis )?(?:apos|depois|antes|de antecedencia))")
+_ATE_RUIM = re.compile(_PRAZO + r"[^;]{0,120}?\bate (?:o dia |dia )?(\d\d)[/1tli.](\d\d)[/1tli.](20\d\d)\b")
+_ATE_A = re.compile(_PRAZO + r"[^;]{0,80}?\bde \d{1,2} de [a-z]{3,10} de \d{4} a " + _DIA)
+_EXERCICIO = re.compile(_PRAZO + r"(?:(?!prorrog|subsequente)[^;]){0,240}?\b(?:(?:final|fim|termino|encerramento) do |31 de dezembro do )(?:presente |corrente |respectivo |mesmo )?(?:exercicio|ano)(?: (?:financeiro|orcamentario|civil))?(?: de (20\d\d))?")
+_APOS = re.compile(_PRAZO + r"(?:(?!prorrog|garantia|apolice| e por )[^;]){0,240}?\b(?P<n>\d{1,3}|trigesimo|[a-z]{4,9}(?: e [a-z]{4,6})?) (?:\([^)]{0,40}\) )?dias? (?:corridos |uteis )?(?:apos|depois d|subsequente)(?:(?!\. )[^;]){0,40}?\b(?P<o>recebimento definitivo|recebimento|termino|encerramento|conclusao|ultimo dia|realizacao|apresentacao|evento|show)")
+_EVENTO = re.compile(_PRAZO + r"(?:(?!prorrog|garantia d|apolice|durante)[^;.]){0,170}?\b(?:ate|apos|adstrita|vinculad[ao]) ?(?:a|ao|o|as)? (?:dia d[ao] )?(?:efetiv[ao] |integral |total )?(?:cumprimento|conclusao|finalizacao|execucao|termino d\w+|entrega|apresentacao|realizacao|recebimento)")
+_NO_TR = re.compile(r"\bprazo de vigencia(?:(?!prorrog)[^;]){0,200}?\b(?:fixado|previsto|estabelecido|definido|constante)s? n[oa]s? (?:\w+ )?(?P<o>termo de referencia|projeto basico|edital)")
+_CREDITO = re.compile(_PRAZO + r"(?:(?!prorrog)[^;.]){0,120}?\b(?:limitad|vinculad|adstrit)\w+ (?:\w+ ){1,4}(?:respectivos )?creditos orcamentarios")
 _LOCAL = re.compile(r"(?:(?P<uf>\b[a-z]{3,} ?[-/(,.] ?(?!em|n[oa]|d[eoa]|a[os]|os|um|ou|la)[a-z]{2}\b\)?)|[a-z]{4,}),? ?[-–,.]? ?(?:[ec]m |aos |data ?:? ?)?" + _DIA)
 _OUTRA = re.compile(r"\blei|decreto|portaria|instrucao|resolucao|normativa|conjunta|abertura|processo|\bata\b|vigencia|vigorara|diario oficial|publicad|feira|contar|contados|\bate\b|\bde$|orcamento|estimad|proposta|homologa|empenho|emitid|emissao|\bdia\b|termino|inicio|expira|ratificad|gerado|impresso|validade|\bdata [a-z]{4,}|apresentacao|pagina|hora")
 _ELETRONICA = re.compile(r"(?:assinad[oa]s? ?(?:por\b|digitalmente|eletronicamente|de forma digital|como|em\b|:)|assinatura (?:avancada|qualificada|simples|eletronica|digital)|hora da assinatura|digitally signed by)(?:(?!apresentacao|evento|vigencia|publicad)[^;]){0,260}?" + _DIA + r"(?=[ ,.-]{0,3}(?:as |a )?\d{1,2}[:h]\d\d)")
@@ -162,7 +173,7 @@ def por_extenso(t: str) -> float | None:
 
 def _confere_extenso(t: str, fim: int, n: float) -> bool | None:
     """O valor escrito entre parênteses logo depois do número diz o mesmo? None quando não há ou não deu para ler."""
-    m = re.match(r"[ ,-]{0,3}\(([^)]{6,220})\)", t[fim : fim + 230])
+    m = re.match(r"[ ,-]{0,3}[({]([^)}]{6,220})[)}]", t[fim : fim + 230])
     v = por_extenso(m[1]) if m else None
     return None if v is None else abs(v - n) < 0.005
 
@@ -174,13 +185,97 @@ def _data_de(g: tuple) -> date | None:
         return None
 
 
+def _desdobra(y: str) -> str:
+    """Negrito feito com o texto desenhado duas vezes sai do PDF como "p prraazzoo d dee v viiggeenncciiaa"."""
+    if not re.search(r"(?:([^\W\d_])\1){5}|(?:([^\W\d_])\2\2){4}", y):
+        return y
+    # três vezes primeiro, depois duas; número fica como está: "1 1.500,00" não pode virar 11.500
+    for n in (3, 2):
+        y = re.sub(r"(?<![^ ])" + r"([^\W\d_]) " + r"\1 " * (n - 2) + r"(?=\1(?:([^\d ])" + r"\2" * (n - 1) + r")*(?: |$))", lambda m, n=n: m[1] * (n - 1), y)
+        y = " ".join(p[::n] if len(p) % n == 0 and all(p[k::n] == p[::n] for k in range(n)) and not re.search(r"\d", p) else p for p in y.split(" "))
+    return y
+
+
+def _limpa(z: str) -> str:
+    """Trocas de letra comuns em página digitalizada, sem mudar o tamanho do texto."""
+    z = re.sub(r"\bvig\wncia", "vigencia", z)
+    z = re.sub(r"(r\$ ?\d{1,3}(?:\.\d{3})+)['’´](?=\d\d\b)", r"\1,", z)
+    return re.sub(r"(?<=r\$)( ?\d[\d.]*[\do]*,[\do]{2})(?!\w)", lambda m: m[0].replace("o", "0"), z)
+
+
+def _numero(v: str) -> float:
+    v = v.replace(" ", "")
+    if re.fullmatch(r"\d+\.\d\d", v):  # "96898.05"
+        return float(v)
+    # "192.000,000" tem ponto de milhar e vírgula de centavos: são 192 mil, não 192 milhões
+    virgula = v.count(",") > 1 or re.search(r",\d\d(?:00)?$", v) or re.search(r"\.\d{3},\d{3}$", v)
+    inteiro, _, centavos = v.rpartition(",") if virgula else (v, "", "0")
+    return float(re.sub(r"[.,]", "", inteiro) + "." + centavos)
+
+
+def _valor_dificil(t: str, notas: list) -> tuple[float, int] | None:
+    """O total quando nenhuma frase o afirma com clareza, só se duas coisas no contrato apontam para o mesmo número."""
+    soltos = [(_numero(m["v"]), m.start()) for m in _SOLTO.finditer(t) if not re.search(r"multa|garantia|limite|receita|capital|dispensa|empenho", t[max(0, m.start() - 120) : m.start()])]
+    maior = max(soltos)[0] if soltos else 0
+    # dito como valor do contrato e confirmado: por extenso, repetido, ou o maior do arquivo e também na tabela
+    vezes = Counter(n[2] for n in notas if n[0] >= 2)
+    for n in sorted((n for n in notas if n[0] >= 2), key=lambda n: -n[2]):
+        escrito = f"{n[2]:,.2f}".translate(str.maketrans(",.", ".,"))
+        if n[4] and n[2] >= maior or vezes[n[2]] > 1 or n[2] >= maior and t.count(escrito) > 1:
+            return n[2], n[3]
+    # lote único: o total do lote é o do contrato
+    lotes = [(_numero(m["v"]), m.start()) for m in re.finditer(r"total (?:do |geral do )?lote ?\d*[ |x\d]{0,12}" + _RS + r"(?P<v>" + _NUM + ")", t)]
+    if lotes and len({v for v, _ in lotes}) == 1 and lotes[0][0] >= maior:
+        return lotes[0]
+    # material + mão de obra = um valor que também está escrito
+    mat = [_numero(m["v"]) for m in re.finditer(r"materia\w+ ?:? ?" + _RS + r"(?P<v>" + _NUM + ")", t)]
+    mao = [_numero(m["v"]) for m in re.finditer(r"mao de obra ?:? ?" + _RS + r"(?P<v>" + _NUM + ")", t)]
+    if len(mat) == len(mao) == 1:
+        return next(((v, p) for v, p in soltos if abs(v - mat[0] - mao[0]) < 0.01 and v >= maior), None)
+    # tabela de um item só, "3.299,6666 | 49.494,9990": o total é um número inteiro de vezes o preço que o texto repete
+    real = lambda y: float(y.replace(".", "").replace(",", "."))
+    pares = {(m[1], m[2]): m.start(2) for m in re.finditer(r"(?<![\d.,])(\d[\d.]*,\d{2,4}) ?\| ?(?:" + _RS + r")?(\d[\d.]*,\d{2,4})(?!\d)", t)}
+    if len(pares) == 1:
+        (a, b), p = next(iter(pares.items()))
+        k = round(real(b) / real(a)) if real(a) else 0
+        if k >= 2 and abs(real(b) - k * real(a)) < 0.005 and real(b) >= maior and t.count(a) > 1:
+            return round(real(b), 2), p
+    return None
+
+
+def _sem_prazo(t: str, ass: date | None) -> tuple[date | None, int, str | None]:
+    """Quando não há data nem duração clara: a data que ainda dá para tirar, ou o motivo de não haver."""
+    vale = lambda d: d and (not ass or 1 <= (d - ass).days <= 3700)
+    for r, aviso in ((_ATE_RUIM, "a data do fim está mal digitalizada"), (_ATE_A, "a data de início escrita na cláusula de vigência não bate ou está ilegível")):
+        for m in r.finditer(t):
+            if vale(d := _data_de((*m.groups(), None, None, None)[:6])):
+                return d, m.start(), f"{aviso}: lemos o fim como {d:%d/%m/%Y}, confira"
+    if (m := _EXERCICIO.search(t)) and (ano := int(m[1]) if m[1] else ass and ass.year) and vale(d := date(ano, 12, 31)):
+        return d, m.start(), f"o contrato vale até o fim do exercício: usamos {d:%d/%m/%Y}, confira"
+    for m in _ATE.finditer(t):
+        if ass and (d := _data_de(m.groups()[:6]) or _data_de(m.groups()[6:])) and d <= ass:
+            return None, 0, f"o contrato diz que vale até {d:%d/%m/%Y}, mas foi assinado em {ass:%d/%m/%Y}: parece erro do próprio contrato, informe o fim certo"
+    if m := _APOS.search(t):
+        n = 30 if m["n"] == "trigesimo" else int(m["n"]) if m["n"].isdigit() else por_extenso(m["n"] + " reais")
+        if n:
+            o = {"realizacao": "conclusão", "apresentacao": "conclusão", "evento": "término", "show": "término"}.get(m["o"], m["o"]).replace("termino", "término").replace("conclusao", "conclusão").replace("ultimo", "último")
+            return None, 0, f"o contrato vale até {int(n)} dias depois do {o} do objeto ou da execução: calcule o fim por essa data".replace("do conclusão", "da conclusão").replace("dia do objeto ou da execução", "dia do evento")
+    if m := _NO_TR.search(t):
+        return None, 0, f"o contrato não traz o prazo de vigência, manda ver no {m['o'].replace('referencia', 'referência').replace('basico', 'básico')}: informe o fim"
+    if _EVENTO.search(t):
+        return None, 0, "o contrato vale até a conclusão do objeto e não traz a data: informe o fim"
+    if _CREDITO.search(t):
+        return None, 0, "o contrato só diz que a vigência acompanha os créditos orçamentários, em geral até 31/12: confirme com o órgão e informe o fim"
+    return None, 0, None
+
+
 def ficha(docs: list[Documento]) -> dict:
     """Rascunho do cadastro de um contrato que não está no PNCP: a pessoa confere cada campo. `onde` diz a página de cada um."""
     cs = [c for d in docs if not d.igual_a and not d.erro for c in d.clausulas if len(c.texto) > 1]
     x, onde_, t = "", [], ""
     for c in cs:  # o texto corrido, com a posição de cada cláusula: a frase costuma quebrar entre elas
-        y = " ".join(c.texto.split())
-        z = dobrar(y)
+        y = _desdobra(" ".join(c.texto.split()))
+        z = _limpa(dobrar(y))
         onde_.append((len(x), c))
         x, t = x + (y if len(y) == len(z) else z) + " ", t + z + " "
     pagina = lambda p: next((c.pagina for a, c in reversed(onde_) if a <= p), None)
@@ -211,10 +306,7 @@ def ficha(docs: list[Documento]) -> dict:
         poe("objeto", x[slice(*m.span("v"))].strip(" :-–")[:500], m.start())
     notas, avisos = [], []
 
-    def numero_(m) -> float:
-        v = re.sub(r" ", "", m["v"])
-        inteiro, _, centavos = v.rpartition(",") if re.search(r",\d\d(?:0{1,2})?$", v) and not re.search(r",\d{3}$", v) or v.count(",") > 1 else (v, "", "0")
-        return float(re.sub(r"[.,]", "", inteiro) + "." + centavos)
+    numero_ = lambda m: _numero(m["v"])
 
     # depois do contrato costuma vir a página do diário oficial, com o valor de outros contratos
     corte = next((m.start() for m in re.finditer(r"\bextrato (?:d[oe] )?(?:contrat|publica|instrument|termo)", t) if len(re.findall(r"\bclausula", t[: m.start()])) >= 5 and m.start() > 0.3 * len(t)), len(t))
@@ -224,7 +316,9 @@ def ficha(docs: list[Documento]) -> dict:
         p = m.start() if meio.endswith(m["meio"]) else m.end("meio") - len(meio) - 5
         antes, n = t[max(0, p - 60) : p], numero_(m)
         nota = 3 * bool(re.search(r"\b(?:total|global)", meio[:60]) or re.search(r"totaliz\w+ (?:um|o) $", antes)) + 2 * bool(re.search(r"contrat", meio) or re.search(r"contrat\w+,? (?:(?:tera|tem|sera|e|perfaz|importa)\b[^.;|]{0,12}|(?:o|a) ?)$", antes)) + bool(re.search(r"\b(?:e|sera|perfaz\w*|importa\w*|corresponde)\b", meio)) + 2 * bool(re.search(r"\banual\b", meio[:40]))
-        nota -= 3 * bool(re.search(r"unitari|mensal|\bitem\b|lote|multa|garantia|limite(?! maxim)|ate o valor|hora|inferior|superior|empenho|fianca|caucao|seguro|acrescim|credito|parcelas", meio + ("" if re.match(r" (?:total|global)\b", meio) else antes)) or re.search(r"garantia|fianca|caucao|\d ?%", t[max(0, p - 110) : p])) + 2 * bool(re.search(r"estimad|adesao|\bata\b|economia|investimento", meio[:80]))
+        nota -= 3 * bool(re.search(r"unitari|mensal|\bitem\b|lote|multa|garantia|limite(?! maxim)|ate o valor|hora|inferior|superior|empenho|fianca|caucao|seguro|acrescim|credito|parcelas", meio + ("" if re.match(r" (?:total(?:iz\w+)?|global)\b", meio) else antes)) or re.search(r"garantia|fianca|caucao|\d ?%", t[max(0, p - 110) : p])) + 2 * bool(re.search(r"estimad|adesao|\bata\b|economia|investimento", meio[:80]))
+        # "o valor total será pago assim: 50% na assinatura, que corresponde a R$ 126.500,00" é parcela
+        nota -= 6 * bool(re.search(r"\d ?% [^;]{0,90}\b(?:corresponde\w*|equivale\w*|ou seja|no valor)\b", meio))
         nota -= (m["q"] == "total" and meio == m["meio"].join((" total", ""))) + 3 * bool(re.match(r"[^;]{0,12}\blote \d", t[m.end() : m.end() + 24]))
         nota += (2 if re.match(r" (?:total |global )?d\w+ (?:presente )?(?:termo de )?(?:contrat|avenca)", meio) else 0) + bool(re.fullmatch(r"(?: total| global)+(?: geral)?(?: do contrato| contratado)? ?[:|]? ?", meio))
         if m.start() > corte and any(x[0] >= 3 for x in notas):
@@ -250,10 +344,18 @@ def ficha(docs: list[Documento]) -> dict:
         vezes = lambda n: round(n[2] / melhor[2])
         totais = [n for n in notas if n[4] and 2 <= vezes(n) <= 120 and abs(n[2] - vezes(n) * melhor[2]) < 0.01 * vezes(n) and re.search(r"\b(?:total|global|anual|totaliz\w+)\b", t[max(0, n[3] - 25) : n[3] + 130])]
         melhor = max(totais, key=lambda n: n[2], default=melhor)
+    # "abdome total | R$ 551,25" não passa na frente do valor da contratação escrito também por extenso
+    if melhor and melhor[4] is not True and 0 < melhor[0] < 5 and (ditos := [n for n in notas if n[0] >= 2 and n[4] and n[2] > melhor[2]]):
+        melhor = max(ditos, key=lambda n: n[2])
     if melhor and melhor[4] is not True and 0 < melhor[0] < 5 and any(numero_(m) > melhor[2] for m in _SOLTO.finditer(t) if not re.search(r"multa|garantia|limite|receita|capital|dispensa|estimad|credito|empenho", t[max(0, m.start() - 120) : m.start()])):
         melhor = None  # há valor maior no arquivo e nada confirma este: melhor deixar em branco
+    if not melhor and (v := _valor_dificil(t[:corte], notas)):
+        melhor = (0, 0, *v, None)
+        avisos.append("o contrato não diz com todas as letras qual é o valor total: confira o que lemos")
     if melhor:
         poe("valor", melhor[2], melhor[3])
+        if any(_numero(m["v"]) == melhor[2] and re.search(r"\bmensal\b[^.;\d]{0,30}$", t[max(0, m.start() - 60) : m.start()]) for m in _SOLTO.finditer(t)):
+            avisos.append("esse mesmo valor aparece no contrato como mensal: confira se é o total")
         if melhor[4] is False:
             avisos.append("no contrato, o valor em número é diferente do valor por extenso: confira qual vale")
         # duas cláusulas afirmam o total do contrato e não batem
@@ -322,6 +424,7 @@ def ficha(docs: list[Documento]) -> dict:
     if not out["fim"]:
         ate = next(((m, d) for m in _ATE.finditer(t) if (d := _data_de(m.groups()[:6]) or _data_de(m.groups()[6:])) and (not ass or 1 <= (d - ass).days <= 3700)), None)
         duras = certas or [m for m in duras if m["u"] != "dias" or dias_de(m) >= 30]
+        duras = duras or [m for m in _DURA2.finditer(t) if m["u"] != "dias" or int(m["n"]) >= 15][:1]
         if depois and not certas:
             avisos.append(f"o contrato vale por {depois['n']} {depois['u']} além do prazo de execução: calcule o fim da vigência pela data em que a execução termina")
         elif ate and (not certas or ate[0].start() <= certas[0].start() + 200):
@@ -335,16 +438,16 @@ def ficha(docs: list[Documento]) -> dict:
             n = int(_EXTENSO.get(m["n"], m["n"].replace(".", "")))
             mes = m["u"] != "dias"
             n_ = n * (12 if m["u"].startswith("ano") else 1)
-            tempo = f"{n} {'mês' if m['u'] == 'mes' else m['u']} de vigência"
+            tempo = f"{n} { {'mes': 'mês', 'eses': 'meses'}.get(m['u'], m['u'])} de vigência"
             out["meses" if mes else "dias"] = n_
             # "12 meses, contados de 27 de junho de 2025"
             d = re.match(r"(?:(?!\blei\b|decreto|\bart|\. )[^;]){0,60}?(?:d[eo]|desde|em)(?: o)?(?: dia)? " + _DIA, t[m.end() : m.end() + 110])
             # "contados da ordem de serviço" ou "da publicação": a assinatura não serve de início
-            de = _CONTA.match(t[m.end() : m.end() + 150])
-            antes = re.search(r"publicacao|ordem de (?:inicio|servicos?)", t[m.start() : m.start("n")])  # "contado da publicação, com encerramento em 7 meses"
+            de = _CONTA.match(t[m.end() : m.end() + 200])
+            antes = re.search(r"publicacao|ordem de (?:inicio|servicos?)|autorizacao de fornecimento", t[m.start() : m.start("n")])  # "contado da publicação, com encerramento em 7 meses"
             de = antes[0] if antes else de["o"] if de and not re.search(r"\. (?!\d)", de[0]) else "assinatura"
             if not d and de != "assinatura":
-                qual = {"divulgacao": "publicação", "portal nacional": "publicação"}.get(de) or de.replace("inicio", "início").replace("servico", "serviço").replace("execucao", "execução").replace("publicacao", "publicação").replace("autorizacao", "autorização")
+                qual = {"divulgacao": "publicação", "portal nacional": "publicação"}.get(de) or re.sub(r"^publica\w+", "publicação", de).replace("inicio", "início").replace("servico", "serviço").replace("execucao", "execução").replace("publicacao", "publicação").replace("autorizacao", "autorização")
                 avisos.append(f"o contrato diz {tempo}, contados da {qual}: preencha a data de início que calculamos o fim")
             elif a := (d and _data_de(d.groups())) or ass:
                 poe("inicio", a, m.start())
@@ -356,6 +459,16 @@ def ficha(docs: list[Documento]) -> dict:
                     avisos.append(f"o contrato diz {tempo}; contamos da data da assinatura, confira se é de outra. Há órgão que encerra um dia antes")
             else:
                 avisos.append(f"o contrato diz {tempo}, mas a data de início não foi localizada: preencha o início que calculamos o fim")
+            if "limitad" in m[0]:
+                avisos.append("esse prazo é o máximo: o contrato pode acabar antes, se o objeto for concluído")
+        else:
+            d, p, motivo = _sem_prazo(t, ass)
+            if d:
+                poe("fim", d, p)
+                if ass:
+                    poe("inicio", ass, p)
+            if motivo:
+                avisos.append(motivo)
     if re.search(r"termo aditivo|apostilamento|rerratificacao|re-?ratificacao", t[:350]):
         avisos.append("o arquivo parece ser um aditivo ou apostilamento; para cadastrar, envie o contrato original")
     if len(re.findall(r"\bcontratad[ao] ?:", t)) >= 3 and len(re.findall(r"\bobjeto ?:", t)) >= 3:
