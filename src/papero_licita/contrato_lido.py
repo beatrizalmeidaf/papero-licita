@@ -121,10 +121,10 @@ _SOLTO = re.compile(_RS + r"(?P<v>" + _NUM + ")")
 _DIA = r"(?:(\d{1,2})(?:º|o|°)? ?[/.-] ?(\d{1,2}) ?[/.-] ?(\d{4})|(\d{1,2})(?:º|o|°)?(?: de)? (" + "|".join(_MES) + r")(?: de| do ano de)? (\d{4}))"
 _VIG = r"(?:vigencia|vigorara|vigorar|vigera|vigente (?:por|pelo|durante|ate)|validade|duracao d\w+ (?:presente )?contrato|prazo contratual|prazo d\w+ (?:presente )?contrato)"
 _DE_ATE = re.compile(r"(?:" + _VIG + r"|(?P<prazo>prazo))[^;]{0,220}?" + _DIA + r"(?P<entre>[^\d;]{1,60}?)" + _DIA)
-_ATE = re.compile(_VIG + r"(?:(?!prorrog\w*[^.;]{0,20} ate|garantia|proposta)[^;]){0,200}?\b(?:ate|termino (?:previsto )?(?:em|para|no)|encerra\w*(?:-se)? em|final em)(?: (?:o|a|dia|data|de)){0,3} " + _DIA)
+_ATE = re.compile(_VIG + r"(?:(?!prorrog\w*[^.;]{0,20} ate|garantia|proposta)[^;]){0,200}?\b(?:ate|termino (?:previsto )?(?:em|para|no)|encerra\w*(?:-se)? em|final em)(?: (?:o|a|dia|data|de)){0,3} " + _DIA + r"|\bvigencia ?: ?" + _DIA + r"(?! ?(?:a|ate|-|–)\b)")
 _EXTENSO = {"seis": 6, "doze": 12, "dezoito": 18, "vinte e quatro": 24, "trinta": 30, "trinta e seis": 36, "quarenta e oito": 48, "sessenta": 60}
 _DURA = re.compile(r"(?:vigencia|vigorara|vigera|vigente (?:por|pelo|durante|ate)|validade d\w+ (?:presente )?(?:contrato|termo|instrumento|avenca)|(?:contrato|termo|instrumento) tera validade|prazo (?:contratual|de duracao)|contrato tera duracao)(?:(?!vigencia)[^;]){0,150}?\b(?P<n>\d\.\d{3}|\d{1,4}|" + "|".join(sorted(_EXTENSO, key=len, reverse=True)) + r") ?(?:\([^)]{0,45}?(?:\)|(?=meses|dias|anos?)) ?)?(?P<u>meses|mes|anos?|dias)\b")
-_NAO_DURA = re.compile(r"garantia|proposta|prorrog(?!acao)|ate o limite|entrega|periodo adicional|apolice|seguro|fianca|acrescid|antecedencia|inicio d[oa]s? (?:servic|obra|execuc)|implantacao|disponibiliz|atraso|reajust\w* |interregno|recebimento|pagamento|carencia|ata de registro|termo de responsabilidade")
+_NAO_DURA = re.compile(r"garantia|proposta|prorrog(?!acao)|ate o limite|(?:igual|superior|inferior|maior|menor)(?: ou (?:igual|superior|inferior))? a\b|(?<!equivalente ao prazo de )entrega|periodo adicional|apolice|seguro|fianca|acrescid|antecedencia|inicio d[oa]s? (?:servic|obra|execuc)|implantacao|disponibiliz|atraso|reajust\w* |interregno|recebimento|pagamento|carencia|ata de registro|termo de responsabilidade")
 _DEPOIS = re.compile(r"[^;.]{0,45}?\b(?:a mais|alem do|(?:apos|a partir d)[ao]? ?(?:o |a )?(?:termino|encerramento|fim|conclusao))")
 _CONTA = re.compile(r"[^;]{0,110}?\b(?P<o>assinatura(?! do termo de receb)|autorizacao (?:de|para)(?: o)? (?:inicio|fornecimento)|recebimento definitivo|nota de empenho|ordem de (?:inicio|servicos?|execucao|fornecimento)|publicacao|divulgacao|portal nacional)\b")
 _LOCAL = re.compile(r"(?:(?P<uf>\b[a-z]{3,} ?[-/(,.] ?(?!em|n[oa]|d[eoa]|a[os]|os|um|ou|la)[a-z]{2}\b\)?)|[a-z]{4,}),? ?[-–,.]? ?(?:[ec]m |aos |data ?:? ?)?" + _DIA)
@@ -258,6 +258,8 @@ def ficha(docs: list[Documento]) -> dict:
             avisos.append("no contrato, o valor em número é diferente do valor por extenso: confira qual vale")
         # duas cláusulas afirmam o total do contrato e não batem
         firmes = {n[2] for n in notas if n[0] >= max(5, melhor[0] - 1) and n[4]} - {melhor[2]}
+        # a parcela que cabe um número inteiro de vezes no total (12 x 2.700 = 32.400) não é outro total
+        firmes = {v for v in firmes if not (v < melhor[2] and 2 <= round(melhor[2] / v) <= 120 and abs(round(melhor[2] / v) * v - melhor[2]) < 0.01)}
         if firmes and melhor[0]:
             avisos.append("o arquivo traz mais de um valor total (" + ", ".join(f"R$ {v:,.2f}".translate(str.maketrans(",.", ".,")) for v in sorted(firmes)[:2]) + "): confira qual vale")
     # "Cidade/UF, 12 de maio de 2026": a última do tipo, de preferência com a sigla do estado
@@ -297,7 +299,7 @@ def ficha(docs: list[Documento]) -> dict:
     ass = out["assinatura"]
     # a frase que diz "o prazo de vigência é de N" vale mais que outra com vigência e um número de dias
     duras = [m for m in _DURA.finditer(t) if (m["u"] != "dias" or int(m["n"].replace(".", "") if m["n"][0].isdigit() else 30) >= 15) and not _NAO_DURA.search(m[0]) and not re.search(r"apolice|seguro|fianca", t[max(0, m.start() - 50) : m.start()]) and not re.search(r"prazo (?:de|da) execucao(?!.*(?:duracao|vigorara|vigencia))", m[0]) and not (m["u"] == "dias" and "execucao" in m[0] and "contrat" not in m[0])]
-    certas = [m for m in duras if re.search(r"(?:\be|\bc|sera|tera\w*|duracao|encerramento|extinguindo-se|:|contratual|contrato|contratacao)(?: (?:vigencia|duracao|validade|prazo))?(?: de| por| em){0,2}(?: ate)? ?$", t[m.start() : m.start("n")])]
+    certas = [m for m in duras if re.search(r"(?:\be|\bc|sera|tera\w*|duracao|encerramento|extinguindo-se|:|contratual|contrato|contratacao|equivalente ao prazo de entrega)(?: (?:vigencia|duracao|validade|prazo))?(?: de| por| em){0,2}(?: ate)? ?$", t[m.start() : m.start("n")])]
     depois = next((m for m in certas if _DEPOIS.match(t[m.end() : m.end() + 90])), None)
     duras, certas = ([m for m in x if not _DEPOIS.match(t[m.end() : m.end() + 90])] for x in (duras, certas))
     # "prazo ... de X a Y" sem a palavra vigência pode ser de outra coisa: só vale se nada mais diz o prazo
@@ -318,7 +320,7 @@ def ficha(docs: list[Documento]) -> dict:
         poe("inicio", a, p)
         poe("fim", b, p)
     if not out["fim"]:
-        ate = next(((m, d) for m in _ATE.finditer(t) if (d := _data_de(m.groups())) and (not ass or 1 <= (d - ass).days <= 3700)), None)
+        ate = next(((m, d) for m in _ATE.finditer(t) if (d := _data_de(m.groups()[:6]) or _data_de(m.groups()[6:])) and (not ass or 1 <= (d - ass).days <= 3700)), None)
         duras = certas or [m for m in duras if m["u"] != "dias" or dias_de(m) >= 30]
         if depois and not certas:
             avisos.append(f"o contrato vale por {depois['n']} {depois['u']} além do prazo de execução: calcule o fim da vigência pela data em que a execução termina")

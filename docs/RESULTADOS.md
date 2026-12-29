@@ -204,12 +204,12 @@ Como as datas são tratadas:
 |---|---|---|---|
 | Valor total | 275 | 16 | 21 |
 | Data da assinatura | 218 | 75 | 19 |
-| Início da vigência | 174 | 60 | 78 |
-| Fim da vigência | 156 | 83 | 73 |
+| Início da vigência | 172 | 60 | 80 |
+| Fim da vigência | 155 | 82 | 75 |
 
 Parte desses contratos serviu para corrigir as regras. Em 105 lidos antes de qualquer correção feita a partir deles, o valor saiu igual em 92, diferente em 7 e em branco em 6; o fim da vigência, igual em 51.
 
-Lemos à mão as 16 diferenças de valor que restam: em 11, o contrato traz o valor que lemos e o PNCP traz outro; em 3, o próprio contrato se contradiz; em 2, o arquivo mistura documentos. Das 83 diferenças de fim da vigência, 37 são de um dia (há órgão que conta até a véspera), 32 têm a mesma duração com outro início e 14 têm outra duração; dessas 14, em 11 o contrato diz o que lemos. Dos 73 em branco, 27 contam o prazo da publicação ou da ordem de serviço, data que não está no arquivo: a pessoa informa o início e a tela calcula o fim. Quando a data escrita e a da assinatura eletrônica diferem, usamos a escrita e avisamos. A pessoa confere cada campo, com a página ao lado, antes de salvar.
+Lemos à mão as 16 diferenças de valor que restam: em 11, o contrato traz o valor que lemos e o PNCP traz outro; em 3, o próprio contrato se contradiz; em 2, o arquivo mistura documentos. Das 82 diferenças de fim da vigência, 37 são de um dia (há órgão que conta até a véspera), 32 têm a mesma duração com outro início e 13 têm outra duração; dessas 13, em 12 o contrato diz o que lemos e em 1 o arquivo mistura vários contratos. Dos 75 em branco, 30 contam o prazo da publicação ou da ordem de serviço, data que não está no arquivo: a pessoa informa o início e a tela calcula o fim. Quando a data escrita e a da assinatura eletrônica diferem, usamos a escrita e avisamos. A pessoa confere cada campo, com a página ao lado, antes de salvar.
 
 **Balanço.** Em 105 editais que não serviram para escrever as regras, o programa achou exigência de índice, patrimônio ou capital em 49. A leitura foi revista à mão, sem anotação independente, então a parte que escapa não foi medida. A conta diz se o número alcança o que o trecho pede. Não confere registro, assinatura nem prazo do balanço.
 

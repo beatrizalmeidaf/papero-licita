@@ -222,3 +222,21 @@ def test_validade_do_produto_nao_e_vigencia():
 ])  # fmt: skip
 def test_parcela_e_pontuacao_trocada(t, valor):
     assert ficha(doc(CABECA, t))["valor"] == valor
+
+
+def test_parcela_nao_vira_segundo_total():
+    f = ficha(doc(CABECA, "O valor total da contratação é de R$ 2.700,00 (dois mil e setecentos reais) por mês.", "O valor total da contratação é de R$ 32.400,00 (trinta e dois mil e quatrocentos reais)."))
+    assert f["valor"] == 32400.0 and not any("mais de um valor" in a for a in f["avisos"])
+    f = ficha(doc(CABECA, "O valor total da contratação é de R$ 25.000,00 (vinte e cinco mil reais).", "O valor total da contratação é de R$ 32.400,00 (trinta e dois mil e quatrocentos reais)."))
+    assert any("mais de um valor" in a for a in f["avisos"])
+
+
+def test_prazo_condicional_nao_e_vigencia():
+    f = ficha(doc(CABECA, "O prazo de vigência do contrato será o equivalente ao prazo de entrega de 120 (cento e vinte) dias, contados a partir da data definida na ordem de fornecimento.",
+                  "O contratado deverá comprovar programa de integridade se o prazo de vigência for igual ou superior a 180 (cento e oitenta) dias.", "Lavrado em duas vias de igual teor. Pedra Clara - GO, 17 de junho de 2026."))  # fmt: skip
+    assert f["dias"] == 120 and f["fim"] is None and any("ordem de fornecimento" in a for a in f["avisos"])
+
+
+def test_vigencia_dois_pontos_data():
+    f = ficha(doc(CABECA, "Vigência: 31 de dezembro de 2026.", "Lavrado em duas vias de igual teor. Pedra Clara - GO, 17 de junho de 2026."))
+    assert f["fim"] == "2026-12-31"
