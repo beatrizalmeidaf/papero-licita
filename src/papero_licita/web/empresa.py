@@ -1134,7 +1134,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         if not c:
             raise HTTPException(404, "contrato não encontrado")
         s = gestao.situacao(c, v.indice.termos(controle)[0], {}, hoje())
-        return conta_reajuste(c, "assinatura do contrato", gestao.dia(c.get("assinatura") or c.get("inicio")), (s["reajuste"] or {}).get("ultimo"), "", indice, de, valor, meses, s["fim"], s["prorrogou"])
+        return conta_reajuste(c, "assinatura do contrato", gestao.dia(c.get("assinatura") or c.get("inicio")), s["reajuste"], "", indice, de, valor, meses, s["fim"], s["prorrogou"])
 
     @app.get("/api/raiox/{cnpj}/contrato")
     def raio_x_contrato(cnpj: str, req: Request, controle: str):
@@ -1544,7 +1544,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         if vence < emissao or pago and pago < emissao:
             raise HTTPException(400, "o vencimento e o pagamento não podem vir antes da emissão")
         recebido = um_numero(d.get("valor_pago", antes.get("valor_pago")), nome="valor recebido") if pago else None
-        return {"numero": numero, "emissao": emissao, "vencimento": vence, "valor": round(valor, 2), "pago_em": pago, "valor_pago": round(min(recebido, valor) if recebido else valor, 2) if pago else None, "nota": " ".join(str(d.get("nota", antes.get("nota")) or "").split())[:200]}
+        return {"numero": numero, "emissao": emissao, "vencimento": vence, "valor": round(valor, 2), "pago_em": pago, "valor_pago": round(min(recebido, valor) if recebido is not None else valor, 2) if pago else None, "nota": " ".join(str(d.get("nota", antes.get("nota")) or "").split())[:200]}
 
     def nota_no_banco(b, i: str, contrato_: str, empresa: str, n: dict) -> int:
         dados = json.dumps({k: x for k, x in n.items() if k != "numero"}, ensure_ascii=False)
@@ -1758,7 +1758,8 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         v.ja.submit(v.ler_contrato, i, u["id"])
         return {"ok": True}
 
-    def conta_reajuste(c: dict, onde: str, base: date | None, ultimo: date | None, lido: str, indice: str, de: str, valor: str, meses: str = "", fim: date | None = None, prorrogou: list[dict] = ()) -> dict:
+    def conta_reajuste(c: dict, onde: str, base: date | None, rea: dict | None, lido: str, indice: str, de: str, valor: str, meses: str = "", fim: date | None = None, prorrogou: list[dict] = ()) -> dict:
+        ultimo, atual = (rea or {}).get("ultimo"), (rea or {}).get("valor")
         if de:
             base, onde = gestao.dia(uma_data(de)), "informada por você"
         elif base and ultimo:
@@ -1768,7 +1769,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         if indice and indice not in reajuste.SERIES:
             raise HTTPException(400, "esse índice não está disponível")
         try:
-            quanto = float(valor) if valor else c["valor"]
+            quanto = float(valor) if valor else atual or c["valor"]
         except ValueError as x:
             raise HTTPException(400, "confira o valor") from x
         if quanto is not None and not 0 <= quanto < 1e12:
@@ -1776,7 +1777,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         if meses and not (meses.isdigit() and 1 <= int(meses) <= 600):
             raise HTTPException(400, "confira os meses")
         cobre = int(meses) if meses else raiox.meses_de(c)
-        out = {"meses": cobre or None, "indices": list(reajuste.SERIES), "lido": lido, "indice": indice, "de": base and base.isoformat(), "de_onde": onde, "valor_pedido": quanto, "aditivo_valor": any(t.get("valorAcrescido") or t.get("qualificacaoAcrescimoSupressao") for t in c.get("termos") or [])}
+        out = {"meses": cobre or None, "indices": list(reajuste.SERIES), "lido": lido, "indice": indice, "de": base and base.isoformat(), "de_onde": onde, "valor_pedido": quanto, "valor_termo": atual if quanto == atual else None, "aditivo_valor": any(t.get("valorAcrescido") or t.get("qualificacaoAcrescimoSupressao") for t in c.get("termos") or [])}
         if not indice or not base:
             return {**out, "motivo": "indice" if not indice else "data"}
         try:
@@ -1801,7 +1802,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         onde = "informada por você" if aj.get("reajuste") else "data do orçamento, lida no contrato" if dados.get("data_base") else "assinatura do contrato"
         with banco.abre() as b:
             e = dict(b.execute("select nome, cnpj from empresas where id=?", (r["empresa"],)).fetchone())
-        return {**conta_reajuste(c, onde, base, (c["s"]["reajuste"] or {}).get("ultimo"), dados.get("reajuste") or "", indice, de, valor, meses, c["s"]["fim"], c["s"]["prorrogou"]), "empresa": e}
+        return {**conta_reajuste(c, onde, base, c["s"]["reajuste"], dados.get("reajuste") or "", indice, de, valor, meses, c["s"]["fim"], c["s"]["prorrogou"]), "empresa": e}
 
     # --- radar
     @app.get("/api/empresas/{empresa}/radar")

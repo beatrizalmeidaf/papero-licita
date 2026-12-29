@@ -130,6 +130,17 @@ def contar_de(base: date, ultimo: date | None) -> date:
     return mais_anos(base, n)
 
 
+def valor_atual(contrato: dict, termos: list[dict] | None, ultimo: date | None, hoje: date) -> float | None:
+    """O valor do contrato depois do último reajuste publicado, como o PNCP o traz no termo. O campo é livre: há órgão que
+    põe nele só a diferença, ou a soma de vários anos. Só vale o que fica perto do valor do contrato; senão, None."""
+    v, achado = contrato.get("valor") or 0, None
+    for t in sorted(termos or [], key=lambda t: (str(t.get("dataAssinatura") or "")[:10], t.get("sequencialTermoContrato") or 0)):
+        d, novo = dia(t.get("dataAssinatura")), t.get("valorGlobal") or 0
+        if ultimo and d and ultimo <= d <= hoje and v > 0 and 0.7 * v <= novo <= 1.3 * v:
+            achado = novo
+    return achado if achado != v else None
+
+
 def reajuste(contrato: dict, termos: list[dict] | None, v: dict, ajustes: dict | None, hoje: date) -> dict | None:
     """Os aniversários que pedem conferir reajuste. Só para contrato que passa de um ano.
 
@@ -167,7 +178,7 @@ def reajuste(contrato: dict, termos: list[dict] | None, v: dict, ajustes: dict |
         passado = None
     data = prox if prox + folga <= fim else None
     ano = data if data and data <= hoje else passado
-    return {"data": data, "de": contar_de(base, ultimo), "ultimo": ultimo, "passado": passado, "reequilibrio": reeq if ano and reeq and reeq > mais_anos(ano, -1) else None, "base": "informada por você" if informado else "assinatura do contrato"}
+    return {"data": data, "de": contar_de(base, ultimo), "ultimo": ultimo, "valor": valor_atual(contrato, termos, ultimo, hoje), "passado": passado, "reequilibrio": reeq if ano and reeq and reeq > mais_anos(ano, -1) else None, "base": "informada por você" if informado else "assinatura do contrato"}
 
 
 def eh_contrato(c: dict) -> bool:
@@ -380,8 +391,10 @@ def agenda(contratos: list[dict], papeis: list[dict], licitacoes: list[dict], ho
                 valor = f" São {reais(parado(p, s['fim'], hoje))} parados até hoje." if parado(p, s["fim"], hoje) > 0 else ""
                 por("cobrar", c["id"], cobra, "atento" if cobra <= hoje else "previsto", f"Cobrar resposta do pedido de {oque}: {quem}", f"Protocolado em {br(em)}" + (f", processo {p['processo']}" if p["processo"] else "") + "." + valor + " A lei dá um mês para decidir, contado do fim da instrução do processo.", link + "#pedido", _faixa((cobra - hoje).days, (-60, -30, 0, 30)), mes=p["mes"])
             if r.get("passado") and not pedido_do_ano(feitos, r["passado"]):
+                # quando o aniversário seguinte também já passou, a conta é uma só e sai no aviso dele
+                outro = bool(r.get("data")) and r["data"] <= hoje and not pedido_do_ano(feitos, r["data"])
                 por("reajuste", c["id"], r["passado"], "previsto", f"Sem registro de reajuste: contrato com {quem} fez ano em {br(r['passado'])}",
-                    vale(c) + ("O objeto parece ter mão de obra dedicada: nesse caso o pedido costuma ser de repactuação, com planilha de custos e convenção coletiva. " if c.get("mao") else "") + "Nenhum reajuste publicado no PNCP perto dessa data nem depois. Se ainda não pediu, confira o índice e o prazo no contrato: quem prorroga sem pedir pode perder o direito.", link, mes=(c.get("estimativa") or {}).get("mes"))  # fmt: skip
+                    ("" if outro else vale(c)) + ("O objeto parece ter mão de obra dedicada: nesse caso o pedido costuma ser de repactuação, com planilha de custos e convenção coletiva. " if c.get("mao") else "") + "Nenhum reajuste publicado no PNCP perto dessa data nem depois. Se ainda não pediu, confira o índice e o prazo no contrato: quem prorroga sem pedir pode perder o direito.", link, mes=None if outro else (c.get("estimativa") or {}).get("mes"))  # fmt: skip
             if r.get("data") and not pedido_do_ano(feitos, r["data"]):
                 falta = (r["data"] - hoje).days
                 if falta <= AVISAR_REAJUSTE:

@@ -5,6 +5,7 @@ a empresa está habilitada, porque o edital também cobra forma, registro e, às
 
 from __future__ import annotations
 
+import math
 import re
 from datetime import date
 
@@ -95,7 +96,8 @@ def indices(b: dict) -> dict[str, float | None]:
     ac, rlp, at, pc, pnc = (v(k) for k in ("ativo_circulante", "realizavel", "ativo_total", "passivo_circulante", "passivo_longo"))
     soma = lambda a, z: None if a is None else a + (z or 0)
     div = lambda a, z: None if a is None or z is None else a / z if z else float("inf")
-    exige = soma(pc, pnc)
+    # passivo em branco não é zero: melhoraria a liquidez e a solvência sem a empresa ter dito. Realizável em branco só piora
+    exige = None if pc is None or pnc is None else pc + pnc
     return {"LG": div(soma(ac, rlp), exige), "LC": div(ac, pc), "SG": div(at, exige), "EG": None if exige is None or not at else exige / at}
 
 
@@ -115,7 +117,7 @@ def _reais(v: float) -> str:
 
 def duas_casas(k: str, n: float | None) -> float | None:
     """Como se escreve no edital, e sem favorecer: corta o que quer ser alto e sobe o endividamento, que quer ser baixo."""
-    return None if n is None else min(-(-int(n * 1e4 + 1e-7) // 100) / 100 if k == "EG" else int(n * 100 + 1e-7) / 100, 9999.0)
+    return None if n is None else min(math.ceil(n * 100 - 1e-7) / 100 if k == "EG" else int(n * 100 + 1e-7) / 100, 9999.0)
 
 
 def cruzar(exige: dict | None, b: dict | None, valor: float | None, carteira: float = 0) -> dict | None:

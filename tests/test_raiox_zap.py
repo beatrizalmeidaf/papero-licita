@@ -365,3 +365,18 @@ def test_painel_mostra_quanto_o_reajuste_vale(painel, monkeypatch):  # noqa: F81
     p = painel.get(f"/api/painel/{painel.emp}").json()
     assert p["reajuste"]["contratos"] >= 1 and p["reajuste"]["mes"] == round(round(240000 * ANO / 100, 2) / 24, 2)
     assert any("Pelo IPCA (confira o índice no contrato), seriam cerca de R$" in a["texto"] for a in p["agenda"])
+
+
+def test_limpeza_de_predio_tem_mao_de_obra_e_de_fossa_nao():
+    for o, sim in (("Prestação de serviços de limpeza em ambiente escolar", 1), ("Serviços contínuos de higienização e limpeza hospitalar", 1), ("Prestação de serviços de limpeza de fossa séptica", 0), ("Serviços de limpeza e desinfecção de caixas d'água", 0),
+                   ("Serviços de limpeza urbana", 0), ("Aquisição de materiais de limpeza", 0), ("Serviços de limpeza e instalação de ar-condicionado", 0)):  # fmt: skip
+        assert X.mao_de_obra({"objeto": o}) == bool(sim), o
+
+
+def test_conta_parte_do_valor_ja_reajustado():
+    antes = c(assinatura="2024-11-20", inicio="2024-11-20", fim="2028-11-20")
+    v = lambda **k: X.resumir([antes], {"c1": [termo("2025-11-25", "Reajuste pelo IPCA", **k)]}, UM, HOJE)["contratos"][0]["estimativa"]
+    velho, novo = v(), v(valorGlobal=round(antes["valor"] * 1.05, 2))
+    assert velho["percentual"] == novo["percentual"] and abs(novo["mes"] / velho["mes"] - 1.05) < 0.001
+    # só a diferença, ou a soma de vários anos, não é o valor do contrato
+    assert v(valorGlobal=antes["valor"] * 0.05) == velho == v(valorGlobal=antes["valor"] * 2.1)

@@ -385,6 +385,9 @@ def ler(nome: str, dados: bytes) -> Documento:
         else:
             return Documento(nome, "outro", erro="formato não lido: " + (dentro or fim or "sem extensão"))
     except Exception as e:  # um anexo quebrado não derruba o pacote
+        if type(e).__name__ == "PdfiumError":
+            senha = "password" in str(e).lower()
+            return Documento(nome, "outro", erro="o PDF pede senha para abrir: envie uma cópia sem senha" if senha else "o PDF está incompleto ou corrompido: baixe o arquivo de novo e envie outra vez")
         return Documento(nome, "outro", erro=f"falhou ao ler: {type(e).__name__}: {str(e)[:120]}")
     if doc.clausulas:
         _tipifica(doc)

@@ -19,7 +19,10 @@ CONFERIR = 12  # contratos com os aditivos consultados na hora
 
 
 # serviço com mão de obra dedicada costuma pedir repactuação, por planilha e convenção coletiva, e não índice de preços
-_MAO = re.compile(r"dedicacao exclusiva|mao[ -]de[ -]obra|postos? de (?:trabalho|servico)|terceiriza|limpeza[^.]{0,40}(?:conservacao|predia)|\basseio|vigilancia (?!sanit|epidem|em saude|ambiental)|\bportaria\b(?! n)|porteir|vigilante|recepcionista|copeir|zelador|motorista|apoio administrativo")
+_MAO = re.compile(
+    r"dedicacao exclusiva|mao[ -]de[ -]obra|postos? de (?:trabalho|servico)|terceiriza|limpeza[^.]{0,40}(?:conservacao|predia)|\basseio|vigilancia (?!sanit|epidem|em saude|ambiental)|\bportaria\b(?! n)|porteir|vigilante|recepcionista|copeir|zelador|motorista|apoio administrativo"
+    # "limpeza" sozinha não basta: a de fossa, caixa d'água, rua ou aparelho é serviço por preço, sem posto de trabalho
+    r"|servente|(?:servicos? (?:\w+ ){0,3}(?:de|em) |agentes? de |auxiliar(?:es)? de )(?:(?:conservacao|higienizacao|copa|cozinha)(?:,| e) ){0,2}limpeza\b(?![^.;]{0,70}(?:fossa|caixas?[ -]?d|caixas? de|reservat|urban|\bpublica\b|piscina|\bdutos?\b|ar[ -]?cond|climatiz|refriger|b[uo]eiro|esgot|\bpocos?\b|terreno|\blotes?\b|\bruas?\b|\bvias\b|corrego|\bcana(?:l|is|letas?)\b|\brios?\b|veicul|frota|calhas?\b|galeri|cisterna|filtro|\bfontes?\b|espelho|tanque|praca|parque|cortina|persiana|estofad|fachada|telhado|fotovolt|modulos|usina|desobstru|desentup|hidrojat|mecanizad|desassor|entulho|sumidouro|\bvalas?\b|\blagos?\b|acude|aguada|estrada|cemiter|capela|rocad|rocag|capina|vegetacao|varric|coifa|bebedouro|gelagua|impressora|equipamentos? de |maquinas|esteriliz|residuos|areas? verdes?|pos[ -]obra|meios?-fio|instalacao|manutencao preventiva|tratamento|lavagem|acervo))")
 
 
 def mao_de_obra(c: dict) -> bool:
@@ -41,7 +44,7 @@ def estimar(contrato: dict, s: dict, meses: dict[str, Decimal] | None, hoje: dat
     """Quanto o reajuste somaria por mês, pela mesma conta do ofício (da data-base, ou do último reajuste, até o
     último aniversário), e quanto já se acumulou desde esse aniversário. None se falta
     dado, se o índice caiu, se já houve reequilíbrio no período ou se o serviço parece ter mão de obra dedicada."""
-    ano, n, valor = fez_ano(s, hoje), meses_de(contrato), contrato.get("valor")
+    ano, n, valor = fez_ano(s, hoje), meses_de(contrato), (s.get("reajuste") or {}).get("valor") or contrato.get("valor")
     if not ano or not n or not valor or not 0 < valor <= VALOR_MAXIMO or not meses or mao_de_obra(contrato) or (s.get("reajuste") or {}).get("reequilibrio"):
         return None
     c = reajuste.conta(meses, s["reajuste"]["de"], valor, ano)
@@ -59,9 +62,9 @@ def doze_meses(meses: dict[str, Decimal] | None) -> float:
     return math.floor((f - 1) * 1e6 + 0.5) / 1e4 if len(meses or {}) >= 12 else 0.0
 
 
-def projetar(contrato: dict, percentual: float) -> float | None:
+def projetar(contrato: dict, percentual: float, atual: float | None = None) -> float | None:
     """Quanto por mês o reajuste somaria no próximo aniversário se o índice repetisse os últimos doze meses. Não é valor devido."""
-    n, valor = meses_de(contrato), contrato.get("valor")
+    n, valor = meses_de(contrato), atual or contrato.get("valor")
     if percentual <= 0 or not n or not valor or not 0 < valor <= VALOR_MAXIMO or mao_de_obra(contrato):
         return None
     return math.floor(valor * percentual / n + 0.5) / 100
@@ -99,7 +102,7 @@ def resumir(linhas: list[dict], termos: dict[str, list[dict] | None], meses: dic
         out.append({k: c.get(k) for k in ("controle", "orgao", "objeto", "valor", "inicio", "uf", "municipio")} | {
             "fim": s["fim"].isoformat(), "conferido": ts is not None, "fez_ano": ano and ano.isoformat(), "proximo": prox.isoformat() if prox and prox > hoje else None,
             "vezes": c.get("vezes", 1), "mao": mao_de_obra(c), "estimativa": estimar(c, s, meses, hoje) if ts is not None else None, "conferir": s["conferir"][:1], "reequilibrio": q.isoformat() if (q := (s["reajuste"] or {}).get("reequilibrio")) else None,
-            "projecao": projetar(c, doze) if prox and hoje < prox <= ate and not ano else None})  # fmt: skip
+            "projecao": projetar(c, doze, s["reajuste"]["valor"]) if prox and hoje < prox <= ate and not ano else None})  # fmt: skip
     out.sort(key=lambda x: (not (x["fez_ano"] and x["conferido"]), -((x["estimativa"] or {}).get("mes") or 0), x["fim"], x["controle"]))
     futuros = [x["projecao"] for x in out if x["projecao"]]
     certos = [x for x in out if x["fez_ano"] and x["conferido"]]

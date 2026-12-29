@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import calendar
 import json
-import math
 import re
 import threading
 import time
@@ -106,7 +105,7 @@ def parcelas(diferenca: float, meses: int, desde: date, hoje: date, fim: date | 
 
     acaba = fim + timedelta(days=1) if fim else None
     n, restam = inteiros(min(hoje, acaba) if acaba else hoje), inteiros(acaba) if acaba else None
-    centavos = math.floor(diferenca * 100 / meses + 0.5)
+    centavos = (2 * round(diferenca * 100) + meses) // (2 * meses)  # em inteiros: meio centavo sobe, sem erro de vírgula flutuante
     return {"mes": centavos / 100, "restam": restam, "ate_fim": centavos * restam / 100 if restam is not None else None, "fim": fim and fim.isoformat(), "desde": desde.isoformat(), "meses_atraso": n, "atrasado": centavos * n / 100}
 
 
