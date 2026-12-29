@@ -92,25 +92,20 @@ const RX=(()=>{
   const diaDe=()=>new Date(Date.now()-108e5).toISOString().slice(0,10),VISTOS={};let BASES;
   /* o contrato aberto na lista: a conta, os dados que a lista encurta e o cadastro da empresa para o ofício */
   async function pede(n,qual,q){
-    if(qual==='empresa'){if(n===EX.cnpj)return EX.oficio;const d=await busca('https://brasilapi.com.br/api/cnpj/v1/'+n).then(r=>r.ok?r.json():{}),MI=['de','da','do','das','dos','e'],s=k=>String(d[k]||'').trim().replace(/\s+/g,' '),bom=t=>t.toLowerCase().split(' ').map((p,i)=>i&&MI.includes(p)?p:p&&p[0].toUpperCase()+p.slice(1)).join(' '),rua=bom((s('descricao_tipo_de_logradouro')+' '+s('logradouro')).trim()),cep=/^\d+$/.test(s('cep'))?s('cep').padStart(8,'0'):'';
+    if(qual==='empresa'){const d=await busca('https://brasilapi.com.br/api/cnpj/v1/'+n).then(r=>r.ok?r.json():{}),MI=['de','da','do','das','dos','e'],s=k=>String(d[k]||'').trim().replace(/\s+/g,' '),bom=t=>t.toLowerCase().split(' ').map((p,i)=>i&&MI.includes(p)?p:p&&p[0].toUpperCase()+p.slice(1)).join(' '),rua=bom((s('descricao_tipo_de_logradouro')+' '+s('logradouro')).trim()),cep=/^\d+$/.test(s('cep'))?s('cep').padStart(8,'0'):'';
       return d.razao_social?{razao:s('razao_social'),cidade:bom(s('municipio')),uf:s('uf'),endereco:[rua+(rua&&s('numero')?', '+s('numero'):''),bom(s('bairro')),+cep?`CEP ${cep.slice(0,5)}-${cep.slice(5)}`:''].filter(Boolean).join(', ')}:{}}
     const x=VISTOS[q.get('controle')];if(!x)throw Error();
-    if(qual==='contrato'&&x.dados)return x.dados;
     if(qual==='contrato'){const m=x.c.controle.match(/^(\d{14})-2-(\d+)\/(\d{4})$/),d=await busca(`https://pncp.gov.br/api/pncp/v1/orgaos/${m[1]}/contratos/${m[3]}/${+m[2]}`).then(r=>r.ok?r.json():{}).catch(()=>({}));if(!x.ts)x.ts=await um(x.c.controle);
       return{numero:d.numeroContratoEmpenho||'',unidade:d.unidadeOrgao?.nomeUnidade||'',objeto:d.objetoContrato||x.c.objeto,assinatura:x.c.assinatura,fornecedor:d.nomeRazaoSocialFornecedor||'',aditivos:x.ts?x.ts.length:null}}
     const hoje=diaDe(),I=(await BASES).indices,vg=vigencia(x.c,x.ts),ult=reajuste(x.c,x.ts,vg,hoje)?.ultimo,ms=+q.get('meses')||cobre(x.c),ind=q.get('indice')||'';let de=dia(q.get('de')),onde='informada por você';
     if(!de){const b=dia(x.c.assinatura)||dia(x.c.inicio);de=b&&contarDe(b,ult);onde=de!==b?'aniversário do último reajuste publicado':'assinatura do contrato'}
-    const valor=q.get('valor')?+q.get('valor'):x.c.valor,o={meses:ms||null,indices:Object.keys(I),lido:x.lido||'',indice:ind,de,de_onde:onde,valor_pedido:valor};return!ind||!de?{...o,motivo:ind?'data':'indice'}:{...o,...comParcelas(conta(I[ind],de,valor,hoje),ms,dia(x.c.inicio),hoje,vg.fim)}}
+    const valor=q.get('valor')?+q.get('valor'):x.c.valor,o={meses:ms||null,indices:Object.keys(I),lido:'',indice:ind,de,de_onde:onde,valor_pedido:valor};return!ind||!de?{...o,motivo:ind?'data':'indice'}:{...o,...comParcelas(conta(I[ind],de,valor,hoje),ms,dia(x.c.inicio),hoje,vg.fim)}}
   async function ver(n){const hoje=diaDe(),J=u=>busca(`${BASE}/dados/cnpj/${u}.json`).then(r=>{if(!r.ok)throw Error(u);return r.json()}),[B,S]=await Promise.all([BASES=BASES||J('base').catch(e=>{BASES=null;throw e}),J(n.slice(5,8))]);
     const cs=(S[n.slice(0,8)]||[]).map(([controle,orgao,objeto,valor,assinatura,inicio,fim,vezes,mao])=>({controle,orgao,objeto,valor,assinatura,inicio,fim,vezes,mao})).filter(c=>c.fim>=hoje),fila=candidatos(cs,hoje),termos={};
     await Promise.all([0,1,2].map(async()=>{for(let c;c=fila.shift();)termos[c.controle]=await um(c.controle)}));for(const c of cs)VISTOS[c.controle]={c,ts:termos[c.controle]};return{...resumir(cs,termos,B.indices.IPCA,hoje),cobertura:B.cobertura}}
-  /* a empresa fictícia: os mesmos contratos e números do painel de exemplo */
-  async function exemplo(){BASES=BASES||busca(`${BASE}/dados/cnpj/base.json`).then(r=>r.json());const[X]=await Promise.all([busca(`${BASE}/dados/painel/exemplo.json`).then(r=>r.json()),BASES]);EX.oficio=X.oficio;for(const x of X.contratos)VISTOS[x.c.controle]=x;return X.resposta}
-  const EX={cnpj:'00000000000100'};
-  return{EX,exemplo,valido,ver,resumir,pede,conta,contarDe,parcelas}})();
+  return{valido,ver,resumir,pede,conta,contarDe,parcelas}})();
 window.fetch=(u,o)=>{const me=(o&&o.method)||'GET';
-  const rx=me==='GET'&&u.match(/^\/api\/raiox\/(\d*)$/);if(rx&&rx[1]===RX.EX.cnpj)return RX.exemplo().then(x=>new Response(JSON.stringify(x)));
-  if(rx)return RX.valido(rx[1])?RX.ver(rx[1]).then(x=>new Response(JSON.stringify(x)),()=>new Response('{"detail":"não foi possível baixar os contratos; tente de novo"}',{status:502})):Promise.resolve(new Response('{"detail":"confira o CNPJ: os dígitos não batem"}',{status:400}));
+  const rx=me==='GET'&&u.match(/^\/api\/raiox\/(\d*)$/);if(rx)return RX.valido(rx[1])?RX.ver(rx[1]).then(x=>new Response(JSON.stringify(x)),()=>new Response('{"detail":"não foi possível baixar os contratos; tente de novo"}',{status:502})):Promise.resolve(new Response('{"detail":"confira o CNPJ: os dígitos não batem"}',{status:400}));
   const rp=me==='GET'&&u.match(/^\/api\/raiox\/(\d{14})\/(reajuste|contrato|empresa)(?:\?(.*))?$/);if(rp)return RX.pede(rp[1],rp[2],new URLSearchParams(rp[3])).then(x=>new Response(JSON.stringify(x)),()=>new Response('{"detail":"não foi possível buscar agora; tente de novo"}',{status:502}));
   if(me==='PUT'&&/\/atribuir$/.test(u))return Promise.resolve(new Response(JSON.stringify({responsavel:JSON.parse(o.body).email})));
   if(me==='PUT'&&/\/cadastro$/.test(u))return Promise.resolve(new Response('{"ok":true}'));
@@ -128,11 +123,9 @@ window.fetch=(u,o)=>{const me=(o&&o.method)||'GET';
     return q.get('de')===d.de&&Math.abs(q.get('valor')-d.valor_pedido)<.01&&+q.get('meses')===d.meses?r:new Response('{"detail":"na demonstração, só dá para trocar o índice"}',{status:400})})}
   const m=u.match(/^\/api\/analises\/([\w-]+)(\/relatorio)?$/),f=u==='/api/eu'?'eu':m&&EXEMPLOS[m[1]]&&`${m[1]}/${m[2]?'relatorio':'analise'}`;
   return f?busca(`${BASE}/dados/${f}.json`):Promise.resolve(new Response('{"detail":"isto não funciona na demonstração"}',{status:400}))};
-function usaExemplo(){const i=$('#cnpj-capa');i.value='00.000.000/0001-00';i.form.requestSubmit()}
 function entrarDemo(){document.title='Cadastro ainda fechado | Papero Licita';
   por('estreita',el('h1',{},'O cadastro ainda não abriu'),el('p',{},'Esta é uma demonstração, com licitações e contratos reais já lidos. O envio de arquivos fica pronto quando o site for para o servidor dele.'),
-    el('div',{class:'lin'},el('a',{class:'bt p',href:'/hoje'},'Abrir o painel de exemplo'),el('a',{class:'bt',href:REPO},'Rodar no seu computador')))}
-const REPO='https://github.com/beatrizalmeidaf/papero-licita';
+    el('div',{class:'lin'},el('a',{class:'bt p',href:'/hoje'},'Abrir o painel de exemplo')))}
 /* o destaque, que no site vem desenhado na imagem */
 new MutationObserver(()=>{const i=document.querySelector('.pag>img[src*="#"]:not([data-r])');if(!i)return;i.dataset.r=1;
   const[a,b,c,d]=i.src.split('#')[1].split(',').map(Number),x=200/i.naturalWidth,y=200/i.naturalHeight,m=document.createElement('div');m.className='risco';

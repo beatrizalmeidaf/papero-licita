@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 
-from papero_licita import raiox, reajuste
+from papero_licita import reajuste
 from papero_licita.contratos import Indice
 from papero_licita.relatorio_pdf import pdf
 from papero_licita.web.config import _planos
@@ -181,7 +181,6 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
             g.campos("empresas", e, radar=json.dumps(do_radar["busca"], ensure_ascii=False))
             guarda("painel", ver(f"painel/{e}"))
             guarda("contratos", ver(f"empresas/{e}/contratos"))
-            guarda("exemplo", do_cnpj(g, e, ver(f"painel/{e}"), dia))
             clientes = sorted({x["base"]["orgao_cnpj"] for x in reais if x["base"].get("orgao_cnpj")})
             guarda("abertas", {**ver(f"empresas/{e}/abertas"), "clientes": clientes})
             # plano anual e preços: lidos do PNCP uma vez e guardados, para a página não depender da rede
@@ -208,22 +207,6 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
                 p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), **{k: v for k, v in ver(f"analises/{a}").items() if k in ("mesa", "cruzado", "sinal", "limite_pedido", "sessao", "atestados", "tem_atestados")}}, ensure_ascii=False), encoding="utf-8")
     usuario = {"email": DONA, "dono": DONA, "membro": False, "assinante": False, "plano": "empresa", "usadas": len(exemplos), "total": 400}
     return {"hoje": dia.isoformat(), "demo": {"aviso": AVISO, "usuario": usuario}, "contratos": list(ids.values())}
-
-
-def do_cnpj(g, e: str, pn: dict, dia: date) -> dict:
-    """A mesma empresa do painel, no formato da consulta por CNPJ, com a estimativa pelo índice de cada contrato."""
-    cs = [c for c in g.contratos(e, dia) if not c["fora"]]
-    g.estimar(cs, dia)
-    por = {c["controle"]: c for c in cs}
-    unicos = raiox.em_vigor([{**c, "cnpj": "00000000000100"} for c in cs], dia)
-    r = raiox.resumir(unicos, {k: c["termos"] or [] for k, c in por.items()}, None, dia)
-    for x in r["contratos"]:
-        x |= {"estimativa": por[x["controle"]].get("estimativa"), "lido": por[x["controle"]]["dados"].get("reajuste") or ""}
-    r["contratos"].sort(key=lambda x: -((x["estimativa"] or {}).get("mes") or 0))
-    r |= {"por_mes": pn["reajuste"]["mes"], "atrasado": pn["reajuste"]["atrasado"], "fizeram_ano": pn["reajuste"]["contratos"], "exemplo": "Os contratos são reais, de empresas diferentes, reunidos para mostrar como funciona."}
-    campos = ("controle", "orgao", "objeto", "valor", "assinatura", "inicio", "fim")
-    return {"resposta": r, "oficio": TIMBRE, "contratos": [{"c": {**{k: c[k] for k in campos}, "mao": c["mao"]}, "ts": c["termos"] or [], "lido": c["dados"].get("reajuste") or "",
-            "dados": {**{k: c[k] for k in ("numero", "unidade", "objeto", "assinatura")}, "fornecedor": EMPRESA, "aditivos": len(c["termos"] or [])}} for c in cs]}  # fmt: skip
 
 
 def _linhas(banco, sql: str) -> list:
@@ -263,13 +246,16 @@ def main(destino: str, *pacotes: str) -> None:
     js = trocar(js, "nv('/documentos','Documentos'),nv('/conta','Conta')]", "nv('/documentos','Documentos'),nv('/','Sair do exemplo')]")
     js = trocar(js, "ex,cp,pn", "nv('/hoje','Painel de exemplo'),cp,pn")  # os editais de exemplo são os mesmos de Licitações, no painel
     js = trocar(js, "function entrar(){", "function entrar(){return entrarDemo()}function entrarSite(){")
-    js = trocar(js, "lk('/privacidade','Privacidade'),lk('/termos','Termos de uso')", "el('span',{},'Demonstração, sem cadastro e sem envio de arquivos'),el('a',{href:REPO},'Código no GitHub')")  # fmt: skip
+    js = trocar(js, "lk('/privacidade','Privacidade'),lk('/termos','Termos de uso')", "el('span',{},'Demonstração, sem cadastro e sem envio de arquivos')")
+    js, n = re.subn(r",el\('a',\{href:'https://github\.com/[^']*'\},'Método e erros conhecidos'\)", "", js)
+    if n != 1 or "github.com" in js:
+        raise SystemExit("sobrou endereço do GitHub na demonstração")  # fmt: skip
     # aberta pelo painel, a licitação usa a data inventada dele
     js = trocar(js, "itens=[];document.title=A.nome", "itens=[],DP=EU.usuario&&A.sessao;if(DP){F.sessao=null;c.encerramento=DP}document.title=A.nome")
     js = trocar(js, "    el('section',{class:'faixa meia'},el('div',{class:'col'},el('h2',{},'Do CNPJ ao ofício", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,width:1920,height:1080,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração em vídeo, com música e sem narração'}),el('figcaption',{class:'fraco peq'},'46 segundos, com música.')),
     el('section',{class:'faixa meia'},el('div',{class:'col'},el('h2',{},'Do CNPJ ao ofício""")
     # sem cadastro nem envio, a chamada é ver os exemplos
-    js = trocar(js, "X.length>0&&lk('/exemplos','Ver editais de exemplo')", "el('button',{class:'lk',type:'button',onclick:usaExemplo},'Testar com uma empresa de exemplo')")  # fmt: skip
+    js = trocar(js, "X.length>0&&lk('/exemplos','Ver editais de exemplo')", "lk('/hoje','Testar com uma empresa de exemplo')")  # fmt: skip
     js = trocar(js, ",nv('/entrar','Entrar'),el('a',{class:'bt p so',href:'/entrar'},'Testar grátis')", "")
     js = trocar(js, "el('a',{class:'bt',href:'/entrar'},'Começar')", "EU.whatsapp?el('a',{class:'bt',target:'_blank',rel:'noopener',href:oi()},'Falar no WhatsApp'):el('span',{class:'bt parado'},'Em breve')")
     js = trocar(js, ",lk('/entrar','Analise o seu de graça')", ",el('a',{href:EU.exemplos.find(e=>e.id===A.id).pncp,target:'_blank',rel:'noopener'},'Ver no PNCP')")  # fmt: skip
@@ -293,7 +279,7 @@ def main(destino: str, *pacotes: str) -> None:
         pag = trocar(pag, f'"/{a}"', f'"{base}/{a}"')
     pag = trocar(pag, f'<script src="{base}/empresa.js">', f'<script src="{base}/demo.js"></script>\n<script src="{base}/empresa.js">')  # fmt: skip
     pag = trocar(pag, '<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">')
-    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "exemplos", "comparativo", "entrar", "hoje", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "precos", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
+    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "consulta", "exemplos", "comparativo", "entrar", "hoje", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "precos", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
         (saida / r).parent.mkdir(parents=True, exist_ok=True)
         (saida / r).write_text(pag, encoding="utf-8")
     for f in (AQUI.parent / "docs" / "video").glob("video.*"):
