@@ -24,6 +24,7 @@ A resposta é `{"itens": [...], "total": n}`. Com `?formato=csv` vem uma planilh
 | `GET /api/v1/empresas/{id}/abertas` | Licitações abertas na busca da empresa, sem as descartadas |
 | `GET /api/v1/empresas/{id}/prazos` | O que aparece em Hoje, com quem cuida de cada prazo |
 | `GET /api/v1/empresas/{id}/documentos` | Documentos e validades |
+| `GET /api/v1/empresas/{id}/notas` | Notas a receber, com situação e dias de atraso |
 | `GET /api/v1/licitacoes/{id}` | A análise inteira, com página e trecho de cada exigência |
 
 Campos que pedem atenção:
@@ -45,6 +46,18 @@ curl -X POST https://SEU-ENDERECO/api/v1/licitacoes \
 
 Resposta: `{"novas": 1, "repetidas": 0, "sem_saldo": false, "total": 1}`.
 
+## Mandar notas a receber
+
+Também precisa de chave com permissão de escrita. `contrato` é o `id` devolvido em `/contratos`; `valor` é o líquido, já sem retenções. Sem `vencimento`, conta o prazo do contrato, ou 30 dias. A nota com o mesmo número no mesmo contrato não é gravada de novo.
+
+```bash
+curl -X POST https://SEU-ENDERECO/api/v1/empresas/ID/notas \
+  -H "Authorization: Bearer papero_..." -H "Content-Type: application/json" \
+  -d '{"notas": [{"contrato": "ID", "numero": "1187", "emissao": "2026-10-01", "vencimento": "2026-10-31", "valor": 48310.72}]}'
+```
+
+Resposta: `{"novas": 1, "repetidas": 0}`. Se a chamada trouxer uma nota só e ela já existir, a resposta é 409.
+
 ## Erros
 
 | Código | Motivo |
@@ -53,6 +66,7 @@ Resposta: `{"novas": 1, "repetidas": 0, "sem_saldo": false, "total": 1}`.
 | 402 | O plano da conta não inclui integração |
 | 403 | A chave é só leitura |
 | 404 | Empresa ou licitação não existe nessa conta |
+| 409 | A nota enviada já está cadastrada |
 | 429 | Muitos pedidos; espere alguns minutos |
 
 ## Webhook

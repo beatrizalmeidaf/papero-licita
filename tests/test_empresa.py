@@ -265,7 +265,7 @@ from test_web import analisar, edital, entrar, site  # noqa: F401
 @pytest.fixture
 def painel(site, monkeypatch, tmp_path):
     v = site.app_.state.vigia
-    v.indice = Indice(tmp_path / "contratos.db")
+    v.indice = v.g.indice = Indice(tmp_path / "contratos.db")
     v.indice.guardar([registro(1), registro(2, dataVigenciaFim="2027-01-10")])
     monkeypatch.setattr(v.indice, "termos", lambda c, validade=0: ([], time.time()))
     monkeypatch.setattr(v, "ler_contrato", lambda *a: None)

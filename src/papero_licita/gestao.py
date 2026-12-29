@@ -43,6 +43,10 @@ def reais(v: float) -> str:
     return "R$ " + f"{v:,.2f}".translate(str.maketrans(",.", ".,"))
 
 
+def br_pc(v: float) -> str:
+    return f"{v:.1f}".replace(".", ",").removesuffix(",0") + "%"
+
+
 def quanto(v: float, unidade: str) -> str:
     if unidade == "meses":
         return f"{v // 12:.0f} ano{'s' * (v >= 24)}" if v >= 12 and v % 12 == 0 else f"{v:.0f} {'mês' if v == 1 else 'meses'}"
@@ -330,7 +334,7 @@ def _nivel(dias: int, urgente: int, atento: int) -> str:
     return "urgente" if dias <= urgente else "atento" if dias <= atento else "previsto"
 
 
-def agenda(contratos: list[dict], papeis: list[dict], licitacoes: list[dict], hoje: date, radar: list[dict] | None = None) -> list[dict]:
+def agenda(contratos: list[dict], papeis: list[dict], licitacoes: list[dict], hoje: date, radar: list[dict] | None = None, sancoes: list[dict] | None = None) -> list[dict]:
     """O que precisa de alguém, do mais urgente ao menos. Cada item tem uma `chave` que muda se a data
     mudar: o que a pessoa marcou como resolvido volta a aparecer se o fato for outro."""
     out: list[dict] = []
@@ -346,6 +350,13 @@ def agenda(contratos: list[dict], papeis: list[dict], licitacoes: list[dict], ho
         quem = c["orgao"]
         if not eh_contrato(c):
             continue
+        if (q := c.get("receber")) and q["n"]:
+            n, m = q["n"], q["n_passou"]
+            lei = f"{'Esta' if n == 1 else f'{m} delas'} já {'passou' if m == 1 else 'passaram'} de dois meses da emissão: a lei permite pedir a extinção ou suspender o serviço (Lei 14.133, art. 137). Fale com o jurídico antes de parar." if m else "O ofício de cobrança, com a correção, já está montado."
+            por("receber", c["id"], dia(q["desde"]), "urgente" if m else "atento", f"{reais(q['atrasado'])} em atraso: {quem}", f"{'1 nota vencida' if n == 1 else f'{n} notas vencidas'}, a mais antiga há {q['maior_atraso']} {'dia' if q['maior_atraso'] == 1 else 'dias'}. " + lei, link + "#receber", 2 if m else 1)
+        if (lim := c.get("limite")) and (k := max(("acrescimo", "supressao"), key=lambda k: lim[k]["percentual"] / lim[k]["limite"])) and (x := lim[k])["percentual"] >= 0.8 * x["limite"]:
+            nome = "acréscimos" if k == "acrescimo" else "supressões"
+            por("aditivo", c["id"], None, "atento", f"{'Passou do' if x['passou'] else 'Perto do'} limite de {nome}: {quem}", f"{br_pc(x['percentual'])} do valor já usado, de {x['limite']}% que a lei permite (Lei 14.133, art. 125)." + ("" if x["passou"] else f" Ainda cabem {reais(x['cabe'])}."), link + "#aditivo", 2 if x["passou"] else 1)
         if s["estado"] == "vigente":
             cedo = s["alerta"]
             falta = (cedo - hoje).days
@@ -393,6 +404,11 @@ def agenda(contratos: list[dict], papeis: list[dict], licitacoes: list[dict], ho
         if 0 <= falta <= 180:
             por("radar", c["controle"], dia(c["fim"]), "atento" if falta <= 90 else "previsto", f"Pode sair licitação: contrato de {c['orgao']} acaba em {br(dia(c['fim']))}",
                 encurtar(c.get("objeto") or "", 160) + " Veja se o órgão já publicou edital ou prorrogou.", "/radar", _faixa(falta, (30, 90, 180)))  # fmt: skip
+
+    for q in sancoes or []:
+        for x in q["sancoes"]:
+            por("sancao", x["id"], None, "urgente" if q["propria"] else "atento", f"{'Sua empresa' if q['propria'] else q['nome']} consta no {x['cadastro']}: {encurtar(x['categoria'], 80)}",
+                f"Aplicada por {x['orgao']}" + (f", até {br(dia(x['fim']))}" if x["fim"] else ", sem data de fim") + ("" if x["mesmo"] else ", em outro CNPJ do mesmo grupo (matriz ou filial)") + ". O alcance depende da sanção: confira no cadastro antes de disputar.", "/sancoes", 1)  # fmt: skip
 
     melhor: dict[str, dict] = {}
     for p in papeis:  # do mesmo tipo e nome, vale o que vence por último

@@ -19,7 +19,7 @@ from .rede import pegar
 
 BUSCA = "https://pncp.gov.br/api/search/"
 PAGINA, MAXIMO = 500, 1000  # contratos por pedido e por fornecedor, dos mais recentes aos mais antigos
-VALE = 12 * 3600
+VALE = 26 * 3600  # o que foi preparado de madrugada vale até a madrugada seguinte
 # a busca não diz quando é o fornecedor que paga ao órgão (concessão de espaço, venda de bens): sai pelo objeto
 _RECEITA = re.compile(r"(?:concessao|cessao|permissao|autorizacao|outorga)[^.;]{0,40}\b(?:de|do) (?:direito (?:real )?de )?uso|cessao onerosa|\buso oneros|\balienacao\b|exploracao (?:comercial|economica)|venda de (?:bens|imove|sucata|lote)")
 _NAO_RECEITA = re.compile(r"software|sistema|licenca|solucao|plataforma|ferramenta|leiloeir|comodato|gratuit")

@@ -50,13 +50,13 @@ Anexo ao contrato entre **[RAZÃO SOCIAL, CNPJ]** ("Fornecedora") e **[RAZÃO SO
 
 ## 5. Cópias de segurança e continuidade
 
-5.1. Cópia diária do banco de dados e dos arquivos do Cliente, guardada fora do servidor principal por **[30 dias]**.
+5.1. Cópia diária do banco de dados e dos arquivos do Cliente, guardada por 14 dias, também fora do servidor principal.
 
 5.2. Em caso de perda do servidor, meta de restaurar o serviço em **[2 dias úteis]**, com perda de no máximo **[24 horas]** de dados.
 
 5.3. A restauração é testada a cada **[6 meses]**.
 
-> *Nota para quem vende: o programa não faz essa cópia sozinho. Configure-a e teste a restauração antes de assinar.*
+> *Nota para quem vende: o programa faz a cópia diária sozinho, mas no mesmo disco. Para cumprir o 5.1, aponte `PAPERO_COPIAS` para outro disco ou máquina, cifrado, e teste `papero-licita restaurar` antes de assinar.*
 
 ## 6. Encerramento
 

@@ -46,6 +46,13 @@ def main(argv: list[str] | None = None) -> int:
     m = sub.add_parser("plano", help="muda o plano de uma conta do servidor (pagamento fora do Stripe)")
     m.add_argument("email")
     m.add_argument("plano", choices=("teste", "individual", "escritorio", "empresa"))
+    m.add_argument("--dias", type=int, default=0, help="volta ao teste sozinho depois desse prazo (piloto)")
+    k = sub.add_parser("visita", help="deixa pronta a consulta de CNPJs que você vai mostrar a um cliente")
+    k.add_argument("cnpjs", nargs="+", metavar="CNPJ")
+    sub.add_parser("copia", help="faz agora a cópia de segurança do dia")
+    rs = sub.add_parser("restaurar", help="monta uma pasta de dados a partir de uma cópia de segurança")
+    rs.add_argument("arquivo", type=Path)
+    rs.add_argument("pasta", type=Path, help="pasta vazia ou nova")
     for nome, ajuda in (("contrato", "mostra onde um contrato assinado trata de prazo, reajuste, garantia e pagamento"), ("certidao", "lê tipo e validade de certidões"), ("atestado", "lê objeto, período e quantidades de um atestado"), ("convencao", "lê registro, vigência e aumento dos salários numa convenção coletiva"), ("planilha", "lê a parte da mão de obra na planilha de custos")):
         c = sub.add_parser(nome, help=ajuda)
         c.add_argument("pacote", type=Path)

@@ -26,6 +26,9 @@ Anexo ao contrato entre **[RAZÃO SOCIAL, CNPJ]** ("Operadora") e **[RAZÃO SOCI
 | Nome, contato, CNPJ e recado do formulário | Quem pede contato | Responder | 1 ano |
 | Responsável e anotações | Pessoas indicadas pela Controladora | Organizar o trabalho | Até apagar o registro ou a conta |
 | Papel timbrado: nome e cargo de quem assina, contato, endereço e logo | Pessoa indicada pela Controladora | Preencher os ofícios | Até mudar o cadastro, ou apagar a empresa ou a conta |
+| Notas a receber: número, datas e valores | Empresa; o contrato pode citar pessoas | Calcular atraso e gerar a cobrança | Até apagar a nota, a empresa ou a conta. A planilha e o XML são lidos no navegador e não chegam ao servidor |
+| Custos do lance | Empresa | Calcular o preço mínimo | Prazo da análise |
+| CNPJ e nome de parceiros | Empresas indicadas pela Controladora | Conferir nos cadastros CEIS e CNEP | Até tirar da lista ou apagar a conta |
 | Histórico de mudanças | Pessoas da equipe | Saber quem fez o quê | 2 anos, ou até apagar a conta |
 
 2.1. O serviço não pede dados sensíveis (LGPD, art. 5º, II). A Controladora se compromete a não enviar documentos que os contenham sem necessidade.
@@ -61,7 +64,7 @@ Anexo ao contrato entre **[RAZÃO SOCIAL, CNPJ]** ("Operadora") e **[RAZÃO SOCI
 - e) conexão cifrada (HTTPS) quando instalado com a configuração fornecida;
 - f) separação entre contas, verificada em teste automático.
 
-4.2. Cabe a quem opera o servidor: **[disco cifrado, atualizações do sistema, acesso restrito e registrado ao servidor, cópias de segurança cifradas]**.
+4.2. Cabe a quem opera o servidor: **[disco cifrado, atualizações do sistema, acesso restrito e registrado ao servidor, disco das cópias de segurança cifrado]**.
 
 > *Nota para quem vende: os arquivos ficam no disco sem cifra própria do programa, e o segredo do webhook fica legível no banco, porque é preciso para assinar os envios. Não há segundo fator de autenticação nem certificação de segurança. Não prometa o que falta.*
 
@@ -87,7 +90,7 @@ Anexo ao contrato entre **[RAZÃO SOCIAL, CNPJ]** ("Operadora") e **[RAZÃO SOCI
 
 8.1. A Controladora pode baixar os dados antes de encerrar.
 
-8.2. Ao apagar a conta, tudo sai do serviço na hora, exceto um código irreversível do e-mail com o número de análises usadas, que impede recomeçar o teste grátis. Das cópias de segurança, sai em até **[30 dias]**.
+8.2. Ao apagar a conta, tudo sai do serviço na hora, exceto um código irreversível do e-mail com o número de análises usadas, que impede recomeçar o teste grátis. Das cópias de segurança, sai em até 14 dias.
 
 8.3. Fica guardado só o que a lei exigir, pelo prazo que ela exigir.
 

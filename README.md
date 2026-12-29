@@ -58,6 +58,8 @@
 | **Repactuação** | Lê a convenção coletiva e a planilha de custos em PDF, identifica o aumento, a data e a parte da mão de obra, e monta a prévia. |
 | **Prazos** | Certidão, sessão, fim de contrato e reajuste, por data, no painel, por e-mail e na agenda. Quem cuida do prazo recebe outro aviso dois dias antes, por e-mail ou WhatsApp. |
 | **Pedidos no órgão** | De “a pedir” a “aditivo publicado”, com o número do processo e o valor parado em cada etapa. Com um mês sem resposta, avisa para cobrar. |
+| **Notas a receber** | O que cada órgão deve e há quantos dias, por digitação, planilha ou XML da nota. Calcula a correção que o contrato prevê e gera o ofício de cobrança. |
+| **Limite de aditivo** | Quanto já foi usado dos 25% (50% em reforma) e quanto ainda cabe. O termo que também prorroga ou muda o preço fica separado, para você conferir. |
 | **Contrato fora do PNCP** | Arraste o PDF: o programa preenche o cadastro, você confere, e ele ganha os mesmos avisos, conta e ofício. |
 
 ### Antes da disputa
@@ -70,6 +72,7 @@
 | **O que mudou** | Na retificação, só o que entrou, saiu ou mudou, lado a lado. As licitações em aberto são conferidas de 4 em 4 horas, e de hora em hora perto da sessão. |
 | **Atestados** | Lê objeto, período e quantidades, soma os do mesmo assunto e mostra o que entrou na soma. Separa o que é da empresa do que é do responsável técnico, com a CAT. O pedido de atestado ao órgão sai pronto. |
 | **Balanço** | Os números do último balanço entram uma vez. Cada edital compara liquidez, solvência, patrimônio e capital com o que pede. |
+| **Preço mínimo** | Do custo, do imposto e da margem sai até quanto dá para baixar o lance, com alerta quando o preço entra na faixa de inexequível. |
 | **Pedido de esclarecimento** | Montado com o que não bate, a página de cada trecho e o último dia para enviar. |
 | **Para baixar** | Relatório em PDF, edital com os trechos destacados e planilha. |
 
@@ -90,12 +93,14 @@
 |---|---|
 | **Licitações abertas** | As do seu ramo no PNCP, achadas pelo objeto e pelos itens, com destaque para órgãos que já são clientes. |
 | **Radar** | Contratos do ramo, hoje com outras empresas, que acabam nos próximos 8 meses, e se o órgão já pôs a compra no plano anual dele. |
+| **Concorrentes** | Quem tem contrato em vigor no seu ramo, em quais órgãos, com que desconto costuma ganhar e quais contratos estão para acabar. |
 | **Preços praticados** | Por quanto compras parecidas fecharam: preço por item, desconto, vencedor e link do PNCP. |
 
 ### Equipe e integração
 
 | | |
 |---|---|
+| **Sanções** | Confere todo dia se a sua empresa ou um parceiro entrou no CEIS ou no CNEP, os cadastros públicos de empresas punidas. |
 | **Equipe** | Vários CNPJs na mesma conta. Cada pessoa administra, edita ou só vê, em todas as empresas ou em algumas. |
 | **Histórico** | Quem mudou o quê, de quanto para quanto e quando, também em planilha. |
 | **Integração** | API em JSON ou CSV para Power BI, Excel ou ERP, e webhook a cada aviso. [Documentação](docs/API.md). |
@@ -110,9 +115,11 @@ O painel com os dados públicos de qualquer CNPJ é grátis e não pede cadastro
 
 | Individual | Escritório | Empresa |
 |:---:|:---:|:---:|
-| **R$ 49 por mês** | **R$ 149 por mês** | **R$ 299 por mês** |
+| **R$ 49 por mês** | **R$ 149 por mês** | **R$ 699 por mês** |
 | 1 CNPJ, 2 pessoas | 5 CNPJs, 5 pessoas | 20 CNPJs, 20 pessoas |
-| 20 editais por mês | 100 editais por mês | 400 editais por mês, com API |
+| 20 editais por mês | 100 editais por mês | 400 editais por mês, com API, implantação e suporte |
+
+**Piloto de 30 dias, sem pagar,** para empresas de limpeza, vigilância e manutenção que já têm contrato com o governo. Em troca, os números do que o programa achou e um depoimento sincero, publicados só com a sua aprovação.
 
 **Quer ativar nos contratos e editais da sua empresa?** Escreva para **[beatrizalmeidafelicio@gmail.com](mailto:beatrizalmeidafelicio@gmail.com?subject=Papero%20Licita%20na%20minha%20empresa)** e diga quantos contratos ou CNPJs você acompanha.
 

@@ -1659,5 +1659,47 @@
 "n_desconto": 19
 }
 }
+},
+"descontos": {
+"d3342c8fcf7235a3": {
+"percentual": 15.1,
+"compras": 1
+},
+"8804e493d14fde56": {
+"percentual": 22.8,
+"compras": 3
+},
+"fce37956fe9246d3": {
+"percentual": 13.9,
+"compras": 3
+},
+"f55793c96fb65977": {
+"percentual": 24.2,
+"compras": 3
+},
+"a8f1bd314fc19b22": {
+"percentual": 21.1,
+"compras": 3
+},
+"36cf869476c758c5": {
+"percentual": 1.0,
+"compras": 1
+},
+"b69c337779ed07e2": {
+"percentual": 40.2,
+"compras": 1
+},
+"c9b3aa931a772dd7": {
+"percentual": 16.8,
+"compras": 2
+},
+"de4c0c296504b740": {
+"percentual": 19.4,
+"compras": 2
+},
+"e9584b38eb993dd2": {
+"percentual": 19.2,
+"compras": 1
+}
 }
 }

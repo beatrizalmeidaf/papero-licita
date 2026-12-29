@@ -49,6 +49,8 @@ class Banco:
         b = sqlite3.connect(arquivo, timeout=15)
         b.execute("pragma journal_mode=wal")
         b.executescript(ESQUEMA)
+        if "plano_ate" not in {r[1] for r in b.execute("pragma table_info(usuarios)")}:
+            b.execute("alter table usuarios add column plano_ate real not null default 0")  # fim do piloto; 0 não vence
         b.close()
 
     @contextmanager
@@ -154,15 +156,21 @@ class Banco:
         ).fetchone()[0]  # fmt: skip
         return {"plano": u["plano"], "usadas": n + (u["usadas_antes"] if teste else 0), "total": p.analises}  # fmt: skip
 
-    def mudar_plano(self, plano: str, *, email="", publico="", assinatura="", cliente="") -> bool:
+    def mudar_plano(self, plano: str, *, email="", publico="", assinatura="", cliente="", dias: int = 0) -> bool:
+        """`dias`: o plano acaba sozinho depois desse prazo (piloto). Sem ele, não vence."""
         if plano not in self.planos:
             raise ValueError("plano desconhecido")
         with self.abre() as b:
             n = b.execute(
-                "update usuarios set plano_desde=case when plano=? then plano_desde else ? end, plano=?, assinatura=?, cliente=coalesce(nullif(?,''),cliente) where (email=? and ?<>'') or (publico=? and ?<>'')",
-                (plano, time.time(), plano, assinatura or None, cliente, email, email, publico, publico),
+                "update usuarios set plano_desde=case when plano=? then plano_desde else ? end, plano=?, plano_ate=?, assinatura=?, cliente=coalesce(nullif(?,''),cliente) where (email=? and ?<>'') or (publico=? and ?<>'')",
+                (plano, time.time(), plano, time.time() + dias * 86400 if dias else 0, assinatura or None, cliente, email, email, publico, publico),
             ).rowcount  # fmt: skip
             return n > 0
+
+    def encerrar_pilotos(self) -> int:
+        """O piloto que venceu volta ao teste. Quem assinou no meio não tem prazo."""
+        with self.abre() as b:
+            return b.execute("update usuarios set plano='teste', plano_ate=0 where plano_ate>0 and plano_ate<?", (time.time(),)).rowcount
 
     def situacao_assinatura(self, assinatura: str, ativa: bool) -> None:
         """Assinatura encerrada volta ao teste. Só vale para a assinatura atual da conta."""

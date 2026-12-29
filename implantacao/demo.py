@@ -4,6 +4,7 @@ python implantacao/demo.py DESTINO PACOTE_DO_PNCP [PACOTE_DO_PNCP ...]
 """
 
 import base64
+import hashlib
 import html
 import io
 import json
@@ -99,7 +100,34 @@ ATESTADOS = [
     ("Execução de pavimentação asfáltica, terraplanagem e drenagem de vias urbanas", "Município de Pedra Clara", -1100, -500, [(18000, "m²")], True, "1020260001847", "Paulo Tavares, engenharia civil"),
     ("Serviços de portaria e controle de acesso", "Hospital Regional de Serra Alva", -1090, -5, [(65, "postos")], False, "", ""),
 ]
-AVISO = "Os contratos estão publicados no PNCP, mas são de empresas diferentes, reunidos aqui. No radar e nos preços, os nomes dos fornecedores foram omitidos. A busca funciona com as suas palavras, sobre um recorte do PNCP do dia indicado. As certidões, os atestados, o balanço, os pedidos ao órgão, as pessoas, a cidade e as datas das licitações também são inventados."
+AVISO = "Os contratos estão publicados no PNCP, mas são de empresas diferentes, reunidos aqui. No radar, nos concorrentes e nos preços, os nomes dos fornecedores foram omitidos. A busca funciona com as suas palavras, sobre um recorte do PNCP do dia indicado. As certidões, os atestados, o balanço, os pedidos ao órgão, as notas a receber, os custos do lance, a parceira com sanção, as pessoas, a cidade e as datas das licitações também são inventados."
+
+
+# notas inventadas: contrato no PNCP, número, emitida há, prazo, valor líquido e recebida há (None: em aberto)
+NOTAS = [("37115482000135-2-000157/2025", "1187", 97, 30, 48_310.72, None), ("37115482000135-2-000157/2025", "1214", 66, 30, 48_310.72, None), ("13100722000160-2-000111/2025", "1230", 48, 30, 21_964.05, None),
+         ("13100722000160-2-000111/2025", "1251", 18, 30, 21_964.05, None), ("00509968000148-2-004643/2025", "1209", 88, 30, 17_402.90, 21)]  # fmt: skip
+PARCEIRA = {"cnpj": "22222222000100", "nome": "Parceira fictícia Ltda.", "propria": False, "sancoes": [{"cadastro": "CEIS", "categoria": "Impedimento de licitar e contratar", "orgao": "Prefeitura de Pedra Clara", "uf": "GO", "fim": "2027-08-14", "alcance": "No ente que aplicou", "mesmo": True, "cnpj": "22222222000100", "processo": "0418/2025"}]}  # CNPJ impossível: os dígitos não batem
+
+
+def sem_nomes(real: str, busca: dict, clientes: set, dia: date, descontos: dict) -> dict:
+    """Os concorrentes do ramo no índice de verdade, sem dizer quem são."""
+    from papero_licita import concorrentes, radar
+    from papero_licita.web.empresa import link_pncp
+
+    busca, indice = radar.limpar(busca), Indice(Path(real))
+    r = concorrentes.agrupar(concorrentes.procurar(indice, busca, dia), CNPJ, clientes, dia)
+    nomes = {}
+    for n, x in enumerate(r["empresas"], 1):
+        nomes[x["nome"]] = f"Fornecedor {n}"
+        raiz = x.pop("raiz")
+        x.pop("compras")
+        if n <= concorrentes.LER:
+            x["desconto"] = descontos.get(hashlib.sha256(raiz.encode()).hexdigest()[:16])
+        x.update(cnpj="", nome=f"Fornecedor {n}", acabando=[{**c, "pncp": link_pncp(c["controle"])} for c in x["acabando"]])
+    for o in r["orgaos"]:
+        for q in o["quem"]:
+            q["nome"] = nomes.get(q["nome"], "Outro fornecedor")
+    return {"busca": busca, "ufs": radar.UFS, "lendo": False, "lidas_de": concorrentes.LER, "cobertura": indice.cobertura(), **r}
 
 
 def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
@@ -166,6 +194,9 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
                 x = c.get(f"/api/contratos/{i}/reajuste?indice={ficha['dados'].get('reajuste') or 'IPCA'}").json()
                 corpo = {"desde": x["desde"], "estado": etapa, "processo": processo, "protocolado": d(-n), "mes": x["mes"], "antes": round(x["atrasado_total"] - x["atrasado"], 2), "indice": x["indice"], "percentual": x["percentual"]}
                 c.put(f"/api/contratos/{i}/pedido", json=corpo).raise_for_status()
+            for controle, numero, emitida, prazo, valor, recebida in NOTAS:
+                corpo = {"contrato": ids[controle], "numero": numero, "emissao": d(-emitida), "vencimento": d(prazo - emitida), "valor": valor, **({"pago_em": d(-recebida), "valor_pago": valor} if recebida else {})}
+                c.post(f"/api/empresas/{e}/notas", json={"notas": [corpo]}).raise_for_status()
             nomes = {}
             for x, (dec, quem, n) in zip(exemplos, MESA):
                 a = banco.nova(conta, x["nome"])
@@ -199,7 +230,9 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
             guarda("radar", {**r, "clientes": clientes, "conferindo": False, "itens": [{**x, "plano": mercado["planos"].get(x["controle"])} for x in r["itens"]]})
             for n, x in enumerate(mercado["precos"].values()):
                 guarda(f"precos-{n}" if n else "precos", x)
-            for x in ("atestados", "pedidos", "balanco"):
+            guarda("sancoes", {"dia": d(0), "quem": [{"cnpj": CNPJ, "nome": EMPRESA, "propria": True, "sancoes": []}, PARCEIRA]})
+            guarda("concorrentes", sem_nomes(real, do_radar["busca"], set(clientes), dia, mercado["descontos"]))
+            for x in ("atestados", "pedidos", "balanco", "recebimentos"):
                 guarda(x, ver(f"empresas/{e}/{x}"))
             for i in ids.values():
                 if ver(f"contratos/{i}")["s"]["reajuste"]:
@@ -211,6 +244,9 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
                 guarda(n, x)
             guarda("papeis", ver(f"empresas/{e}/papeis"))
             guarda("licitacoes", {**ver(f"empresas/{e}/licitacoes"), "equipe": [DONA, CONTRATOS, PAPELADA]})
+            for i in {ids[x[0]] for x in NOTAS}:
+                for x in ("", *ver(f"contratos/{i}/cobranca")["indices"], "nenhum"):
+                    guarda(f"n-{i}" + (f"-{x}" if x else ""), ver(f"contratos/{i}/cobranca" + (f"?indice={x}" if x else "")))
             for i in ids.values():
                 guarda("c-" + i, {**ver(f"contratos/{i}"), "leitura": "1"})
             for a, i in nomes.items():
@@ -236,7 +272,7 @@ def main(destino: str, *pacotes: str) -> None:
         exemplos = list(varios.map(lambda x: exemplo(Path(x[1]), x[0], saida / "dados" / x[0]), zip(ids, pacotes)))
     eu = {
         "local": False, "contato": os.environ.get("PAPERO_CONTATO", CONTATO), "responsavel": "", "raiox": True, "fale": False, "whatsapp": re.sub(r"\D", "", os.environ.get("PAPERO_WHATSAPP", "")), "exemplos": exemplos, "llm": True, "ocr": 400, "max_mb": 200, "portal": False, "usuario": None,
-        "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "cnpjs": p.cnpjs, "pessoas": p.pessoas, "api": p.api, "aberto": False, "llm": p.llm} for k, p in _planos().items()},
+        "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "cnpjs": p.cnpjs, "pessoas": p.pessoas, "api": p.api, "aberto": False, "llm": p.llm, "inclui": p.inclui} for k, p in _planos().items()},
     }  # fmt: skip
     real = os.environ.get("PAPERO_INDICE") or sys.exit("diga em PAPERO_INDICE onde está o índice do PNCP")
     recortar(real, saida / "dados" / "busca", date.today())
@@ -276,6 +312,7 @@ def main(destino: str, *pacotes: str) -> None:
     # no exemplo o contrato não tem as páginas, então o botão leva ao PNCP
     emp = trocar(emp, "el('a',{class:'bt',href:'/a/'+c.leitura},'Ver nas páginas do contrato')", "el('a',{class:'bt',href:c.pncp,target:'_blank',rel:'noopener'},'Abrir o contrato no PNCP')")
     (saida / "empresa.js").write_text(emp, encoding="utf-8")
+    (saida / "dinheiro.js").write_text((TELAS / "dinheiro.js").read_text(encoding="utf-8").replace("location.pathname", "caminho()"), encoding="utf-8")
     shutil.copy(AQUI / "demo.js", saida / "demo.js")
     for f in TELAS.glob("*.svg"):
         shutil.copy(f, saida / f.name)
@@ -286,11 +323,11 @@ def main(destino: str, *pacotes: str) -> None:
     pag = (TELAS / "index.html").read_text(encoding="utf-8")
     dados = html.escape(json.dumps({e["id"]: {k: e[k] for k in ("docs", "pncp", "marcado")} for e in exemplos}, ensure_ascii=False))
     pag = trocar(pag, '<html lang="pt-BR">', f'<html lang="pt-BR" data-base="{base}" data-exemplos="{dados}">')  # fmt: skip
-    for a in ("icone.svg", "app.css", "empresa.js", "app.js"):
+    for a in ("icone.svg", "app.css", "empresa.js", "dinheiro.js", "app.js"):
         pag = trocar(pag, f'"/{a}"', f'"{base}/{a}"')
     pag = trocar(pag, f'<script src="{base}/empresa.js">', f'<script src="{base}/demo.js"></script>\n<script src="{base}/empresa.js">')  # fmt: skip
     pag = trocar(pag, '<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">')
-    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "consulta", "exemplos", "comparativo", "resultados", "entrar", "hoje", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "balanco", "pedidos", "precos", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
+    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "consulta", "exemplos", "comparativo", "resultados", "entrar", "hoje", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "balanco", "pedidos", "precos", "recebimentos", "concorrentes", "sancoes", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
         (saida / r).parent.mkdir(parents=True, exist_ok=True)
         (saida / r).write_text(pag, encoding="utf-8")
     for f in (AQUI.parent / "docs" / "video").glob("video.*"):

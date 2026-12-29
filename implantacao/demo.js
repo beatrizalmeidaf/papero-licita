@@ -18,8 +18,8 @@ const empurra=history.pushState.bind(history);history.pushState=(a,b,u)=>empurra
 const busca=window.fetch.bind(window);
 /* o painel: a análise aberta a partir dele continua com o menu dele */
 let veioDoPainel=false;
-const noPainel=p=>{if(/^\/(hoje|licitacoes|radar|abertas|contratos|documentos|atestados|balanco|pedidos|precos)/.test(p))veioDoPainel=true;else if(!p.startsWith('/a/'))veioDoPainel=false;return veioDoPainel};
-const TELA_P=[[/^\/api\/empresas$/,'empresas'],[/^\/api\/painel\//,'painel'],[/^\/api\/empresas\/[^/]+\/(contratos|papeis|licitacoes|radar|abertas|atestados|balanco|pedidos)$/,1],[/^\/api\/contratos\/([\w-]+)\/reajuste$/,1,'r-'],[/^\/api\/contratos\/([\w-]+)$/,1,'c-']];
+const noPainel=p=>{if(/^\/(hoje|licitacoes|radar|abertas|contratos|documentos|atestados|balanco|pedidos|precos|recebimentos|concorrentes|sancoes)/.test(p))veioDoPainel=true;else if(!p.startsWith('/a/'))veioDoPainel=false;return veioDoPainel};
+const TELA_P=[[/^\/api\/empresas$/,'empresas'],[/^\/api\/painel\//,'painel'],[/^\/api\/empresas\/[^/]+\/(contratos|papeis|licitacoes|radar|abertas|atestados|balanco|pedidos|recebimentos|concorrentes|sancoes)$/,1],[/^\/api\/contratos\/([\w-]+)\/cobranca$/,1,'n-'],[/^\/api\/contratos\/([\w-]+)\/reajuste$/,1,'r-'],[/^\/api\/contratos\/([\w-]+)$/,1,'c-']];
 const doPainel=u=>{for(const[p,n,a='']of TELA_P){const m=u.match(p);if(m)return'painel/'+a+(n===1?m[1]:n)}};
 /* a busca com as palavras de quem visita: roda no navegador, sobre um recorte do PNCP por estado (recorte.py).
    Mesmas regras do servidor (radar.py e abertas.py), menos o que ele confere na hora: aditivos, plano anual e itens. */
@@ -152,7 +152,7 @@ async function comPedidos(u){const le=n=>busca(`${BASE}/dados/painel/${n}.json`)
 async function mudaPedido(i,d){const c=await comPedidos('/api/contratos/'+i),a=c.pedido||{};if(!d.estado){MEXEU[i]=null;return{pedido:null}}
   const p={processo:'',nota:'',antes:0,percentual:0,protocolado:EU.hoje,contrato:i,...a,...d};p.protocolado=p.protocolado||EU.hoje;if(!a.mes)p.parado=RX.parcelas(p.mes,1,p.desde,EU.hoje,c.s.fim).atrasado+p.antes;return{pedido:MEXEU[i]=p}}
 window.fetch=(u,o)=>{const me=(o&&o.method)||'GET';
-  const rx=me==='GET'&&u.match(/^\/api\/raiox\/(\d*)$/);if(rx)return RX.valido(rx[1])?RX.ver(rx[1]).then(x=>new Response(JSON.stringify(x)),()=>new Response('{"detail":"não foi possível baixar os contratos; tente de novo"}',{status:502})):Promise.resolve(new Response('{"detail":"confira o CNPJ: os dígitos não batem"}',{status:400}));
+  const rx=me==='GET'&&u.match(/^\/api\/raiox\/(\d*)(?:\?rapido=1)?$/);if(rx)return RX.valido(rx[1])?RX.ver(rx[1]).then(x=>new Response(JSON.stringify(x)),()=>new Response('{"detail":"não foi possível baixar os contratos; tente de novo"}',{status:502})):Promise.resolve(new Response('{"detail":"confira o CNPJ: os dígitos não batem"}',{status:400}));
   const ra=me==='GET'&&u.match(/^\/api\/raiox\/(\d{14})\/ramo$/);if(ra)return RX.ramo(ra[1]).then(x=>new Response(JSON.stringify(x)),()=>new Response('{"detail":"não foi possível buscar agora; tente de novo"}',{status:502}));
   const rp=me==='GET'&&u.match(/^\/api\/raiox\/(\d{14})\/(reajuste|contrato|empresa)(?:\?(.*))?$/);if(rp)return RX.pede(rp[1],rp[2],new URLSearchParams(rp[3])).then(x=>new Response(JSON.stringify(x)),()=>new Response('{"detail":"não foi possível buscar agora; tente de novo"}',{status:502}));
   if(me==='PUT'&&/\/atribuir$/.test(u))return Promise.resolve(new Response(JSON.stringify({responsavel:JSON.parse(o.body).email})));
@@ -169,6 +169,8 @@ window.fetch=(u,o)=>{const me=(o&&o.method)||'GET';
   if(me==='GET'&&doPainel(u))return busca(`${BASE}/dados/${doPainel(u)}.json`);
   const pc=u.match(/^\/api\/empresas\/[^/]+\/precos(?:\?(.*))?$/);
   if(pc){const q=new URLSearchParams(pc[1]),t=(q.get('q')||'limpeza conservação').trim().toLowerCase(),n=['limpeza conservação','limpeza predial'].indexOf(t);return n<0||q.get('ufs')?Promise.resolve(new Response('{"detail":"na demonstração, só dá para ver “limpeza conservação” e “limpeza predial”, em todos os estados"}',{status:400})):busca(`${BASE}/dados/painel/precos${n?'-'+n:''}.json`)}
+  const cb=u.match(/^\/api\/contratos\/([\w-]+)\/cobranca\?(.*)$/);
+  if(cb){const q=new URLSearchParams(cb[2]);return+q.get('juros')||+q.get('multa')?Promise.resolve(new Response('{"detail":"na demonstração, só dá para trocar o índice"}',{status:400})):busca(`${BASE}/dados/painel/n-${cb[1]}-${q.get('indice')}.json`)}
   const rj=u.match(/^\/api\/contratos\/([\w-]+)\/reajuste\?(.*)$/);
   if(rj){const q=new URLSearchParams(rj[2]);return busca(`${BASE}/dados/painel/r-${rj[1]}${q.get('indice')?'-'+q.get('indice'):''}.json`).then(async r=>{const d=await r.clone().json();
     return q.get('de')===d.de&&Math.abs(q.get('valor')-d.valor_pedido)<.01&&+q.get('meses')===d.meses?r:new Response('{"detail":"na demonstração, só dá para trocar o índice"}',{status:400})})}

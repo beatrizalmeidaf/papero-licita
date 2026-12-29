@@ -8,6 +8,7 @@ import re
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -18,7 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from .. import ocr, pncp
 from ..relatorio_pdf import pdf as montar_pdf
 from . import correio, empresa
-from .banco import Banco, SemSaldo, email_valido
+from .banco import BRASILIA, Banco, SemSaldo, email_valido
 from .config import Config
 from .fila import Fila
 
@@ -148,8 +149,8 @@ def criar_app(cfg: Config) -> FastAPI:
             "contato": cfg.contato, "responsavel": cfg.responsavel, "exemplos": [{"id": a["id"], "nome": a["nome"], **json.loads(a["resumo"])} for a in prontos],
             "fale": bool(cfg.contato), "whatsapp": cfg.whatsapp, "raiox": bool(vigia.indice),
             "llm": bool(cfg.llm), "ocr": com_ocr, "max_mb": cfg.max_pacote // 1_000_000, "portal": bool(cfg.portal),
-            "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "cnpjs": p.cnpjs, "pessoas": p.pessoas, "api": p.api, "aberto": bool(p.link), "llm": bool(cfg.llm and p.llm)} for k, p in cfg.planos.items()},
-            "usuario": {"email": u["meu_email"], "dono": u["email"], "membro": u["membro"], "papel": u["papel"], "todas": u["so"] is None, "assinante": bool(u["assinatura"]), **banco.uso(u)} if u else None,
+            "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "cnpjs": p.cnpjs, "pessoas": p.pessoas, "inclui": p.inclui, "api": p.api, "aberto": bool(p.link), "llm": bool(cfg.llm and p.llm)} for k, p in cfg.planos.items()},
+            "usuario": {"email": u["meu_email"], "dono": u["email"], "membro": u["membro"], "papel": u["papel"], "todas": u["so"] is None, "assinante": bool(u["assinatura"]), "piloto_ate": datetime.fromtimestamp(u["plano_ate"], BRASILIA).date().isoformat() if u.get("plano_ate") else None, **banco.uso(u)} if u else None,
         }  # fmt: skip
 
     @app.post("/api/codigo")
@@ -334,7 +335,7 @@ def criar_app(cfg: Config) -> FastAPI:
         if cruz and any(a["nivel"] == "parece" for a in cruz["lista"]) and "atestado" in x["tipos"]:
             cruzado["atestado"] = {"situacao": "confira", "validade": None, "nome": "", "direto": False}
         x["cruzado"] = cruzado
-        return {**prazo, "sinal": vigia.sinal(x, ps, ats, emp) if x["decisao"] != "nao" else None, "economica": vigia.economica(x, emp), "sessao_informada": x["informada"], "tem_atestados": len(ats), "atestados": cruz, "mesa": {k: x[k] for k in ("empresa", "decisao", "responsavel", "nota", "acompanha", "conferida", "pncp")} | {"equipe": gestao.pessoas(a["usuario"], emp)},
+        return {**prazo, "sinal": vigia.sinal(x, ps, ats, emp) if x["decisao"] != "nao" else None, "economica": vigia.economica(x, emp), "sessao_informada": x["informada"], "tem_atestados": len(ats), "atestados": cruz, "mesa": {k: x[k] for k in ("empresa", "decisao", "responsavel", "nota", "acompanha", "conferida", "pncp", "lance")} | {"equipe": gestao.pessoas(a["usuario"], emp)},
                 "cruzado": cruzado}  # fmt: skip
 
     @app.delete("/api/analises/{i}")
@@ -434,7 +435,7 @@ def criar_app(cfg: Config) -> FastAPI:
 
     @app.get("/{arquivo:path}")
     def tela(arquivo: str):
-        nome = arquivo if arquivo in ("app.js", "app.css", "icone.svg", "logo-claro.svg", "logo-escuro.svg", "empresa.js") else "index.html"
+        nome = arquivo if arquivo in ("app.js", "app.css", "icone.svg", "logo-claro.svg", "logo-escuro.svg", "empresa.js", "dinheiro.js") else "index.html"
         if arquivo.startswith("api/"):
             raise HTTPException(404, "não existe")
         return FileResponse(TELAS / nome, headers={"Cache-Control": "no-cache"})

@@ -9,7 +9,7 @@ O que falta entre a demonstração e as primeiras vendas, na ordem. Preços cons
 | 3. Escolher o LLM | ligar a versão com IA | você, com uma chave de API |
 | 4. Servidor, domínio e e-mail | o site abre | você |
 | 5. Cobrança | o site vende | você, com CNPJ |
-| 6. Jurídico | vender sem risco desnecessário | advogado e contador |
+| 6. Jurídico e conferência | vender sem risco desnecessário | advogado, contador e especialista em contratos |
 
 Só passe do passo 2 se umas três pessoas aceitarem pagar. Até lá a demonstração basta.
 
@@ -21,21 +21,38 @@ Se mudar alguma regra depois disso, o número deixa de valer: colete um mês nov
 
 ## 2. Mostrar a quem compra
 
-Mande a [demonstração](https://beatrizalmeidaf.github.io/papero-licita/) para consultorias de licitação e empresas que disputam pregão toda semana. Ofereça analisar um edital que elas já leram e pergunte:
+**Comece por limpeza, vigilância e manutenção.** São contratos longos, com mão de obra, reajuste todo ano e muitas notas. O programa resolve mais para elas do que para quem só vende material.
 
-1. O que ele deixou passar?
-2. O que ele apontou à toa?
-3. Quanto tempo você gastaria nisso?
-4. Pagaria R$ 49 por mês por 20 análises? E R$ 149 por 100?
+**Antes da visita.** Deixe o painel da empresa pronto, para abrir na hora:
 
-A quem tem muitos contratos, peça o CNPJ e mostre o painel com os contratos da própria empresa. Pergunte:
+```bash
+docker compose exec app papero-licita visita 00.000.000/0001-00 11.111.111/0001-11
+```
+
+Os CNPJs da lista e os dos clientes são lidos de novo toda madrugada. Abra `https://SEU-DOMINIO/consulta#CNPJ` no dia e confira dois contratos no PNCP antes de sair.
+
+**A abertura.** Use o número que a tela mostra:
+
+> "Vocês têm 6 contratos com um ano ou mais sem reajuste publicado. Pela conta do IPCA, dá perto de R$ 9 mil por mês. É estimativa: o índice certo está no contrato, e pode haver pedido que o órgão ainda não publicou. Posso mostrar um por um?"
+
+Não diga que a empresa perdeu dinheiro. Diga que não há reajuste publicado.
+
+**Durante a conversa**, nesta ordem: abrir um contrato, baixar o ofício em Word, mostrar as notas a receber. Depois pergunte:
 
 1. Falta algum contrato, ou alguma data está errada?
-2. Quem controla hoje vencimento, reajuste e certidão, e em quê?
-3. Já perderam um reajuste ou uma disputa por prazo?
-4. Pagaria R$ 299 por mês?
+2. Quem controla hoje vencimento, reajuste e nota atrasada, e em quê?
+3. Quanto vocês têm para receber de órgão público hoje, e há quanto tempo?
+4. Até onde vocês baixam o lance, e quem decide?
 
-Os argumentos mais fortes são o painel pronto a partir do CNPJ e a retificação: ler só o que mudou.
+**A oferta: piloto de 30 dias, sem pagar.** Em troca, os números reais e um depoimento, com o [termo do piloto](contratos/piloto.md). Libere e o programa encerra sozinho:
+
+```bash
+docker compose exec app papero-licita plano EMAIL empresa --dias 30
+```
+
+No fim do piloto, ofereça o plano: R$ 149 para consultoria ou equipe pequena, R$ 699 para empresa com muitos contratos, com implantação e suporte. Preço dito antes do piloto evita surpresa.
+
+Para consultorias, mande a [demonstração](https://beatrizalmeidaf.github.io/papero-licita/) e ofereça analisar um edital que elas já leram: o que ele deixou passar, o que apontou à toa e quanto tempo levaria à mão.
 
 ## 3. Escolher o LLM
 
@@ -113,11 +130,20 @@ Confira antes de divulgar:
 - [ ] "Apagar minha conta" funciona;
 - [ ] a cópia de segurança foi restaurada uma vez.
 
-**Cópia de segurança.** Tudo fica no volume `dados`. Agende e leve para fora do servidor:
+**Cópia de segurança.** O programa copia o banco, os atestados e as análises todo dia para `/dados/copias` e guarda 14 dias. Isso protege de erro, não da perda do servidor. Para isso, monte outro disco ou uma pasta de outra máquina no `compose.yaml` e aponte `PAPERO_COPIAS` para ela:
+
+```yaml
+    volumes: [dados:/dados, /mnt/copias:/copias]   # e PAPERO_COPIAS=/copias no .env
+```
+
+Use um disco cifrado: a cópia tem os dados dos clientes. O índice do PNCP fica de fora, porque pode ser carregado de novo. Para testar a volta, sem mexer nos dados em uso:
 
 ```bash
-docker compose exec app python -c "import sqlite3; sqlite3.connect('/dados/papero.db').backup(sqlite3.connect('/dados/copia.db'))"
+docker compose exec app papero-licita copia
+docker compose exec app papero-licita restaurar /dados/copias/papero-AAAA-MM-DD.tar.gz /tmp/volta
 ```
+
+**Sanções.** Uma vez por dia o servidor baixa as listas CEIS e CNEP do Portal da Transparência. Ele precisa alcançar `portaldatransparencia.gov.br`. A tela mostra a data da lista.
 
 **Exemplos do site.** `PAPERO_EXEMPLOS` recebe endereços do PNCP separados por espaço. O servidor analisa cada um ao subir e eles aparecem sem login. Mantenha a concorrência do Espírito Santo em primeiro: o destaque da página inicial aponta para ela.
 
@@ -204,20 +230,21 @@ Quem pagar por Pix ou boleto fora do Stripe: `docker compose exec app papero-lic
 | Teste | grátis | 3 no total | sim |
 | Individual | R$ 49 por mês | 20 | não |
 | Escritório | R$ 149 por mês | 100 | sim |
-| Empresa | R$ 299 por mês | 400 | sim |
+| Empresa | R$ 699 por mês, com implantação e suporte | 400 | sim |
 
 O painel existe em todos. Teste e Individual têm 1 CNPJ e 2 pessoas; Escritório, 5 e 5; Empresa, 20 e 20.
 
 O Individual fica na faixa de quem já vende isso: [Adjudica](https://adjudica.com.br/analise-do-edital) a partir de R$ 49,90. Com esses preços, o servidor de € 86 se paga com cerca de 11 assinantes do Individual, ou 4 do Escritório, sem contar imposto, taxa do cartão e o seu tempo.
 
-Para as primeiras 5 a 10 consultorias, ofereça metade do preço por três meses em troca de retorno. Se muita gente disser que participa de poucas licitações, teste também uma análise avulsa por cerca de R$ 15; o site ainda não vende avulso.
+Se muita gente disser que participa de poucas licitações, teste também uma análise avulsa por cerca de R$ 15; o site ainda não vende avulso.
 
 Enquanto o ganho da IA não estiver confirmado com mais casos, não a use como motivo principal do preço. O que separa os planos é o volume.
 
-## 6. Jurídico
+## 6. Jurídico e conferência
 
 - CNPJ e nota fiscal de serviço: veja com um contador o enquadramento.
-- **Contratos:** há minutas do [acordo de suporte](contratos/suporte.md) e do [acordo de tratamento de dados](contratos/tratamento-de-dados.md). Um advogado precisa revisar as duas. Preencha os colchetes com o que você consegue cumprir: cópia de segurança, monitoramento e horário de atendimento dependem de você, não do programa.
+- **Contratos:** há minutas do [contrato de uso](contratos/servico.md), do [termo do piloto](contratos/piloto.md), do [acordo de suporte](contratos/suporte.md) e do [acordo de tratamento de dados](contratos/tratamento-de-dados.md). Um advogado precisa revisar as quatro. Preencha os colchetes com o que você consegue cumprir: cópia de segurança, monitoramento e horário de atendimento dependem de você, não do programa.
+- **Contas e ofícios:** entregue [VALIDACAO.md](VALIDACAO.md) a quem trabalha com contratos públicos, antes de cobrar de alguém. São cinco contas para refazer e quatro ofícios para ler.
 - Peça a um advogado que revise as páginas de privacidade e termos. Elas descrevem o que o programa faz, mas não passaram por revisão.
 - O contrato precisa dizer que é apoio à leitura e que a decisão é do cliente. O site já diz.
 - **Licença:** o código é público, para uso não comercial. Quem quiser copiar para vender precisa da sua permissão, mas consegue ler tudo. Se isso incomodar, torne o repositório privado antes do lançamento. Na conta gratuita do GitHub, a demonstração no Pages sai do ar junto.
