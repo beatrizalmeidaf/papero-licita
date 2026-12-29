@@ -56,7 +56,10 @@ def main(url):
     with sync_playwright() as p:
         g = p.chromium.launch(executable_path=os.environ.get("CHROMIUM")).new_page()
         g.goto(url)
-        g.wait_for_function('typeof lerNotas==="function"&&typeof EU==="object"&&!!EU?.hoje')
+        for _ in range(100):  # a segurança da página não deixa esperar com wait_for_function
+            if g.evaluate("()=>typeof lerNotas==='function'&&typeof EU==='object'&&!!EU?.hoje"):
+                break
+            g.wait_for_timeout(200)
         for n, (dados, e) in C.items():
             r = g.evaluate(JS, [base64.b64encode(dados).decode(), n])
             if (r.get("L") is not None) if e is None else sorted(r.get("L") or [], key=str) != sorted(e, key=str):
