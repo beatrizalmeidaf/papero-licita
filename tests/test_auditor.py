@@ -496,3 +496,47 @@ def test_ruidos_de_concorrencia_que_se_repetiam():
     assert not alerta("A vigência, que não se confunde com o prazo de execução da obra, é de 12 (doze) meses.", "O prazo de execução da obra será de 60 (sessenta) dias.")
     # o modelo de proposta do próprio edital com outra validade continua a aparecer
     assert alerta("O prazo de validade da proposta não será inferior a 60 (sessenta) dias.", "Esta proposta tem validade de 90 (noventa) dias.") == ["validade_proposta"]
+
+
+def test_objeto_no_edital_avulso():
+    """Sem os dados do PNCP, a licitação leva o nome do que se compra."""
+    from papero_licita import fatos
+    from papero_licita.modelo import Clausula, Documento
+
+    def f(*ts):
+        return fatos.objeto([Documento("e.pdf", "edital", clausulas=[Clausula(str(k), "e.pdf", t) for k, t in enumerate(ts)])])
+
+    assert f("1. DO OBJETO", "1.1. O objeto da presente licitação é a contratação de empresa para limpeza predial, conforme Termo de Referência.") == "Contratação de empresa para limpeza predial"
+    assert f("OBJETO: Aquisição de pneus e câmaras de ar para a frota municipal; valor de R$ 10,00") == "Aquisição de pneus e câmaras de ar para a frota municipal"
+    assert f("1. DO OBJETO........................... 3", "O pagamento será feito em 30 dias.") == ""
+
+
+def test_motor_do_navegador_da_o_mesmo_relatorio(tmp_path, monkeypatch):
+    """A demonstração lê com motor.py; o resultado tem de ser o do servidor."""
+    import json
+    import sys
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).parent.parent / "implantacao"))
+    sys.modules.pop("motor", None)
+    import motor
+    from fpdf import FPDF
+
+    from papero_licita import cli
+
+    p = FPDF()
+    p.add_page()
+    p.set_font("helvetica", size=11)
+    p.multi_cell(0, 7, "EDITAL DE PREGAO ELETRONICO\n1. O objeto da presente licitacao e a aquisicao de material de limpeza para as escolas.\n8.1 O licitante devera apresentar certidao de regularidade do FGTS.\n8.2 O licitante devera apresentar certidao negativa de falencia.")
+    pasta = tmp_path / "a" / "pacote"
+    pasta.mkdir(parents=True)
+    (pasta / "00_edital.pdf").write_bytes(bytes(p.output()))
+    cli.main(["auditar", str(pasta), "-o", str(tmp_path / "r.json")])
+    monkeypatch.setattr(motor, "RAIZ", tmp_path)
+    r = json.loads(motor.ler("a"))
+    assert r["relatorio"] == json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
+    assert r["indice"] == {"00_edital.pdf": "0.pdf"} and "fgts" in r["resumo"]["tipos"]
+    vazio = {"papeis": [], "atestados": [], "balanco": None, "pesos": {"n": 1, "vezes": {}}, "carteira": 0}
+    c = json.loads(motor.comparar(json.dumps(r["relatorio"]), r["nome"], json.dumps(vazio), "2026-12-30", "2027-01-20"))
+    assert c["item"]["sessao"] == "2027-01-20" and c["com_empresa"]["cruzado"]["fgts"]["situacao"] == "falta"
+    assert motor.folha("a", "0.pdf", 1, "10,10,80,30")[:4] == b"\x89PNG" and motor.relatorio(json.dumps(r["relatorio"]), "{}")[:4] == b"%PDF"

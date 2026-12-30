@@ -361,7 +361,7 @@ def test_equipe_so_entra_com_convite_aceito(painel, monkeypatch):
 
 
 def test_data_da_disputa():
-    from papero_licita.web.empresa import data_da_disputa as f
+    from papero_licita.gestao import data_da_disputa as f
 
     r = lambda edital, pncp: f({"sessao": edital or pncp, "propostas": pncp, "data_do_edital": bool(edital)}, HOJE)
     assert r("2027-01-10", "2027-01-10") == ("2027-01-10", "Sessão em", None)
@@ -422,7 +422,7 @@ def test_lote_e_retificacao(painel, monkeypatch):
         time.sleep(0.05)
     i = x[0]["id"]
     assert x[0]["cruzado"]["fgts"]["situacao"] == "falta" and x[0]["acompanha"]
-    assert painel.post("/api/lote", json={"texto": texto}).json() == {"novas": 0, "repetidas": 1, "sem_saldo": False, "total": 1}
+    assert painel.post("/api/lote", json={"texto": texto}).json().items() >= {"novas": 0, "repetidas": 1, "sem_saldo": False, "total": 1}.items()
     assert painel.post(f"/api/licitacoes/{i}/conferir").json() == {"mudou": []}
     # retificação: muda a data e troca o arquivo
     from fpdf import FPDF

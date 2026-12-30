@@ -89,13 +89,13 @@
   {
    "lote": "novembro 2025, concorrência eletrônica",
    "versao_das_regras": "40bcc3ce, a mesma de janeiro",
-   "processos": 49,
-   "alertas": 15,
-   "procedem": [1, 2, 4, 5, 6, 8, 9, 10, 11],
+   "processos": 50,
+   "alertas": 16,
+   "procedem": [1, 2, 4, 5, 6, 8, 9, 10, 11, 16],
    "ruido": [3, 7, 12, 13, 14, 15],
    "filtro_qwen3_14b_retirou": [12, 13, 14, 15],
-   "filtro_com_contexto_retirou": [3, 8, 12, 13, 14, 15],
-   "filtro_com_contexto_e_motivo_retirou": [3, 8, 12, 13, 14, 15]
+   "filtro_com_contexto_retirou": [3, 8, 12, 13, 14, 15, 16],
+   "filtro_com_contexto_e_motivo_retirou": [3, 8, 12, 13, 14, 15, 16]
   }
  ],
  "depois_do_ajuste_nao_cego": {

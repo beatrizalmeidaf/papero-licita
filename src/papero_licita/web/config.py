@@ -29,7 +29,7 @@ def _planos() -> dict[str, Plano]:
     com_llm = {p.strip() for p in e("PAPERO_LLM_PLANOS", "teste,escritorio,empresa").split(",") if p.strip()}
     com_api = {p.strip() for p in e("PAPERO_API_PLANOS", "teste,empresa").split(",") if p.strip()}
     planos = {
-        "teste": Plano("Teste grátis", 0, int(e("PAPERO_TESTE_ANALISES", "3")), 30, cnpjs=1, pessoas=2),
+        "teste": Plano("Teste grátis", 0, int(e("PAPERO_TESTE_ANALISES", "10")), 30, cnpjs=1, pessoas=2),
         "individual": Plano("Individual", int(e("PAPERO_INDIVIDUAL_PRECO", "49")), int(e("PAPERO_INDIVIDUAL_ANALISES", "20")), 180, e("PAPERO_INDIVIDUAL_LINK", ""), cnpjs=1, pessoas=2),
         "escritorio": Plano("Escritório", int(e("PAPERO_ESCRITORIO_PRECO", "149")), int(e("PAPERO_ESCRITORIO_ANALISES", "100")), 365, e("PAPERO_ESCRITORIO_LINK", ""), cnpjs=5, pessoas=5),
         "empresa": Plano("Empresa", int(e("PAPERO_EMPRESA_PRECO", "699")), int(e("PAPERO_EMPRESA_ANALISES", "400")), 730, e("PAPERO_EMPRESA_LINK", ""), cnpjs=20, pessoas=20, inclui="Implantação e suporte incluídos"),

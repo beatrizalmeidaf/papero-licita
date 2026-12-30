@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
@@ -276,6 +277,33 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
     return {"hoje": dia.isoformat(), "orgaos": orgaos, "demo": {"aviso": AVISO, "usuario": usuario}, "contratos": list(ids.values())}
 
 
+def motor(saida: Path) -> None:
+    """O leitor que roda no navegador: Pyodide e bibliotecas, conferidos por hash, mais o código do servidor."""
+    origem = Path(os.environ.get("PAPERO_MOTOR") or sys.exit("diga em PAPERO_MOTOR onde estão os arquivos de motor.sha256"))
+    saida.mkdir(exist_ok=True)
+    pacotes = []
+    for linha in (AQUI / "motor.sha256").read_text(encoding="utf-8").splitlines():
+        soma, nome = linha.split()
+        dados = (origem / nome).read_bytes()
+        if hashlib.sha256(dados).hexdigest() != soma:
+            raise SystemExit(f"{nome} não confere com motor.sha256")
+        (saida / nome).write_bytes(dados)
+        if nome.endswith(".whl"):
+            pacotes.append(nome)
+    import papero_extract
+    import papero_licita
+
+    with zipfile.ZipFile(saida / "papero.zip", "w", zipfile.ZIP_DEFLATED) as z:
+        z.write(AQUI / "motor.py", "motor.py")
+        for m in (papero_extract, papero_licita):
+            raiz = Path(m.__file__).parent
+            for f in sorted(raiz.rglob("*")):
+                if f.is_file() and "__pycache__" not in f.parts and ("telas" not in f.parts or f.name == "logo-claro.svg"):
+                    z.write(f, f.relative_to(raiz.parent).as_posix())
+    (saida / "pacotes.json").write_text(json.dumps([*pacotes, "papero.zip"]), encoding="utf-8")
+    shutil.copy(AQUI / "motor.js", saida / "motor.js")
+
+
 def _linhas(banco, sql: str) -> list:
     with banco.abre() as b:
         return b.execute(sql).fetchall()
@@ -283,7 +311,6 @@ def _linhas(banco, sql: str) -> list:
 
 def main(destino: str, *pacotes: str) -> None:
     dominio = os.environ.get("PAPERO_DEMO_DOMINIO", "")  # com domínio próprio, o site fica na raiz
-    base = "" if dominio else "/papero-licita"
     saida = Path(destino)
     if saida.exists() and any(saida.iterdir()):
         raise SystemExit(f"{saida} não está vazia")
@@ -307,26 +334,33 @@ def main(destino: str, *pacotes: str) -> None:
         e.pop("resumo")
     (saida / "dados" / "eu.json").write_text(json.dumps(eu, ensure_ascii=False), encoding="utf-8")
 
+    telas(saida, exemplos, contratos, orgaos, dominio)
+
+
+def telas(saida: Path, exemplos: list[dict], contratos: list[str], orgaos: list[str], dominio: str = "") -> None:
+    """As páginas e o leitor, por cima dos dados já prontos."""
+    base = "" if dominio else "/papero-licita"
     js = (TELAS / "app.js").read_text(encoding="utf-8")
     js = js.replace("location.pathname", "caminho()")
     js = trocar(js, "moldura();const p=caminho(),u=EU.usuario;", "const p=caminho();EU.usuario=noPainel(p)?EU.demo.usuario:null;const u=EU.usuario;moldura();")
     js = trocar(js, "nv('/documentos','Documentos'),nv('/conta','Conta')]", "nv('/documentos','Documentos'),nv('/','Sair do exemplo')]")
-    js = trocar(js, "nv('/entrar','Entrar'),agendar(", "nv('/hoje','Painel de exemplo'),agendar(")
-    js = trocar(js, "function entrar(){", "function entrar(){return entrarDemo()}function entrarSite(){")
+    js = trocar(js, "nv('/entrar','Entrar'),lk_bt(", "nv('/hoje','Painel de exemplo'),lk_bt(")
+    js = trocar(js, "function entrar(){", "function entrar(){return ir('/analisar')}function entrarSite(){")
+    js = trocar(js, "    itens.length>0&&el('dl',{class:'fatos'}", "    faixaGratis(),itens.length>0&&el('dl',{class:'fatos'}")
     site = (TELAS / "site.js").read_text(encoding="utf-8").replace("location.pathname", "caminho()")
     site, n = re.subn(r",el\('a',\{href:'https://github\.com/[^']*'\},'Método e erros conhecidos'\)", "", site)
     if n != 1 or "github.com" in js + site:
         raise SystemExit("sobrou endereço do GitHub na demonstração")  # fmt: skip
     # aberta pelo painel, a licitação usa a data inventada dele
-    js = trocar(js, "itens=[];document.title=A.nome", "itens=[],DP=EU.usuario&&A.sessao;if(DP){F.sessao=null;c.encerramento=DP}document.title=A.nome")
+    js = trocar(js, "itens=[];document.title=A.nome", "itens=[],DP=EU.usuario&&A.id.startsWith('exemplo')&&A.sessao;if(DP){F.sessao=null;c.encerramento=DP}document.title=A.nome")
     site = trocar(site, "    bloco('como','Como funciona'", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,width:1920,height:1080,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração em vídeo, com música e sem narração'}),el('figcaption',{class:'fraco peq'},'Um minuto e quinze, com música.')),
     bloco('como','Como funciona'""")
-    # sem cadastro nem envio, a segunda chamada é o painel de exemplo
-    site = trocar(site, "EU.raiox?lk('/consulta','Consultar meu CNPJ, sem cadastro'):X[0]&&lk('/a/'+X[0].id,'Ver um edital analisado')", "lk('/hoje','Testar com uma empresa de exemplo')")  # fmt: skip
+    site = trocar(site, "    bloco('seguranca',", "    doRamo(),vitrinePainel(),\n    bloco('seguranca',")
+    site = trocar(site, "análises grátis, sem cartão.", "análises grátis, sem cadastro. O arquivo não sai do seu computador.")
     (saida / "site.js").write_text(site, encoding="utf-8")
     shutil.copy(TELAS / "inter.woff2", saida / "inter.woff2")
-    js = trocar(js, "el('a',{class:'bt',href:'/entrar'},'Começar')", "EU.whatsapp?el('a',{class:'bt',target:'_blank',rel:'noopener',href:oi()},'Falar no WhatsApp'):el('a',{class:'bt',href:carta()},'Pedir acesso')")
-    js = trocar(js, ",lk('/entrar','Analise o seu de graça')", ",el('a',{href:EU.exemplos.find(e=>e.id===A.id).pncp,target:'_blank',rel:'noopener'},'Ver no PNCP')")  # fmt: skip
+    js = trocar(js, "el('a',{class:'bt',href:'/entrar'},'Começar')", "el('a',{class:'bt',href:'/analisar'},'Começar')")
+    js = trocar(js, ",lk('/entrar','Analise o seu de graça')", ",el('a',{href:EU.exemplos.find(e=>e.id===A.id).pncp,target:'_blank',rel:'noopener'},'Ver no PNCP'),lk('/analisar','Analisar o seu grátis')")  # fmt: skip
     (saida / "app.js").write_text(js, encoding="utf-8")
     emp = (TELAS / "empresa.js").read_text(encoding="utf-8").replace("location.pathname", "caminho()")
     emp = trocar(emp, "history.replaceState({},'',caminho())", "0")
@@ -336,6 +370,8 @@ def main(destino: str, *pacotes: str) -> None:
     for a in ("dinheiro.js", "indicadores.js"):
         (saida / a).write_text((TELAS / a).read_text(encoding="utf-8").replace("location.pathname", "caminho()"), encoding="utf-8")
     shutil.copy(AQUI / "demo.js", saida / "demo.js")
+    shutil.copy(AQUI / "gratis.js", saida / "gratis.js")
+    motor(saida / "motor")
     for f in TELAS.glob("*.svg"):
         shutil.copy(f, saida / f.name)
     css = (TELAS / "app.css").read_text(encoding="utf-8")
@@ -347,15 +383,15 @@ def main(destino: str, *pacotes: str) -> None:
     pag = trocar(pag, '<html lang="pt-BR">', f'<html lang="pt-BR" data-base="{base}" data-exemplos="{dados}">')  # fmt: skip
     for a in ("icone.svg", "app.css", "empresa.js", "dinheiro.js", "indicadores.js", "site.js", "app.js"):
         pag = trocar(pag, f'"/{a}"', f'"{base}/{a}"')
-    pag = trocar(pag, f'<script src="{base}/empresa.js">', f'<script src="{base}/demo.js"></script>\n<script src="{base}/empresa.js">')  # fmt: skip
+    pag = trocar(pag, f'<script src="{base}/empresa.js">', f'<script src="{base}/demo.js"></script>\n<script src="{base}/gratis.js"></script>\n<script src="{base}/empresa.js">')  # fmt: skip
     pag = trocar(pag, '<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">')
-    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "consulta", "exemplos", "comparativo", "resultados", "privacidade", "termos", "entrar", "hoje", "indicadores", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "balanco", "pedidos", "precos", "recebimentos", "concorrentes", "sancoes", *(f"contratos/{i}" for i in contratos), *(f"orgaos/{o}" for o in orgaos), *(f"a/{i}" for i in ids)))):
+    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("analisar", "painel", "planos", "consulta", "exemplos", "comparativo", "resultados", "privacidade", "termos", "entrar", "hoje", "indicadores", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "balanco", "pedidos", "precos", "recebimentos", "concorrentes", "sancoes", *(f"contratos/{i}" for i in contratos), *(f"orgaos/{o}" for o in orgaos), *(f"a/{e['id']}" for e in exemplos)))):
         (saida / r).parent.mkdir(parents=True, exist_ok=True)
         (saida / r).write_text(pag, encoding="utf-8")
     for f in (AQUI.parent / "docs" / "video").glob("video.*"):
         shutil.copy(f, saida / f.name)
     if revisao := os.environ.get("PAPERO_REVISAO"):  # página do especialista, feita por benchmark/revisao.py
-        (saida / "revisao").mkdir()
+        (saida / "revisao").mkdir(exist_ok=True)
         shutil.copy(revisao, saida / "revisao" / "index.html")
     (saida / ".nojekyll").touch()
     if dominio:

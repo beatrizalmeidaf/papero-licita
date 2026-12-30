@@ -24,7 +24,7 @@ from starlette.concurrency import run_in_threadpool
 from .. import abertas, aditivo, atestados, balanco, cadastro, casa_pncp, concorrentes, gestao, indicadores, lance, ocr, orcamento, orgao, pagamentos, pca, pncp, precos, radar, raiox, ramo, reajuste, sancoes, vendas
 from ..assunto import trocas
 from ..contratos import CAMPOS, Indice, cnpj_valido, coletar
-from ..habilitacao import TIPOS
+from ..habilitacao import TIPOS, rotulo
 from . import copia, correio, integra, zap
 from .banco import BRASILIA, Banco, SemSaldo, email_valido
 from .config import Config
@@ -80,10 +80,6 @@ MAX_LEITURAS = 150  # contratos em vigor lidos por empresa
 
 def hoje() -> date:
     return datetime.now(BRASILIA).date()
-
-
-def rotulo(tipo: str) -> str:
-    return re.sub(r"^Declaração: (.)", lambda m: m[1].upper(), TIPOS[tipo][1]) if tipo in TIPOS else "Documento"
 
 
 def link_pncp(controle: str) -> str:
@@ -295,7 +291,7 @@ class Gestao:
             if empresa and r["empresa"] not in (empresa, None):
                 continue
             x = {**dict(r), "resumo": json.loads(r["resumo"]), "marcas": json.loads(r["marcas"]), "decisao": r["decisao"] or "", "responsavel": r["responsavel"] or "", "nota": r["nota"] or "", "lance": json.loads(r["lance"]) if r["lance"] else None}
-            x["sessao"], x["o_que"], x["outra_data"] = data_da_disputa(x["resumo"], dia)
+            x["sessao"], x["o_que"], x["outra_data"] = gestao.data_da_disputa(x["resumo"], dia)
             if x["informada"]:  # a pessoa corrigiu, ou o edital avulso não dizia
                 x["sessao"], x["o_que"], x["outra_data"] = x["informada"], "Sessão em", None
             x["limite_pedido"] = d.isoformat() if (d := reajuste.limite_pedido(x["sessao"])) else None
@@ -381,20 +377,6 @@ class Gestao:
         """Só o que veio de fora: licitação nova, mudança em licitação ou contrato. Os prazos já estão na agenda."""
         with self.banco.ler() as b:
             return [dict(r) for r in b.execute("select id,criado,nivel,titulo,texto,link,empresa from avisos where conta=? and lido=0 and (chave like 'mudou:%' or chave like 'termo:%' or chave like 'novas:%' or chave like 'gancho:%') order by criado desc limit 50", (conta,)) if so is None or r["empresa"] in so]  # fmt: skip
-
-
-def data_da_disputa(resumo: dict, hoje_: date) -> tuple[str | None, str, str | None]:
-    """A data que vale para os avisos, o que ela é e a outra, se edital e PNCP discordam.
-
-    Entre duas datas por vir, vale a mais cedo. Se uma já passou, vale a que falta (adiamento)."""
-    edital = str(resumo.get("sessao") or "")[:10] if resumo.get("data_do_edital", True) else ""
-    propostas = str(resumo.get("propostas") or "")[:10]
-    ds = {d: n for d, n in ((propostas, "Propostas até"), (edital, "Sessão em")) if gestao.dia(d)}
-    if not ds:
-        return None, "", None
-    vem = [d for d in ds if d >= hoje_.isoformat()]
-    vale = min(vem) if vem else max(ds)
-    return vale, ds[vale], next((d for d in ds if d != vale), None)
 
 
 def abrir_contrato(r: dict, dia: date) -> dict:
@@ -880,10 +862,7 @@ class Vigia:
         marca = (arq.stat().st_mtime_ns, hoje(), hashlib.sha256(json.dumps(ats, sort_keys=True).encode()).hexdigest())
         if (ja := self._cruzados.get(a["id"])) and ja[0] == marca:
             return ja[1]
-        rel = json.loads(arq.read_text(encoding="utf-8"))
-        pede = [q["fonte"]["trecho"] for q in (rel.get("atestado") or {}).get("quantidades", [])]
-        do_que = (rel.get("contratacao") or {}).get("objeto") or str(((rel.get("fatos") or {}).get("objeto") or {}).get("valor") or a["nome"])
-        r = atestados.cruzar(rel.get("atestado"), do_que, ats, hoje(), self.indice.peso() if self.indice else lambda k: 1.0, pede)
+        r = atestados.do_relatorio(json.loads(arq.read_text(encoding="utf-8")), a["nome"], ats, hoje(), self.indice.peso() if self.indice else lambda k: 1.0)
         if len(self._cruzados) > 2000:
             self._cruzados.clear()
         self._cruzados[a["id"]] = (marca, r)
@@ -898,10 +877,7 @@ class Vigia:
         if (ja := self._economica.get(a["id"])) and ja[0] == marca:
             exige, valor = ja[1]
         else:
-            rel = json.loads(arq.read_text(encoding="utf-8"))
-            vs = [v["valor"] for c in rel.get("contradicoes") or [] if c.get("nivel") == "principal" and c.get("nome") == "Valor total estimado" for v in c["valores"] if isinstance(v["valor"], (int, float))]
-            unico = (rel.get("fatos") or {}).get("valor_total", {}).get("valor") or (rel.get("contratacao") or {}).get("valor")
-            exige, valor = rel.get("economica"), max(vs) if vs else unico  # o edital diz dois valores: a conta usa o maior
+            exige, valor = balanco.do_relatorio(json.loads(arq.read_text(encoding="utf-8")))
             if len(self._economica) > 2000:
                 self._economica.clear()
             self._economica[a["id"]] = (marca, (exige, valor))
@@ -2401,8 +2377,8 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         if emp or u["so"] is not None:
             minha_empresa(emp or "", u)
         with banco.ler() as b:
-            ja = {pncp.identificar(r["endereco"]) for r in b.execute("select endereco from analises where usuario=? and estado in ('fila','lendo','pronta') and endereco<>'' and endereco not like 'contrato:%'", (u["id"],))}
-        novas, parou = 0, False
+            ja = {pncp.identificar(r["endereco"]): r["id"] for r in b.execute("select id, endereco from analises where usuario=? and estado in ('fila','lendo','pronta') and endereco<>'' and endereco not like 'contrato:%'", (u["id"],))}
+        novas, parou, abre = 0, False, [ja[x] for x in ids if x in ja]
         for c, ano, seq in ids:
             if (c, ano, seq) in ja:
                 continue
@@ -2418,10 +2394,11 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             with banco.abre() as b:
                 b.execute("insert or ignore into mesa(analise,empresa) values(?,?)", (i, emp))
             fila.por(i)
+            abre.append(i)
             novas += 1
         if novas:
             fez(u, f"mandou analisar {novas} licitações do PNCP" if novas > 1 else "mandou analisar a licitação " + endereco.split("/editais/")[1], emp or "", "/licitacoes")
-        return {"novas": novas, "repetidas": sum(x in ja for x in ids), "sem_saldo": parou, "total": len(ids)}
+        return {"novas": novas, "repetidas": sum(x in ja for x in ids), "sem_saldo": parou, "total": len(ids), "ids": abre}
 
     # --- avisos, agenda e equipe
     @app.post("/api/resolver")

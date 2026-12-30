@@ -58,9 +58,11 @@ def montar(
     for c in alertas:  # número lido de imagem pode ser erro de leitura: não vai para os principais
         if any(f.get("imagem") for v in c["valores"] for f in v["fontes"]):
             c["nivel"] = "conferir"
+    do_pncp = contratacao(pncp)
     return {
         "aviso": AVISO,
-        "contratacao": contratacao(pncp),
+        "contratacao": do_pncp,
+        **({"objeto": o} if not do_pncp.get("objeto") and (o := fatos.objeto(atuais)) else {}),
         "fatos": fatos_principais(atuais),
         "documentos": [
             {"nome": d.nome, "tipo": d.tipo, "paginas": d.paginas, "clausulas": len(d.clausulas), "erro": d.erro,
@@ -209,3 +211,28 @@ def markdown(rel: dict) -> str:
         o += ["", "## 9. Regras da disputa", "", "Onde o edital trata de cada assunto; o trecho não foi interpretado.", ""]
         o += [f"- **{x['nome']}** ({_onde(x['fontes'][0])}): {_linha(x['fontes'][0]['trecho'])}" for x in rel["regras"]]
     return "\n".join(o) + "\n"
+
+
+def titulo(rel: dict) -> str:
+    if objeto := (rel.get("contratacao") or {}).get("objeto") or rel.get("objeto"):
+        return re.sub(r"^\[[^\]]*\]\s*-\s*", "", objeto)  # "[Portal de Compras Públicas] - "
+    ds = sorted(rel["documentos"], key=lambda d: (d["tipo"] != "edital", d["versao_antiga"]))
+    nome = re.sub(r"^(\d\d_)+|\.\w{3,4}$", "", ds[0]["nome"].split("/")[-1]) if ds else ""
+    return " ".join(nome.replace("_", " ").split()) or "Pacote sem nome"
+
+
+def resumir(rel: dict) -> dict:
+    if rel.get("contrato"):  # os dados curtos que o painel mostra
+        out = {r["assunto"]: r["dado"] for r in rel["regras"] if r["dado"]}
+        base = next((r.get("data_base") for r in rel["regras"] if r["assunto"] == "reajuste"), "")
+        return {"lido": True, **out, **({"data_base": base} if base else {})}
+    exig = {e["tipo"] for e in rel["exigencias"] if e["situacao"] == "exigido"}
+    c = rel.get("contratacao") or {}
+    return {
+        "tipos": sorted(exig - {"outro_documento", "sicaf"}), "pontos": sorted({r["assunto"] for r in rel.get("regras") or []} & {"visita", "amostra", "garantia_proposta", "garantia_contrato", "me_epp"}),
+        "valor": (rel.get("fatos") or {}).get("valor_total", {}).get("valor") or c.get("valor"), "documentos": len(exig), "orgao": c.get("orgao", ""), "local": c.get("local", ""), "modalidade": c.get("modalidade", ""),
+        "paginas": sum(d["paginas"] or 0 for d in rel["documentos"]), "sessao": (rel.get("fatos") or {}).get("sessao", {}).get("valor") or c.get("encerramento", ""),
+        "propostas": str(c.get("encerramento") or "")[:10], "data_do_edital": bool((rel.get("fatos") or {}).get("sessao")),
+        "divergencias": sum(x["nivel"] == "principal" and not x.get("provavel_ruido") for x in rel["contradicoes"]),
+        "mudancas": sum(r["relevantes"] for r in rel["retificacoes"]),
+    }  # fmt: skip

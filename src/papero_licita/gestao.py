@@ -268,6 +268,20 @@ PONTOS = {"visita": "Visita técnica: verificar se é obrigatória e o prazo", "
 NIVEIS = ("impede", "resolver", "atento")
 
 
+def data_da_disputa(resumo: dict, hoje: date) -> tuple[str | None, str, str | None]:
+    """A data que vale para os avisos, o que ela é e a outra, se edital e PNCP discordam.
+
+    Entre duas datas por vir, vale a mais cedo. Se uma já passou, vale a que falta (adiamento)."""
+    edital = str(resumo.get("sessao") or "")[:10] if resumo.get("data_do_edital", True) else ""
+    propostas = str(resumo.get("propostas") or "")[:10]
+    ds = {d: n for d, n in ((propostas, "Propostas até"), (edital, "Sessão em")) if dia(d)}
+    if not ds:
+        return None, "", None
+    vem = [d for d in ds if d >= hoje.isoformat()]
+    vale = min(vem) if vem else max(ds)
+    return vale, ds[vale], next((d for d in ds if d != vale), None)
+
+
 def sinal(x: dict, contas: list[dict] | None, papeis: int, atestados: int, hoje: date, nomes=str, cruz: dict | None = None, economica: dict | None = None) -> dict | None:
     """O que pesa na decisão de disputar, num olhar. Cruza o edital com o que a empresa cadastrou.
 

@@ -332,3 +332,10 @@ def cruzar(exige: dict | None, objeto: str, meus: list[dict], hoje: date, peso=l
         com = [{"id": a["id"], "nome": a.get("profissional") or "", "cat": a.get("cat") or ""} for a in usa if a.get("conselho") or a.get("cat")]
         prof = {"fontes": [x["fonte"] for x in e["profissional"]], "de": com, "situacao": "sem_dado" if not com else "alcanca" if any(x["nome"] for x in com) else "sem_nome"}
     return {"profissional": prof, "lista": lista, "contas": contas, "soma": e.get("soma"), "conselho": e.get("conselho"), "sem_registro": bool(e.get("conselho")) and bool(usa) and not any(a.get("conselho") or a.get("cat") for a in usa)}
+
+
+def do_relatorio(rel: dict, nome: str, meus: list[dict], hoje: date, peso=lambda k: 1.0) -> dict:
+    """`cruzar` a partir do relatório pronto de uma licitação."""
+    pede = [q["fonte"]["trecho"] for q in (rel.get("atestado") or {}).get("quantidades", [])]
+    do_que = (rel.get("contratacao") or {}).get("objeto") or rel.get("objeto") or nome
+    return cruzar(rel.get("atestado"), do_que, meus, hoje, peso, pede)

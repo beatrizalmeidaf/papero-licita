@@ -507,3 +507,41 @@ def anexos_ausentes(docs: list[Documento]) -> list[dict]:
             continue
         out.append({"anexo": k, "titulo": titulo, "situacao": "revisar", "citado_em": c.citar()})
     return out
+
+
+_OBJETO = re.compile(
+    r"\bobjeto\b(?:\s+(?:d[aeo]st?[ae]?|d[ao]|a|o|presente|deste|desta|licita[çc][ãa]o|certame|preg[ãa]o|eletr[ôo]nic[oa]|presencial|concorr[êe]ncia|dispensa|edital|instrumento|termo|de|refer[êe]ncia|contrata[çc][ãa]o|procedimento|aviso|direta|licitat[óo]rio|processo|credenciamento|chamamento|p[úu]blico)\b)*"
+    r"\s*(?:[:–-]|,?\s*(?:[ée]|ser[áa]|consiste|constitui|compreende|visa|refere-se|destina-se|tem por objeto)\b(?:-se)?)\s*(?:n?[ao]\s|em\s)?(.{25,})",
+    re.IGNORECASE | re.DOTALL,
+)
+_SO_TITULO = re.compile(r"^\W*[\d.]*\W*(?:d[oa] )?objeto(?: da (?:licitacao|contratacao))?\W*$")
+
+
+_ABRE = re.compile(  # o que vem antes do objeto de verdade
+    r"^(?:(?:(?:constitui |[oa] )?(?:objeto d[ao]|presente) (?:presente )?(?:licita[çc][ãa]o|certame|preg[ãa]o|contrata[çc][ãa]o)(?: eletr[ôo]nic[oa])?,? ?(?:[ée] (?:a de |[oa] )?|visa (?:[oa] )?|consiste (?:em|n[oa]) |tem (?:por|como) (?:objeto|finalidade) (?:[oa] )?|[oa] )?)"
+    r"|(?:[oa] )?(?:escolha|sele[çc][ãa]o) d[ae] proposta mais vantajosa(?: para)?(?: [oa])? )+",
+    re.IGNORECASE,
+)
+
+
+def objeto(docs: list[Documento]) -> str:
+    """O que se compra, nas palavras do edital: dá nome à licitação que chega sem os dados do PNCP."""
+    vivos = [d for d in docs if not d.erro and not d.igual_a]
+    for tipo in ("edital", "termo_referencia"):
+        for d in vivos:
+            if d.tipo != tipo:
+                continue
+            titulo = False
+            for c in d.clausulas[:120]:
+                t = " ".join(c.texto.split())
+                if _SO_TITULO.match(dobrar(t)):
+                    titulo = True
+                    continue
+                achou = _OBJETO.search(t[:1500])
+                resto = achou[1] if achou and achou.start() < 260 else re.sub(r"^[\d.\s–-]+", "", t) if titulo and len(t) > 40 else ""
+                titulo = False
+                resto = re.split(r";|\.\s+(?=[A-ZÀ-Ú0-9])|,? (?:conforme|nos termos|de acordo com|nas condi[çc][õo]es|segundo) (?=\w)", resto)[0].strip(" .,:“”\"'")
+                resto = _ABRE.sub("", resto)
+                if len(resto) >= 25 and "....." not in resto and not re.match(r"(?:a|o|à|ao)?\s*(?:descri[çc]|compatibil|classificad|contrata[çc][ãa]o (?:é|ser))", resto, re.IGNORECASE):
+                    return resto[0].upper() + resto[1:300]
+    return ""

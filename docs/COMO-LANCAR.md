@@ -258,6 +258,8 @@ export PAPERO_INDICE=/caminho/contratos.db              # de onde sai o recorte 
 python implantacao/demo.py pagina PACOTE [PACOTE ...]   # pastas baixadas do PNCP, com processo.json
 ```
 
+A demonstração oferece 10 análises grátis do edital de quem visita. A leitura roda no navegador da pessoa, com o mesmo código do servidor (`implantacao/motor.js`, `motor.py` e `gratis.js`), e o arquivo não sai do computador dela. Para montar, `PAPERO_MOTOR` aponta para a pasta com os arquivos de `implantacao/motor.sha256`: o núcleo do Pyodide 314.0.8 e as bibliotecas, cerca de 20 MB. No navegador não há leitura de página escaneada, RAR nem 7Z, e a contagem das 10 fica no próprio navegador: quem limpar os dados recomeça.
+
 A consulta por CNPJ da demonstração usa um recorte do índice: publique de novo quando ele andar. `PAPERO_WHATSAPP` mostra o botão de contato.
 
 **Domínio próprio na demonstração.** Rode com `PAPERO_DEMO_DOMINIO=licita.exemplo.com.br`: as páginas passam para a raiz e o arquivo `CNAME` sai junto. No Registro.br, aponte um `CNAME` do subdomínio para `beatrizalmeidaf.github.io`. O fim do vídeo mostra o e-mail de `CONTATO` (em `implantacao/demo.py`), e não o endereço do site.

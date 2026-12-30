@@ -17,18 +17,18 @@ Object.defineProperty(HTMLAnchorElement.prototype,'href',{configurable:true,get(
 const empurra=history.pushState.bind(history);history.pushState=(a,b,u)=>empurra(a,b,comBase(u));
 const busca=window.fetch.bind(window);
 /* o painel: a análise aberta a partir dele continua com o menu dele */
-let veioDoPainel=false;
-const noPainel=p=>{if(/^\/(hoje|indicadores|orgaos|licitacoes|radar|abertas|contratos|documentos|atestados|balanco|pedidos|precos|recebimentos|concorrentes|sancoes)/.test(p))veioDoPainel=true;else if(!p.startsWith('/a/'))veioDoPainel=false;return veioDoPainel};
+let veioDoPainel=(()=>{try{return sessionStorage.getItem('papero-painel')==='1'}catch{return false}})();const anotaPainel=()=>{try{sessionStorage.setItem('papero-painel',veioDoPainel?'1':'')}catch{}};
+const noPainel=p=>{if(/^\/(hoje|indicadores|orgaos|licitacoes|radar|abertas|contratos|documentos|atestados|balanco|pedidos|precos|recebimentos|concorrentes|sancoes)/.test(p))veioDoPainel=true;else if(!p.startsWith('/a/'))veioDoPainel=false;anotaPainel();return veioDoPainel};
 const TELA_P=[[/^\/api\/empresas$/,'empresas'],[/^\/api\/painel\//,'painel'],[/^\/api\/empresas\/[^/]+\/(contratos|papeis|licitacoes|radar|abertas|atestados|balanco|pedidos|recebimentos|concorrentes|sancoes|indicadores)$/,1],[/^\/api\/orgaos\/(\d{14})/,1,'orgao-'],[/^\/api\/contratos\/([\w-]+)\/cobranca$/,1,'n-'],[/^\/api\/contratos\/([\w-]+)\/reajuste$/,1,'r-'],[/^\/api\/contratos\/([\w-]+)$/,1,'c-']];
 const doPainel=u=>{for(const[p,n,a='']of TELA_P){const m=u.match(p);if(m)return'painel/'+a+(n===1?m[1]:n)}};
 /* a busca com as palavras de quem visita: roda no navegador, sobre um recorte do PNCP por estado (recorte.py).
    Mesmas regras do servidor (radar.py e abertas.py), menos o que ele confere na hora: aditivos, plano anual e itens. */
-let BUSCA=null;const LIDOS={};
+let BUSCA_=null;const LIDOS={};
 const leva=n=>LIDOS[n]=LIDOS[n]||busca(`${BASE}/dados/busca/${n}.json`).then(r=>{if(!r.ok)throw Error(n);return r.json()}).catch(e=>{delete LIDOS[n];throw e});
 const dobra=t=>t.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/\s+/g,' ').trim();
 const casos=fs=>fs.map(f=>[f,(dobra(f).match(/[a-z0-9]+/g)||[]).map(p=>new RegExp('\\b'+p))]).filter(([,p])=>p.length);
 const endereco=c=>{const m=c.match(/^(\d{14})-(\d)-(\d+)\/(\d{4})$/);return`https://pncp.gov.br/app/${m[2]==='1'?'editais':'contratos'}/${m[1]}/${m[4]}/${Number(m[3])}`};
-async function procura(qual){
+async function procura(qual,BUSCA){
   const pronto=await busca(`${BASE}/dados/painel/${qual}.json`).then(r=>r.json()),G=await leva('indice'),t=qual==='radar'?'r-':'a-',ok=casos(BUSCA.palavras),nao=casos(BUSCA.menos),meus=new Set(pronto.clientes);
   const ufs=G.arquivos.filter(a=>a.startsWith(t)&&(!BUSCA.ufs.length||BUSCA.ufs.includes(a.slice(2)))),tem=(ps,x)=>ps.every(p=>p.test(x)),achados=[];
   for(const[n,ls]of(await Promise.all(ufs.map(async a=>[a.slice(2),await leva(a)]))))for(const l of ls){const x=dobra(l[4]),achou=ok.filter(([,p])=>tem(p,x)).map(([f])=>f);if(achou.length&&!nao.some(([,p])=>tem(p,x)))achados.push([n,l,achou])}
@@ -168,10 +168,9 @@ window.fetch=(u,o)=>{const me=(o&&o.method)||'GET';
   if(me==='PUT'&&/\/cadastro$/.test(u))return Promise.resolve(new Response('{"ok":true}'));
   if(me!=='GET'&&/^\/api\/(resolver|licitacoes\/[\w-]+)$/.test(u))return Promise.resolve(new Response('{"ok":true}'));
   if(me==='PUT'&&/\/abertas$/.test(u)||me==='PUT'&&/\/radar$/.test(u)&&/seguir/.test(o.body))return Promise.resolve(new Response('{"ok":true}'));
-  if(me==='PUT'&&/\/radar$/.test(u)){BUSCA=JSON.parse(o.body);return Promise.resolve(new Response('{"ok":true}'))}
+  if(me==='PUT'&&/\/radar$/.test(u)){BUSCA_=JSON.parse(o.body);return Promise.resolve(new Response('{"ok":true}'))}
   const rc=me==='POST'&&u.match(/^\/api\/repactuacao\/(convencao|planilha)$/);if(rc)return busca(`${BASE}/dados/painel/${rc[1]}.json`);
-  if(me==='POST'&&u==='/api/lote')return Promise.resolve(new Response('{"detail":"na demonstração não dá para mandar ler um edital; veja os editais já analisados em Licitações"}',{status:400}));
-  const pr=me==='GET'&&BUSCA&&u.match(/\/(radar|abertas)$/);if(pr)return procura(pr[1]).then(x=>new Response(JSON.stringify(x)),()=>new Response('{"detail":"não foi possível baixar os dados da busca; tente de novo"}',{status:502}));
+  const pr=me==='GET'&&BUSCA_&&u.match(/\/(radar|abertas)$/);if(pr)return procura(pr[1],BUSCA_).then(x=>new Response(JSON.stringify(x)),()=>new Response('{"detail":"não foi possível baixar os dados da busca; tente de novo"}',{status:502}));
   if(me==='GET'&&doPainel(u))return busca(`${BASE}/dados/${doPainel(u)}.json`);
   const pc=u.match(/^\/api\/empresas\/[^/]+\/precos(?:\?(.*))?$/);
   if(pc){const q=new URLSearchParams(pc[1]),t=(q.get('q')||'limpeza conservação').trim().toLowerCase(),n=['limpeza conservação','limpeza predial'].indexOf(t);return n<0||q.get('ufs')?Promise.resolve(new Response('{"detail":"na demonstração, só dá para ver “limpeza conservação” e “limpeza predial”, em todos os estados"}',{status:400})):busca(`${BASE}/dados/painel/precos${n?'-'+n:''}.json`)}
@@ -183,9 +182,6 @@ window.fetch=(u,o)=>{const me=(o&&o.method)||'GET';
     return igual('de',v=>v===d.de)&&igual('valor',v=>Math.abs(v-d.valor_pedido)<.01)&&igual('meses',v=>+v===d.meses)?r:new Response('{"detail":"na demonstração, só dá para trocar o índice"}',{status:400})})}
   const m=u.match(/^\/api\/analises\/([\w-]+)(\/relatorio)?$/),f=u==='/api/eu'?'eu':m&&EXEMPLOS[m[1]]&&`${m[1]}/${m[2]?'relatorio':'analise'}`;
   return f?busca(`${BASE}/dados/${f}.json`):Promise.resolve(new Response('{"detail":"isto não funciona na demonstração"}',{status:400}))};
-function entrarDemo(){document.title='Cadastro ainda fechado | Papero Licita';
-  por('estreita',el('h1',{},'O cadastro ainda não abriu'),el('p',{},'Esta é uma demonstração, com licitações e contratos reais já lidos. O envio de arquivos fica pronto quando o site for para o servidor dele.'),
-    el('div',{class:'lin'},el('a',{class:'bt p',href:'/hoje'},'Abrir o painel de exemplo')))}
 /* o destaque, que no site vem desenhado na imagem */
 new MutationObserver(()=>{const i=document.querySelector('.pag>img[src*="#"]:not([data-r])');if(!i)return;i.dataset.r=1;
   const[a,b,c,d]=i.src.split('#')[1].split(',').map(Number),x=200/i.naturalWidth,y=200/i.naturalHeight,m=document.createElement('div');m.className='risco';

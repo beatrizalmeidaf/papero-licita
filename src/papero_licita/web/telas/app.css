@@ -201,3 +201,9 @@ button[aria-busy=true]{cursor:progress;opacity:.75}button[aria-busy=true]::after
 @media(prefers-reduced-motion:reduce){.osso,.gira::before,button[aria-busy=true]::after,body.andando::before{animation-duration:0s;animation-iteration-count:1}}
 @media(max-width:62rem){.heroi,.modulo,.prova,.legal-c{grid-template-columns:minmax(0,1fr)}.sumario{position:static;border-bottom:1px solid var(--linha);padding-bottom:1.5rem}.site>.faixa{grid-template-columns:minmax(0,1fr)}.legal-c{gap:2rem}}
 @media(max-width:44rem){.selos{grid-template-columns:repeat(2,minmax(0,1fr))}.tres-p,.garantias,.pe{grid-template-columns:minmax(0,1fr)}.folha-ex{width:94%;padding:1.4rem 1.3rem 1rem}.alerta-ex{width:88%}.vitrine{padding-bottom:8.5rem}.modulo{min-height:0}.site .abas{gap:1.2rem}#topo nav .bt.p{gap:0}#topo:has(.bt.p){flex-wrap:nowrap}#topo:has(.bt.p) nav{width:auto;margin:0 0 0 auto;overflow:visible}#topo .bt.p{margin-left:.3rem;padding:.4rem .7rem;min-height:2.4rem;font-size:.9rem;white-space:nowrap}}
+.promessa>p.letra{font-size:.95rem;margin-top:-.6rem}
+.saldo{display:flex;flex-wrap:wrap;gap:.6rem .9rem;align-items:center}.saldo meter{width:9rem;height:.8rem}
+.gratis{display:flex;flex-wrap:wrap;gap:.8rem 1.5rem;align-items:center;justify-content:space-between}
+.ramo-f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,12rem) auto;gap:.8rem 1rem;align-items:end}.medidas.curtas b{font-size:clamp(1.5rem,3vw,2.1rem)}
+@media(max-width:44rem){.ramo-f{grid-template-columns:minmax(0,1fr)}}
+#oportunidades td button{white-space:nowrap}

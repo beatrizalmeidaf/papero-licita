@@ -470,3 +470,7 @@ def incorporar_modelo(
         k for k in TIPOS if k != "outro_documento" and k not in {e.tipo for e in r.exigencias}
     ]
     return rejeitados
+
+
+def rotulo(tipo: str) -> str:
+    return re.sub(r"^Declaração: (.)", lambda m: m[1].upper(), TIPOS[tipo][1]) if tipo in TIPOS else "Documento"

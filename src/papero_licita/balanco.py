@@ -183,3 +183,10 @@ def motivos(x: dict | None, sessao: date) -> list[tuple[str, str, list, str]]:
     if (ano := x.get("exercicio")) and ano < sessao.year - (1 if sessao.month >= 6 else 2):
         out.append(("resolver", f"O balanço cadastrado é de {ano}: na data da disputa já deve valer o de {sessao.year - (1 if sessao.month >= 6 else 2)}", [], "balanco"))
     return out
+
+
+def do_relatorio(rel: dict) -> tuple[dict | None, float | None]:
+    """O que o edital exige do balanço e o valor da licitação. Se o edital diz dois valores, a conta usa o maior."""
+    vs = [v["valor"] for c in rel.get("contradicoes") or [] if c.get("nivel") == "principal" and c.get("nome") == "Valor total estimado" for v in c["valores"] if isinstance(v["valor"], (int, float))]
+    unico = (rel.get("fatos") or {}).get("valor_total", {}).get("valor") or (rel.get("contratacao") or {}).get("valor")
+    return rel.get("economica"), max(vs) if vs else unico

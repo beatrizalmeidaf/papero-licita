@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -16,18 +15,11 @@ from pathlib import Path
 import requests
 
 from .. import ocr, pncp
+from ..relatorio import resumir, titulo
 from .banco import Banco
 from .config import Config
 
 log = logging.getLogger("papero")
-
-
-def titulo(rel: dict) -> str:
-    if objeto := (rel.get("contratacao") or {}).get("objeto"):
-        return re.sub(r"^\[[^\]]*\]\s*-\s*", "", objeto)  # "[Portal de Compras Públicas] - "
-    ds = sorted(rel["documentos"], key=lambda d: (d["tipo"] != "edital", d["versao_antiga"]))
-    nome = re.sub(r"^(\d\d_)+|\.\w{3,4}$", "", ds[0]["nome"].split("/")[-1]) if ds else ""
-    return " ".join(nome.replace("_", " ").split()) or "Pacote sem nome"
 
 
 class Fila:
@@ -157,20 +149,3 @@ class Fila:
             except Exception:
                 log.exception("faxina")
             self._fim.wait(1800)
-
-
-def resumir(rel: dict) -> dict:
-    if rel.get("contrato"):  # os dados curtos que o painel mostra
-        out = {r["assunto"]: r["dado"] for r in rel["regras"] if r["dado"]}
-        base = next((r.get("data_base") for r in rel["regras"] if r["assunto"] == "reajuste"), "")
-        return {"lido": True, **out, **({"data_base": base} if base else {})}
-    exig = {e["tipo"] for e in rel["exigencias"] if e["situacao"] == "exigido"}
-    c = rel.get("contratacao") or {}
-    return {
-        "tipos": sorted(exig - {"outro_documento", "sicaf"}), "pontos": sorted({r["assunto"] for r in rel.get("regras") or []} & {"visita", "amostra", "garantia_proposta", "garantia_contrato", "me_epp"}),
-        "valor": (rel.get("fatos") or {}).get("valor_total", {}).get("valor") or c.get("valor"), "documentos": len(exig), "orgao": c.get("orgao", ""), "local": c.get("local", ""), "modalidade": c.get("modalidade", ""),
-        "paginas": sum(d["paginas"] or 0 for d in rel["documentos"]), "sessao": (rel.get("fatos") or {}).get("sessao", {}).get("valor") or c.get("encerramento", ""),
-        "propostas": str(c.get("encerramento") or "")[:10], "data_do_edital": bool((rel.get("fatos") or {}).get("sessao")),
-        "divergencias": sum(x["nivel"] == "principal" and not x.get("provavel_ruido") for x in rel["contradicoes"]),
-        "mudancas": sum(r["relevantes"] for r in rel["retificacoes"]),
-    }  # fmt: skip
