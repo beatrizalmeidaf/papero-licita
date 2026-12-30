@@ -115,7 +115,7 @@ def cheio(painel, monkeypatch):  # noqa: F811
 
 def test_abertas_na_api_e_aviso_so_do_que_chega_depois(cheio):
     u = f"/api/empresas/{cheio.emp}/abertas"
-    assert cheio.get(u).json()["sugestoes"] and cheio.get(f"/api/painel/{cheio.emp}").json()["abertas"] is None
+    assert cheio.get(u).json()["montada"] == "contratos"
     cheio.put(f"/api/empresas/{cheio.emp}/radar", json={"palavras": ["limpeza"]})
     x = cheio.get(u).json()["itens"]
     assert quais(x) == [1] and x[0]["pncp"].endswith("/2026/1") and x[0]["modalidade"] == "Pregão eletrônico"

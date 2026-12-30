@@ -16,27 +16,14 @@ MOSTRA, ORGAOS = 40, 60
 LER, COMPRAS = 8, 3  # empresas com o desconto lido e compras de cada uma
 
 
-def _como(palavra: str) -> str:
-    """O filtro grosso, feito pelo banco: vogal e c viram qualquer letra, por causa do acento e do cedilha."""
-    return "%" + "".join("_" if x in "aeiouc" else x for x in palavra) + "%"
-
-
 def procurar(indice: Indice, busca: dict, hoje: date) -> list[dict]:
     """Os contratos em vigor do ramo, de todos os fornecedores, com as publicações repetidas juntas."""
     casos, evita = [radar._casa(p) for p in busca["palavras"]], [radar._casa(p) for p in busca.get("menos") or []]
     if not casos:
         return []
-    ou, args = [], []
-    for f in busca["palavras"]:
-        ps = [_como(p) for p in dobrar(f).split() if p.isalnum()]
-        ou.append("(" + (" and ".join(["objeto like ?"] * len(ps)) or "1") + ")")
-        args += ps
-    marcas = ",".join("?" * len(busca["ufs"]))
-    with indice.abre() as b:
-        rs = b.execute(f"select controle, cnpj, nome, orgao_cnpj, orgao, municipio, uf, tipo, objeto, valor, assinatura, inicio, fim, compra from contratos where fim>=? and coalesce(receita,0)=0 {f'and uf in ({marcas})' if marcas else ''} and ({' or '.join(ou)})",
-                       (hoje.isoformat(), *busca["ufs"], *args)).fetchall()  # fmt: skip
+    rs = indice.com_palavras(busca["palavras"], hoje.isoformat(), "9999", busca["ufs"])
     out: dict[tuple, dict] = {}
-    for r in sorted(map(dict, rs), key=lambda r: r["controle"]):
+    for r in sorted(rs, key=lambda r: r["controle"]):
         t, ini, fim = dobrar(r["objeto"] or ""), gestao.dia(r["inicio"]), gestao.dia(r["fim"])
         if gestao.eh_contrato(r) and fim and (not ini or ini <= hoje) and any(p.match(t) for p in casos) and not any(p.match(t) for p in evita):
             out.setdefault(raiox.chave(r), r)

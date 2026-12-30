@@ -24,6 +24,7 @@ from pathlib import Path
 import requests
 
 from .assunto import raizes
+from .modelo import dobrar
 from .rede import pegar
 
 CONSULTA = "https://pncp.gov.br/api/consulta/v1"
@@ -37,6 +38,12 @@ create index if not exists por_fim on contratos(fim);
 create index if not exists por_publicado on contratos(publicado);
 create table if not exists termos(controle text primary key, termos text not null, quando real not null) without rowid;
 create table if not exists cofre(chave text primary key, dados text not null, quando real not null) without rowid;
+create table if not exists busca_id(id integer primary key, controle text unique not null);
+create virtual table if not exists busca using fts5(objeto, content='', detail=none, tokenize='unicode61 remove_diacritics 2');
+create trigger if not exists busca_nova after insert on contratos when new.fim >= date('now', '-60 days') begin
+  insert or ignore into busca_id(controle) values(new.controle);
+  insert into busca(rowid, objeto) select id, new.objeto from busca_id where controle = new.controle;
+end;
 create table if not exists dias(modo text, dia text, total integer, lidos integer, quando real, primary key(modo, dia));
 """
 
@@ -88,12 +95,74 @@ class Indice:
         self.arquivo.parent.mkdir(parents=True, exist_ok=True)
         self._trava = threading.Lock()
         self._peso = None
+        self._memo, self._trava_memo, self._com_busca = {}, threading.Lock(), False
+        self._cidades = None
         b = sqlite3.connect(self.arquivo, timeout=60)
         b.execute("pragma journal_mode=wal")
         from .abertas import ESQUEMA as ABERTAS  # ela usa este módulo
 
         b.executescript(ESQUEMA + ABERTAS)
+        if not b.execute("select 1 from contratos limit 1").fetchone():
+            b.execute("insert or replace into cofre values('busca:pronta', 'true', ?)", (time.time(),))
+            b.commit()
         b.close()
+
+    def preparar_busca(self) -> None:
+        """Põe na busca por palavra os contratos que já estavam no índice. Roda uma vez; até lá a busca lê tudo."""
+        if self.busca_pronta():
+            return
+        with self.abre() as b:
+            ultimo = ""
+            while ls := b.execute("select controle, objeto, fim from contratos where controle>? order by controle limit 50000", (ultimo,)).fetchall():
+                ultimo, corte = ls[-1]["controle"], (date.today() - timedelta(60)).isoformat()
+                novos = [(r["controle"], r["objeto"]) for r in ls if (r["fim"] or "") >= corte and not b.execute("select 1 from busca_id where controle=?", (r["controle"],)).fetchone()]
+                for c, o in novos:
+                    b.execute("insert into busca(rowid, objeto) values(?,?)", (b.execute("insert into busca_id(controle) values(?)", (c,)).lastrowid, o))
+                b.commit()  # solta a trava entre um bloco e outro
+        self.por_no_cofre("busca:pronta", True)
+
+    def busca_pronta(self) -> bool:
+        self._com_busca = self._com_busca or bool(self.no_cofre(["busca:pronta"], 1e12))
+        return self._com_busca
+
+    def com_palavras(self, frases: list[str], de: str, ate: str, ufs: list[str]) -> list[dict]:
+        """Contratos que acabam entre `de` e `ate` com todas as palavras de uma das frases, pelo começo da palavra."""
+        marcas = ",".join("?" * len(ufs))
+        onde = f"c.fim between ? and ? and coalesce(c.receita,0)=0 {f'and c.uf in ({marcas})' if marcas else ''}"
+        casos = [" AND ".join(f'"{p}"*' for p in re.findall(r"[a-z0-9]+", dobrar(f))) for f in frases]
+        casos = " OR ".join(f"({c})" for c in casos if c)
+        with self.abre() as b:
+            if self.busca_pronta() and casos:
+                rs = b.execute(f"select c.* from (select rowid as n from busca where busca match ?) q cross join busca_id i on i.id=q.n cross join contratos c on c.controle=i.controle where {onde}", (casos, de, ate, *ufs))
+            else:
+                rs = b.execute(f"select c.* from contratos c where {onde}", (de, ate, *ufs))
+            unicos = {r["controle"]: dict(r) for r in rs}
+        return sorted(unicos.values(), key=lambda c: (c["fim"], c["controle"]))
+
+    def cidades(self) -> set[str]:
+        """Nome de município não é ramo de empresa."""
+        if self._cidades is None:
+            with self.abre() as b:
+                self._cidades = {dobrar(r[0]) for r in b.execute("select distinct municipio from contratos where fim between date('now') and date('now', '+60 days') and municipio is not null")}
+        return self._cidades
+
+    def usos(self, frases: list[str]) -> tuple[dict[str, int], int]:
+        """Em quantos contratos cada frase aparece, e quantos há na busca."""
+        with self.abre() as b:
+            conta = lambda f: b.execute("select count(*) from busca where busca match ?", (" AND ".join(f'"{p}"*' for p in f.split()),)).fetchone()[0]
+            return {f: conta(f) for f in frases}, b.execute("select max(id) from busca_id").fetchone()[0] or 0
+
+    def lembrar(self, chave: tuple, vale: float, conta) -> list[dict]:
+        """Guarda por alguns minutos o resultado de uma busca, que a tela pede várias vezes seguidas."""
+        with self._trava_memo:
+            quando, r = self._memo.get(chave, (0, None))
+        if time.time() - quando > vale:
+            r = conta()
+            with self._trava_memo:
+                if len(self._memo) > 60:
+                    self._memo.pop(min(self._memo, key=lambda k: self._memo[k][0]))
+                self._memo[chave] = (time.time(), r)
+        return [dict(x) for x in r]
 
     @contextmanager
     def abre(self):

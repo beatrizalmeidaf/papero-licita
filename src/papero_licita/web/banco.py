@@ -54,9 +54,22 @@ class Banco:
         b.close()
 
     @contextmanager
+    def ler(self):
+        """Só leitura: não espera quem está gravando."""
+        b = sqlite3.connect(self.arquivo, timeout=15, isolation_level=None)
+        b.row_factory = sqlite3.Row
+        try:
+            b.execute("pragma query_only=on")
+            b.execute("begin")
+            yield b
+        finally:
+            b.close()
+
+    @contextmanager
     def abre(self):
         b = sqlite3.connect(self.arquivo, timeout=15, isolation_level=None)
         b.row_factory = sqlite3.Row
+        b.execute("pragma synchronous=normal")
         b.execute("pragma foreign_keys=on")
         try:
             b.execute("begin immediate")
@@ -111,7 +124,7 @@ class Banco:
         return s
 
     def usuario(self, sessao: str) -> dict | None:
-        with self.abre() as b:
+        with self.ler() as b:
             u = b.execute(
                 "select u.* from usuarios u join sessoes s on s.usuario=u.id where s.hash=? and s.expira>?",
                 (self._hash(sessao), time.time()),
@@ -189,7 +202,7 @@ class Banco:
         return i
 
     def enviando(self, uid: int) -> list[str]:
-        with self.abre() as b:
+        with self.ler() as b:
             return [r["id"] for r in b.execute("select id from analises where usuario=? and estado='recebendo' order by criado", (uid,))]  # fmt: skip
 
     def iniciar(self, i: str, u: dict | None, endereco: str = "") -> bool:
@@ -212,18 +225,18 @@ class Banco:
                           (campos["nome"] if len(campos["nome"]) <= 200 else campos["nome"][:200].rsplit(" ", 1)[0] + "…", json.dumps(campos["resumo"], ensure_ascii=False), i))  # fmt: skip
 
     def analise(self, i: str) -> dict | None:
-        with self.abre() as b:
+        with self.ler() as b:
             a = b.execute("select * from analises where id=? and estado<>'apagada'", (i,)).fetchone()
             return dict(a) if a else None
 
     def com_llm(self, a: dict) -> bool:
         """O plano de quem pediu a análise inclui a revisão dos alertas por LLM."""
-        with self.abre() as b:
+        with self.ler() as b:
             u = b.execute("select plano from usuarios where id=?", (a["usuario"],)).fetchone()
         return bool(u) and (u["plano"] == "local" or self.planos.get(u["plano"], self.planos["teste"]).llm)  # fmt: skip
 
     def lista(self, uid: int) -> list[dict]:
-        with self.abre() as b:
+        with self.ler() as b:
             return [
                 dict(a) for a in b.execute(
                     "select * from analises where usuario=? and estado not in ('apagada','recebendo') and endereco not like 'contrato:%' order by criado desc limit 500", (uid,))

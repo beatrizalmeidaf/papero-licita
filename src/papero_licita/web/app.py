@@ -15,6 +15,7 @@ from urllib.parse import unquote, urlparse
 from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
+from starlette.middleware.gzip import GZipMiddleware
 
 from .. import ocr, pncp
 from ..relatorio_pdf import pdf as montar_pdf
@@ -87,6 +88,8 @@ def criar_app(cfg: Config) -> FastAPI:
     app.state.banco, app.state.fila = banco, fila
     host_certo = urlparse(cfg.url).hostname
     COOKIE = "__Host-papero" if cfg.https else "papero"
+
+    app.add_middleware(GZipMiddleware, minimum_size=2000, compresslevel=5)
 
     @app.middleware("http")
     async def porteiro(req: Request, seguir):
@@ -340,7 +343,7 @@ def criar_app(cfg: Config) -> FastAPI:
 
     @app.delete("/api/analises/{i}")
     def apagar(a: dict = Depends(minha), u: dict = Depends(pessoa)):
-        with banco.abre() as b:
+        with banco.ler() as b:
             m = b.execute("select empresa from mesa where analise=?", (a["id"],)).fetchone()
         fila.remover(a["id"])
         gestao.anotar(u["id"], u["meu_email"], "apagou a análise “" + empresa.gestao.encurtar(a["nome"], 90) + "”", m and m["empresa"] or "")
@@ -354,7 +357,7 @@ def criar_app(cfg: Config) -> FastAPI:
         banco.marcar(a["id"], novo)
         mudou = [("marcou " if novo.get(k) else "desmarcou ") + empresa.rotulo(k) for k in TIPOS if bool(velho.get(k)) != bool(novo.get(k))]
         if mudou:
-            with banco.abre() as b:
+            with banco.ler() as b:
                 m = b.execute("select empresa from mesa where analise=?", (a["id"],)).fetchone()
             gestao.anotar(u["id"], u["meu_email"], f"licitação “{empresa.gestao.encurtar(a['nome'], 80)}”: " + ", ".join(mudou[:8]), m and m["empresa"] or "", f"/a/{a['id']}")
         return {"ok": True}
@@ -429,13 +432,13 @@ def criar_app(cfg: Config) -> FastAPI:
     # --- telas
     @app.get("/saude")
     def saude():
-        with banco.abre() as b:
+        with banco.ler() as b:
             b.execute("select 1")
         return {"ok": True}
 
     @app.get("/{arquivo:path}")
     def tela(arquivo: str):
-        nome = arquivo if arquivo in ("app.js", "app.css", "icone.svg", "logo-claro.svg", "logo-escuro.svg", "empresa.js", "dinheiro.js") else "index.html"
+        nome = arquivo if arquivo in ("app.js", "app.css", "icone.svg", "logo-claro.svg", "logo-escuro.svg", "empresa.js", "dinheiro.js", "site.js", "inter.woff2") else "index.html"
         if arquivo.startswith("api/"):
             raise HTTPException(404, "não existe")
         return FileResponse(TELAS / nome, headers={"Cache-Control": "no-cache"})

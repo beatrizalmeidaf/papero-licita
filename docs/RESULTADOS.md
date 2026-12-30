@@ -1,6 +1,6 @@
 # Resultados e método
 
-Medições do Papero Licita, com o que elas não cobrem. O resumo está em [Testes e limites](https://beatrizalmeidaf.github.io/papero-licita/resultados/).
+Medições do Papero Licita, com o que elas não cobrem. O resumo está em [Resultados dos testes](https://beatrizalmeidaf.github.io/papero-licita/resultados/).
 
 <p align="center">
   <picture>
@@ -196,20 +196,18 @@ Como as datas são tratadas:
 
 **Consulta por CNPJ na página inicial.** Os contratos do CNPJ vêm da busca pública do PNCP, de qualquer data; os de outras filiais, do índice. As licitações parecidas saem da semelhança entre objetos, sem revisão humana: esse acerto ainda não foi medido. A projeção dos próximos reajustes repete o IPCA dos últimos 12 meses e não é valor devido. O valor do reajuste a pedir é estimativa: usa o IPCA desde a assinatura, ou desde o último reajuste publicado, até o último aniversário, e o valor do contrato dividido por igual nos meses. O índice e a data-base certos estão no contrato, e parte dos reajustes não é publicada no PNCP. Serviço que parece ter mão de obra dedicada fica sem valor, porque costuma ser repactuação; essa separação é por palavras do objeto e o erro dela não foi medido. A conta da demonstração, em JavaScript, deu igual à do servidor em 27.000 comparações, e em outras 3.000 da conta do reajuste nos sete índices, com os períodos: isso prova que as duas concordam, não que a estimativa acerta.
 
-**Data-base.** A lei conta o ano da data do orçamento estimado (Lei 14.133/2021, art. 25, § 7º, e art. 92, § 3º), e o PNCP só traz a da assinatura. A tela diz qual data usou e troca pela do contrato quando ela está escrita nele. Muitos contratos dizem só "data do orçamento estimado", sem a data: aí é preciso buscar no edital.
+**Data-base.** A lei conta o ano da data do orçamento estimado (Lei 14.133/2021, art. 25, § 7º, e art. 92, § 3º), e o PNCP só traz a da assinatura. O programa procura a data no contrato e, se não achar, no edital publicado. Em 144 editais, achou a data em 29; lemos os 29 trechos e todos dizem a data que ele mostrou. Quantos editais traziam a data e escaparam não foi contado. Em cerca de 30 contratos de serviço sorteados, o edital trazia a data em 3. Quando ela não aparece, a conta usa a assinatura e diz isso: o direito pode ter começado antes. Sem índice no contrato, a conta usa o IPCA e pede a confirmação.
 
-**Contrato enviado em PDF.** Comparamos a leitura com o cadastro do PNCP em 312 contratos sorteados, de 312 órgãos, inclusive digitalizados. O cadastro também erra, então igual ao PNCP não é o mesmo que certo.
+**Contrato enviado em PDF.** Comparamos a leitura com o cadastro do PNCP. O cadastro também erra, então igual ao PNCP não é o mesmo que certo. Este é o teste cego: 215 contratos sorteados que o programa nunca tinha visto, com as regras congeladas.
 
 | Campo | Igual ao PNCP | Diferente | Não achado |
 |---|---|---|---|
-| Valor total | 275 | 16 | 21 |
-| Data da assinatura | 218 | 75 | 19 |
-| Início da vigência | 172 | 60 | 80 |
-| Fim da vigência | 155 | 82 | 75 |
+| Valor total | 184 (86%) | 18 | 13 |
+| Fim da vigência | 91 (42%) | 59, sendo 27 por um dia | 65 |
 
-Parte desses contratos serviu para corrigir as regras. Em 105 lidos antes de qualquer correção feita a partir deles, o valor saiu igual em 92, diferente em 7 e em branco em 6; o fim da vigência, igual em 51.
+O fim da vigência falta com frequência porque muitos contratos contam o prazo da publicação ou da ordem de serviço, data que não está no arquivo. Por isso a tela procura o contrato enviado no PNCP: achou o registro em 169 dos 215, e em outros 5 achou outro registro (4 são o mesmo contrato publicado em duplicidade; 1 tem o mesmo número e valor diferente). Com isso, preenche 43 dos 65 fins de vigência que faltavam. O que vem do PNCP aparece identificado, e o que difere aparece lado a lado, para a pessoa escolher.
 
-Lemos à mão as 16 diferenças de valor que restam: em 11, o contrato traz o valor que lemos e o PNCP traz outro; em 3, o próprio contrato se contradiz; em 2, o arquivo mistura documentos. Das 82 diferenças de fim da vigência, 37 são de um dia (há órgão que conta até a véspera), 32 têm a mesma duração com outro início e 13 têm outra duração; dessas 13, em 12 o contrato diz o que lemos e em 1 o arquivo mistura vários contratos. Dos 75 em branco, 30 contam o prazo da publicação ou da ordem de serviço, data que não está no arquivo: a pessoa informa o início e a tela calcula o fim. Quando a data escrita e a da assinatura eletrônica diferem, usamos a escrita e avisamos. A pessoa confere cada campo, com a página ao lado, antes de salvar.
+Na amostra usada para corrigir as regras, de 312 contratos, o valor sai igual em 283 e o fim da vigência em 163. A pessoa confere cada campo, com a página ao lado, antes de salvar.
 
 **Balanço.** Em 105 editais que não serviram para escrever as regras, o programa achou exigência de índice, patrimônio ou capital em 49. A leitura foi revista à mão, sem anotação independente, então a parte que escapa não foi medida. A conta diz se o número alcança o que o trecho pede. Não confere registro, assinatura nem prazo do balanço.
 

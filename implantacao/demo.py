@@ -271,8 +271,8 @@ def main(destino: str, *pacotes: str) -> None:
     with ThreadPoolExecutor(3) as varios:
         exemplos = list(varios.map(lambda x: exemplo(Path(x[1]), x[0], saida / "dados" / x[0]), zip(ids, pacotes)))
     eu = {
-        "local": False, "contato": os.environ.get("PAPERO_CONTATO", CONTATO), "responsavel": "", "raiox": True, "fale": False, "whatsapp": re.sub(r"\D", "", os.environ.get("PAPERO_WHATSAPP", "")), "exemplos": exemplos, "llm": True, "ocr": 400, "max_mb": 200, "portal": False, "usuario": None,
-        "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "cnpjs": p.cnpjs, "pessoas": p.pessoas, "api": p.api, "aberto": False, "llm": p.llm, "inclui": p.inclui} for k, p in _planos().items()},
+        "local": False, "contato": os.environ.get("PAPERO_CONTATO", CONTATO), "responsavel": "", "raiox": True, "fale": False, "whatsapp": re.sub(r"\D", "", os.environ.get("PAPERO_WHATSAPP", "")), "exemplos": exemplos, "llm": False, "ocr": 400, "max_mb": 200, "portal": False, "usuario": None,
+        "planos": {k: {"nome": p.nome, "preco": p.preco, "analises": p.analises, "dias": p.dias, "cnpjs": p.cnpjs, "pessoas": p.pessoas, "api": p.api, "aberto": False, "llm": False, "inclui": p.inclui} for k, p in _planos().items()},
     }  # fmt: skip
     real = os.environ.get("PAPERO_INDICE") or sys.exit("diga em PAPERO_INDICE onde está o índice do PNCP")
     recortar(real, saida / "dados" / "busca", date.today())
@@ -291,19 +291,20 @@ def main(destino: str, *pacotes: str) -> None:
     js = js.replace("location.pathname", "caminho()")
     js = trocar(js, "moldura();const p=caminho(),u=EU.usuario;", "const p=caminho();EU.usuario=noPainel(p)?EU.demo.usuario:null;const u=EU.usuario;moldura();")
     js = trocar(js, "nv('/documentos','Documentos'),nv('/conta','Conta')]", "nv('/documentos','Documentos'),nv('/','Sair do exemplo')]")
-    js = trocar(js, "ex,cp,pn", "nv('/hoje','Painel de exemplo'),cp,pn")  # os editais de exemplo são os mesmos de Licitações, no painel
+    js = trocar(js, "nv('/entrar','Entrar'),agendar(", "nv('/hoje','Painel de exemplo'),agendar(")
     js = trocar(js, "function entrar(){", "function entrar(){return entrarDemo()}function entrarSite(){")
-    js = trocar(js, "lk('/privacidade','Privacidade'),lk('/termos','Termos de uso')", "el('span',{},'Demonstração, sem cadastro e sem envio de arquivos')")
-    js, n = re.subn(r",el\('a',\{href:'https://github\.com/[^']*'\},'Método e erros conhecidos'\)", "", js)
-    if n != 1 or "github.com" in js:
+    site = (TELAS / "site.js").read_text(encoding="utf-8").replace("location.pathname", "caminho()")
+    site, n = re.subn(r",el\('a',\{href:'https://github\.com/[^']*'\},'Método e erros conhecidos'\)", "", site)
+    if n != 1 or "github.com" in js + site:
         raise SystemExit("sobrou endereço do GitHub na demonstração")  # fmt: skip
     # aberta pelo painel, a licitação usa a data inventada dele
     js = trocar(js, "itens=[];document.title=A.nome", "itens=[],DP=EU.usuario&&A.sessao;if(DP){F.sessao=null;c.encerramento=DP}document.title=A.nome")
-    js = trocar(js, "    el('section',{class:'faixa meia'},el('div',{class:'col'},el('h2',{},'Do CNPJ ao ofício", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,width:1920,height:1080,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração em vídeo, com música e sem narração'}),el('figcaption',{class:'fraco peq'},'58 segundos, com música.')),
-    el('section',{class:'faixa meia'},el('div',{class:'col'},el('h2',{},'Do CNPJ ao ofício""")
-    # sem cadastro nem envio, a chamada é ver os exemplos
-    js = trocar(js, "X.length>0&&lk('/exemplos','Ver editais de exemplo')", "lk('/hoje','Testar com uma empresa de exemplo')")  # fmt: skip
-    js = trocar(js, ",nv('/entrar','Entrar'),el('a',{class:'bt p so',href:'/entrar'},'Testar grátis')", "")
+    site = trocar(site, "    bloco('como','Como funciona'", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,width:1920,height:1080,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração em vídeo, com música e sem narração'}),el('figcaption',{class:'fraco peq'},'58 segundos, com música.')),
+    bloco('como','Como funciona'""")
+    # sem cadastro nem envio, a segunda chamada é o painel de exemplo
+    site = trocar(site, "EU.raiox?lk('/consulta','Consultar meu CNPJ, sem cadastro'):X[0]&&lk('/a/'+X[0].id,'Ver um edital analisado')", "lk('/hoje','Testar com uma empresa de exemplo')")  # fmt: skip
+    (saida / "site.js").write_text(site, encoding="utf-8")
+    shutil.copy(TELAS / "inter.woff2", saida / "inter.woff2")
     js = trocar(js, "el('a',{class:'bt',href:'/entrar'},'Começar')", "EU.whatsapp?el('a',{class:'bt',target:'_blank',rel:'noopener',href:oi()},'Falar no WhatsApp'):el('a',{class:'bt',href:carta()},'Pedir acesso')")
     js = trocar(js, ",lk('/entrar','Analise o seu de graça')", ",el('a',{href:EU.exemplos.find(e=>e.id===A.id).pncp,target:'_blank',rel:'noopener'},'Ver no PNCP')")  # fmt: skip
     (saida / "app.js").write_text(js, encoding="utf-8")
@@ -323,11 +324,11 @@ def main(destino: str, *pacotes: str) -> None:
     pag = (TELAS / "index.html").read_text(encoding="utf-8")
     dados = html.escape(json.dumps({e["id"]: {k: e[k] for k in ("docs", "pncp", "marcado")} for e in exemplos}, ensure_ascii=False))
     pag = trocar(pag, '<html lang="pt-BR">', f'<html lang="pt-BR" data-base="{base}" data-exemplos="{dados}">')  # fmt: skip
-    for a in ("icone.svg", "app.css", "empresa.js", "dinheiro.js", "app.js"):
+    for a in ("icone.svg", "app.css", "empresa.js", "dinheiro.js", "site.js", "app.js"):
         pag = trocar(pag, f'"/{a}"', f'"{base}/{a}"')
     pag = trocar(pag, f'<script src="{base}/empresa.js">', f'<script src="{base}/demo.js"></script>\n<script src="{base}/empresa.js">')  # fmt: skip
     pag = trocar(pag, '<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">')
-    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "consulta", "exemplos", "comparativo", "resultados", "entrar", "hoje", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "balanco", "pedidos", "precos", "recebimentos", "concorrentes", "sancoes", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
+    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "consulta", "exemplos", "comparativo", "resultados", "privacidade", "termos", "entrar", "hoje", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "balanco", "pedidos", "precos", "recebimentos", "concorrentes", "sancoes", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
         (saida / r).parent.mkdir(parents=True, exist_ok=True)
         (saida / r).write_text(pag, encoding="utf-8")
     for f in (AQUI.parent / "docs" / "video").glob("video.*"):

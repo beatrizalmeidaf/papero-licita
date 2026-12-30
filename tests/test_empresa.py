@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from papero_licita import vendas
+from papero_licita import cadastro, vendas
 from papero_licita import gestao as G
 from papero_licita.contratos import Indice, cnpj_valido, linha
 from papero_licita.modelo import Clausula, Documento
@@ -270,6 +270,7 @@ def painel(site, monkeypatch, tmp_path):
     monkeypatch.setattr(v.indice, "termos", lambda c, validade=0: ([], time.time()))
     monkeypatch.setattr(v, "ler_contrato", lambda *a: None)
     monkeypatch.setattr(vendas, "_pede", lambda **k: {"items": [], "total": 0})  # sem rede
+    monkeypatch.setattr(cadastro, "buscar", lambda n: None)
     entrar(site)
     r = site.post("/api/empresas", json={"cnpj": "11.222.333/0001-81"})
     assert r.status_code == 200 and r.json()["contratos"] == 2
@@ -491,7 +492,8 @@ def test_radar_na_api(painel, monkeypatch):
     v.indice.guardar([registro(50, niFornecedor="22333444000181", objetoContrato="Limpeza predial", dataVigenciaFim=(HOJE_REAL + timedelta(60)).isoformat(), dataVigenciaInicio=(HOJE_REAL - timedelta(300)).isoformat())])
     monkeypatch.setattr(v, "conferir_radar", lambda *a: None)
     u = f"/api/empresas/{painel.emp}/radar"
-    assert painel.get(u).json()["itens"] == []
+    r = painel.get(u).json()  # a busca já vem montada pelos contratos da empresa
+    assert r["montada"] == "contratos" and r["busca"]["palavras"] and r["total"] == 1
     assert painel.put(u, json={"palavras": ["limpeza"], "ufs": []}).status_code == 200
     r = painel.get(u).json()
     assert r["total"] == 1 and not r["itens"][0]["conferido"] and not r["itens"][0]["segue"]
@@ -501,6 +503,60 @@ def test_radar_na_api(painel, monkeypatch):
     assert painel.put(u, json={"seguir": "nada", "sim": True}).status_code == 404
     entrar(painel, "bia@outra.com.br")
     assert painel.get(u).status_code == 404 and painel.put(u, json={"palavras": ["x"]}).status_code == 404
+
+
+def test_busca_montada_nao_passa_por_cima_da_pessoa(painel, monkeypatch):
+    v = painel.app_.state.vigia
+    monkeypatch.setattr(v, "conferir_radar", lambda *a: None)
+    u = f"/api/empresas/{painel.emp}/radar"
+    assert painel.get(u).json()["montada"] == "contratos"
+    painel.put(u, json={"palavras": ["portaria"], "ufs": ["GO"]})
+    r = painel.get(u).json()
+    assert r["busca"]["palavras"] == ["portaria"] and not r["montada"]
+    assert painel.post(u + "/montar").json()["palavras"] != ["portaria"]
+    assert painel.get(u).json()["montada"] == "contratos"
+
+
+def test_busca_de_quem_nao_tem_contrato_vem_da_receita(painel, monkeypatch):
+    v = painel.app_.state.vigia
+    monkeypatch.setattr(v, "conferir_radar", lambda *a: None)
+    pedidos = []
+    monkeypatch.setattr(cadastro, "buscar", lambda n: pedidos.append(n) or {"uf": "GO", "atividades": ["Limpeza em prédios e em domicílios"]})
+    v.indice.guardar([registro(60 + i, niFornecedor="22333444000181", objetoContrato="Serviço de limpeza predial", dataVigenciaFim=(HOJE_REAL + timedelta(60)).isoformat()) for i in range(5)])
+    painel.delete(f"/api/empresas/{painel.emp}")
+    e = painel.post("/api/empresas", json={"cnpj": "44.555.666/0001-81"})
+    r = painel.get(f"/api/empresas/{e.json()['id']}/radar").json()
+    assert r["montada"] == "receita" and r["busca"]["ufs"] == ["GO"] and r["busca"]["palavras"]
+    painel.get(f"/api/empresas/{e.json()['id']}/radar")
+    assert len(pedidos) == 1
+
+
+def test_data_do_orcamento_vem_do_edital(painel, monkeypatch):
+    from papero_licita import orcamento
+
+    p = ["Os preços são fixos e irreajustáveis no prazo de um ano contado da data do\r\norçamento estimado, em 05/01/2026.", "Data-base da categoria: 01/05/2025. Orçamento sigiloso: não. Data e hora: 02/02/2026."]
+    le = lambda *t, ate=date(2026, 2, 10): orcamento.na_pagina([("edital.pdf", 7 + i, x) for i, x in enumerate(t)], ate)
+    r = le(*p)
+    assert r["data"] == "2026-01-05" and r["pagina"] == 7 and "orçamento estimado" in r["trecho"]
+    assert le(*p, ate=date(2026, 1, 1)) is None  # depois da assinatura: erro de digitação
+    assert le(*p, "Reajuste contado da data do orçamento estimado, em 05/11/2025.") is None  # duas datas: a pessoa confere
+    assert le(*p, "Reajuste contado da data do orçamento estimado, em 20 de janeiro de 2026.")["data"] == "2026-01-20"  # mesmo mês, mesmo índice
+
+    v, pedidos = painel.app_.state.vigia, []
+    monkeypatch.setattr(orcamento, "procurar", lambda compra, ate: pedidos.append(compra) or r)
+    c = painel.get(f"/api/empresas/{painel.emp}/contratos").json()["contratos"][0]
+    v.indice.guardar([registro(k, numeroControlePncpCompra="00000000000191-1-000009/2026") for k in (1, 2)])
+    u = f"/api/contratos/{c['id']}/reajuste"
+    assert painel.get(u).json()["de_onde"] in ("assinatura do contrato", "data do orçamento, lida no edital")
+    for _ in range(100):
+        if not v._no_edital:
+            break
+        time.sleep(0.02)
+    x = painel.get(u).json()
+    assert x["de"] == "2026-01-05" and x["de_onde"] == "data do orçamento, lida no edital" and x["orcamento"]["pagina"] == 7 and not x["procurando"]
+    assert pedidos == ["00000000000191-1-000009/2026"]
+    painel.put(f"/api/contratos/{c['id']}", json={"reajuste": "2026-02-01"})
+    assert painel.get(u).json()["de"] == "2026-02-01"
 
 
 def test_reajuste_na_api(painel, monkeypatch):

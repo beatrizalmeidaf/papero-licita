@@ -4,7 +4,7 @@ O que falta entre a demonstração e as primeiras vendas, na ordem. Preços cons
 
 | Passo | O que resolve | Quem faz |
 |---|---|---|
-| 1. Revisar o gabarito | os números de Testes e limites deixam de ser provisórios | alguém que trabalha com licitação |
+| 1. Revisar o gabarito | os números de Resultados dos testes deixam de ser provisórios | alguém que trabalha com licitação |
 | 2. Mostrar a 5 ou 10 consultorias | saber se alguém paga | você |
 | 3. Escolher o LLM | ligar a versão com IA | você, com uma chave de API |
 | 4. Servidor, domínio e e-mail | o site abre | você |

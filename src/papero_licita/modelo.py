@@ -7,10 +7,14 @@ import unicodedata
 from dataclasses import dataclass, field
 
 
+_ACENTOS = {c: None for c in range(0x300, 0x20000) if unicodedata.combining(chr(c))}
+
+
 def dobrar(t: str) -> str:
     """Sem acento, caixa ou espaço repetido: para comparar textos."""
-    t = unicodedata.normalize("NFKD", t)
-    t = "".join(c for c in t if not unicodedata.combining(c)).casefold()
+    if not t.isascii():
+        t = unicodedata.normalize("NFKD", t).translate(_ACENTOS)
+    t = t.casefold()
     return re.sub(r"\s+", " ", t.replace("“", '"').replace("”", '"').replace("–", "-")).strip()
 
 

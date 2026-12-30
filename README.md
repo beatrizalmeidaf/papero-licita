@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://beatrizalmeidaf.github.io/papero-licita/"><img src="docs/imagens/consultar.svg" alt="Digite o CNPJ da empresa: consultar grátis" width="560"></a>
+  <a href="https://beatrizalmeidaf.github.io/papero-licita/consulta/"><img src="docs/imagens/consultar.svg" alt="Digite o CNPJ da empresa: consultar grátis" width="560"></a>
   <br>
   <a href="https://beatrizalmeidaf.github.io/papero-licita/hoje/">ou abrir o painel de exemplo</a>
 </p>

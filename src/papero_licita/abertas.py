@@ -142,7 +142,7 @@ def link(controle: str) -> str:
 
 def _casos(frases: list[str]) -> list[tuple[str, list[re.Pattern]]]:
     """Cada palavra da frase no começo de uma palavra do texto, em qualquer ordem: a mesma regra do radar."""
-    return [(p, [re.compile(rf"\b{re.escape(x)}") for x in re.findall(r"[a-z0-9]+", dobrar(p))]) for p in frases]
+    return [(p, [(x, re.compile(rf"\b{re.escape(x)}")) for x in re.findall(r"[a-z0-9]+", dobrar(p))]) for p in frases]
 
 
 def procurar(indice: Indice, busca: dict) -> list[dict]:
@@ -151,7 +151,7 @@ def procurar(indice: Indice, busca: dict) -> list[dict]:
     casos, evita = _casos(busca["palavras"]), [ps for _, ps in _casos(busca.get("menos") or [])]
     if not casos:
         return []
-    tem = lambda ps, t: all(p.search(t) for p in ps)
+    tem = lambda ps, t: all(x in t for x, _ in ps) and all(p.search(t) for _, p in ps)  # o "in" descarta quase tudo, e é dez vezes mais rápido
     marcas = ",".join("?" * len(busca["ufs"]))
     with indice.abre() as b:
         rs = b.execute(
@@ -165,7 +165,8 @@ def procurar(indice: Indice, busca: dict) -> list[dict]:
             itens = []
             if not achou and r["itens_busca"]:
                 nomes = r["itens"].split("\n")
-                for n, t in enumerate(r["itens_busca"].split("\n")):
+                # quase nenhuma lista tem as palavras: olha a lista inteira antes de separar os itens
+                for n, t in enumerate(r["itens_busca"].split("\n") if any(tem(ps, r["itens_busca"]) for _, ps in casos) else ()):
                     fs = [f for f, ps in casos if tem(ps, t)]
                     if fs and not any(tem(ps, t) for ps in evita):
                         achou += [f for f in fs if f not in achou]

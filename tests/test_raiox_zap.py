@@ -113,7 +113,7 @@ def test_contrato_achado_pelo_cnpj_abre_e_calcula_sem_conta(painel, monkeypatch)
 
 def test_cadastro_publico_so_traz_a_empresa(painel, monkeypatch):  # noqa: F811
     d = {"razao_social": "ALFA LTDA", "municipio": "SAO JOSE DO RIO PRETO", "uf": "SP", "descricao_tipo_de_logradouro": "RUA", "logradouro": "DAS FLORES", "numero": "10", "bairro": "CENTRO", "cep": 1001000, "qsa": [{"nome_socio": "FULANO"}], "ddd_telefone_1": "1199", "email": "x@y"}
-    assert cadastro.arrumar(d) == {"razao": "ALFA LTDA", "cidade": "Sao Jose do Rio Preto", "uf": "SP", "endereco": "Rua das Flores, 10, Centro, CEP 01001-000"}
+    assert cadastro.arrumar(d) == {"razao": "ALFA LTDA", "cidade": "Sao Jose do Rio Preto", "uf": "SP", "endereco": "Rua das Flores, 10, Centro, CEP 01001-000", "atividades": []}
     monkeypatch.setattr(cadastro, "buscar", lambda n: cadastro.arrumar(d))
     u = f"/api/empresas/{painel.emp}/cadastro"
     assert painel.get(u).json()["cidade"] == "Sao Jose do Rio Preto"

@@ -22,7 +22,8 @@ def arrumar(d: dict) -> dict:
     n = t("numero")
     cep = t("cep").zfill(8) if t("cep").isdigit() else ""
     onde = [rua + (f", {n}" if rua and n else ""), nome_proprio(t("bairro")), f"CEP {cep[:5]}-{cep[5:]}" if cep.strip("0") else ""]
-    return {"razao": t("razao_social")[:160], "cidade": nome_proprio(t("municipio"))[:80], "uf": t("uf")[:2].upper(), "endereco": ", ".join(x for x in onde if x)[:200]}
+    return {"razao": t("razao_social")[:160], "cidade": nome_proprio(t("municipio"))[:80], "uf": t("uf")[:2].upper(), "endereco": ", ".join(x for x in onde if x)[:200],
+            "atividades": [a for a in [t("cnae_fiscal_descricao")] + [" ".join(str(x.get("descricao") or "").split()) for x in d.get("cnaes_secundarios") or [] if isinstance(x, dict)] if a][:4]}
 
 
 def buscar(cnpj: str, espera: float = 6) -> dict | None:
