@@ -95,7 +95,21 @@ A coleta mostrou uma falha que o teste não pegava: edital que começa com "Avis
 
 Em maio, as regras anteriores davam 22 alertas nos mesmos 58 pregões, com os mesmos 13 que procediam (59%). Depois do teste, corrigimos mais quatro ruídos: hoje são 14 alertas nesses editais, com os mesmos 13 reais. Esse último número **não é cego**, porque as regras foram ajustadas olhando para eles.
 
-**Fora do pregão eletrônico os alertas acertam bem menos.** Em 22 concorrências de maio, eletrônicas e presenciais, só 1 de 7 alertas procedia. Num lote anterior de outras modalidades, 19 de 33 (58%). Corrigidos esses ruídos, a versão atual foi testada às cegas em 19 processos novos de maio, 10 pregões presenciais e 9 credenciamentos: 3 alertas, os 3 procediam. É pouco para dar uma taxa, e a dispensa e a concorrência ainda não foram testadas de novo. São poucos casos, e em obra o mesmo valor aparece por lote, por etapa e com e sem BDI, o que gera ruído. Nessas modalidades, trate o alerta como um ponto a olhar.
+**Em concorrência, cerca de 6 em cada 10 alertas procedem.** Em maio, em 22 concorrências, só 1 de 7 procedia. O programa não reconhecia editais e projetos básicos de obra, não achava o valor total em muitos deles e tomava prazos de etapa, garantia e consórcio pelo prazo do contrato. Corrigimos e testamos em lotes de 2026 que as regras daquela versão nunca tinham visto:
+
+| Lote | Processos | Alertas que procediam |
+|---|---|---|
+| Abril, concorrência | 54 | 12 de 20 (60%) |
+| Março, concorrência | 82 | 16 de 30 (53%) |
+| Fevereiro, concorrência | 88 | 20 de 32 (62%) |
+| **Janeiro, concorrência eletrônica, regras atuais** | 50 | **12 de 19 (63%)** |
+| Abril, dispensa | 20 | 6 de 7 |
+
+As regras mudaram entre um lote e outro. Depois do teste de fevereiro, mais correções deixaram 22 alertas naqueles editais, com os mesmos 20 reais; esse número **não é cego**. Com as mesmas regras, janeiro deu 63%: a melhora vista nos editais do ajuste não se repetiu nos novos. Dos 12 alertas reais de janeiro, 6 são a data da sessão diferente da que está no PNCP ou em outra versão do edital, o que pode ser só adiamento. O julgamento é de uma IA, sem revisão de especialista.
+
+O programa passou a comparar também o **prazo de execução** da obra ou do serviço. O ruído que resta em obra vem de cotações de fornecedores juntadas aos anexos, de prazos de várias obras no mesmo edital e de prazos que contam de marcos diferentes. Trate o alerta como um ponto a olhar.
+
+Nas outras modalidades há menos dados: 19 de 33 (58%) num lote antigo, e 3 de 3 em 19 pregões presenciais e credenciamentos de maio.
 
 Dezembro, com 27 de 37, foi o primeiro mês medido. A variação entre meses é grande e as correções de regra não reduziram a proporção de ruído de forma consistente. Por isso o relatório agora tem dois níveis: **principal** (valor total, ou o mesmo número em unidades diferentes, como 30 dias e 30 dias úteis), com 6 de 10 em julho, e **a conferir** (outros prazos e datas), com 5 de 13. A amostra é pequena para afirmar que a diferença entre os níveis é real. Três dos 11 de julho são diferença de centavos ou arredondamento.
 
@@ -264,7 +278,7 @@ Não medi quantas licitações do ramo a busca deixa de achar. Ela não acha sin
 4. **Conferência independente.** Valor e data de sessão são comparados com o PNCP.
 5. **O LLM não apaga nada.** O que ele acrescenta entra como "revisar", e o alerta que ele recusa vai para o fim da lista, marcado.
 
-Página de planta de engenharia (muitos objetos de desenho e pouco texto) tem só o texto corrido lido e sai como insegura; antes, uma delas travava a leitura por mais de 10 minutos.
+Página de planta de engenharia (muitos objetos de desenho e pouco texto) tem só o texto corrido lido e sai como insegura; antes, uma delas travava a leitura por mais de 10 minutos. Seis pacotes de obra ainda travavam, por plantas com centenas de milhares de traços ou milhares de rótulos. Na página com mais de 20 mil traços, eles agora são ignorados e o texto continua sendo lido; os seis pacotes levam de 9 a 97 s.
 
 Limites conhecidos: três assinaturas impressas umas sobre as outras (um termo de referência do TJGO) fazem o papero marcar a página como insegura com o texto íntegro. A ordem das versões é a do PNCP, a não ser que a data ou a palavra "retificado" no nome do arquivo diga o contrário; confira qual é a mais nova.
 
@@ -288,7 +302,7 @@ python benchmark/confere_calculos.py 6000            # refaz as contas de dinhei
 - `divisao.json`: os lotes. `cego4` é o teste; os outros já serviram para ajuste.
 - `anotacao_habilitacao.json`: exigências anotadas em 67 editais.
 - `julgamento_alertas_*.json`: quais alertas procedem.
-- `regras_congeladas.sha256`: o código medido. Mexeu nas regras, o número deixa de valer e pede editais novos. O `modelo_llm.py` mudou depois disso só na chamada HTTP (repete sem `temperature` quando o modelo a recusa); as regras e as perguntas são as mesmas. Com a leitura de escaneados mudaram também `pacote.py`, `modelo.py`, `ocr.py` e `retificacao.py`; `habilitacao.py` é o mesmo do teste cego. O `fatos.py` mudou em 29/12/2026, para reduzir alarmes falsos, e foi medido de novo em maio. A versão anterior repetiu todos os números das duas primeiras tabelas, das retificações e das contradições.
+- `regras_congeladas.sha256`: o código medido. Mexeu nas regras, o número deixa de valer e pede editais novos. O `modelo_llm.py` mudou depois disso só na chamada HTTP (repete sem `temperature` quando o modelo a recusa); as regras e as perguntas são as mesmas. Com a leitura de escaneados mudaram também `pacote.py`, `modelo.py`, `ocr.py` e `retificacao.py`; `habilitacao.py` é o mesmo do teste cego. O `fatos.py` mudou em 29/12/2026, para reduzir alarmes falsos, e foi medido de novo em maio. Em 30/12/2026 mudou outra vez, com o `pacote.py`, por causa das concorrências: habilitação, retificações, contradições e modalidades deram o mesmo resultado, e os alertas foram medidos em editais de janeiro. O pregão eletrônico não foi medido de novo com essa versão. A versão anterior repetiu todos os números das duas primeiras tabelas, das retificações e das contradições.
 
 A coleta depende do que o PNCP servir no dia. Para repetir os números, guarde os PDFs.
 

@@ -18,7 +18,7 @@ MESES = {
 }
 # ano de dois dígitos só com barra ("12.3.15." é número de item), e ano cortado pelo PDF ("17/07/202") não vale
 _DATA = r"(?<![\d.])(\d{1,2})[/.](\d{1,2})(?:[/.](\d{4})|/(\d{2}))(?!\d)|(\d{1,2})o? de ([a-z]+) de (\d{4})"
-_VALOR = r"r\$ ?(\d{1,3}(?:\.\d{3})*,\d{2,4}|\d+,\d{2}|\d{1,3}(?:\.\d{3})+(?:\.\d{2}(?!\d))?)"
+_VALOR = r"r\$ ?:? ?(\d{1,3}(?:\.\d{3})*,\d{2,4}|\d+,\d{2}|\d{1,3}(?:\.\d{3})+(?:\.\d{2}(?!\d))?)"
 _PRAZO = (
     r"(\d{1,4}) ?(?:\([^)]{2,40}\) ?)?(dias? uteis|dias? corridos|dias?|horas?|mes(?:es)?|anos?)"
 )
@@ -27,14 +27,15 @@ _PCT = r"(\d{1,3}(?:,\d{1,4})?) ?%"
 # fato: (nome, rótulo, espécie, distância máxima, vetos na cláusula)
 FATOS = {
     "sessao": ("Data da sessão pública", r"(data (da|de) (sessao|abertura)|abertura (d[ae] se[sc]s?ao|das propostas|do certame)|sessao publica|inicio da (sessao|disputa))[^.;]{0,60}?", "data", r"recurso|prorrog|impugna"),
-    "valor_total": ("Valor total estimado", r"(valor|custo) (total |global |maximo |estimado )*(estimado|maximo|total|da contratacao|da licitacao|de referencia)[^;]{0,90}?", "valor", r"multa|\bitem\b|itens|unitario|unidade|mensal|lote|grupo|homologad|ultrapass|superior a|inferior a|sem (material|bdi)|parametro|programa de integridade"),
+    "valor_total": ("Valor total estimado", r"(?:(valor|custo) (total |global |maximo |estimado )*(estimado|maximo|total|orcado|global d[aeo] (objeto|obra|contratacao|licitacao)|da contratacao|da licitacao|de referencia)|preco (global )?maximo|orcamento (global |total )?(estimado|basico|de referencia))[^;]{0,90}?", "valor", r"multa|\bitem\b|itens|unitario|unidade|mensal|lote|grupo|homologad|ultrapass|superior a|inferior a|sem (material|bdi)|parametro|programa de integridade|(licitacao|contratacao|orcado|estimado) ?= ?r\$|\bexemplo|administracao ?= ?r\$|implica n[oa]"),
     "prazo_entrega": ("Prazo de entrega", r"(prazo (maximo )?(de|para|da) ?a? ?(execucao/entrega|entrega|fornecimento)|entreg(a|ue|ues)[^.;]{0,40}no prazo)[^.;]{0,80}?", "prazo", r"substitu|recurso|proposta|amostra|descritivo|catalogo|document|atestado|irregularidade|regularizad|ocorrencias|recebimento provisorio|entrega imediata|antes do venc|garantia|habilita|recusad|refeit|defeito|propostas|recolhid|empregados"),
-    "prazo_pagamento": ("Prazo de pagamento", r"(pagamento[^.;]{0,60}(prazo|ate|em ate)|prazo (de|para) (o )?pagamento)[^.;]{0,60}?", "prazo", r"multa|penalidade|em favor d[aeo]|rescindir|rescis|nao efetuar|requerid|suspens|atraso|regulariz|reten|juros|correcao|fiador|diarias|garantia|indisponibilidade|insuficiente|debitos trabalhistas|verbas|salari"),
+    "prazo_pagamento": ("Prazo de pagamento", r"(pagamento[^.;]{0,60}(prazo|ate|em ate)|prazo (de|para) (o )?pagamento)[^.;]{0,60}?", "prazo", r"nao pagamento|para (a )?apresentacao d|comprovantes? de pagamento|prazo (maximo )?(de|para) execucao|multa|penalidade|em favor d[aeo]|rescindir|rescis|nao efetuar|requerid|fica obrigad|suspens|atraso|regulariz|reten|juros|correcao|fiador|diarias|garantia|indisponibilidade|insuficiente|debitos trabalhistas|verbas|salari"),
+    "prazo_execucao": ("Prazo de execução da obra ou do serviço", r"prazo (maximo |total |global |previsto |estimado )*(de|para|da) (a )?(execucao|conclusao)[^.;]{0,90}?", "prazo", r"confund|consorcio|multa|prorrog|inici|parcial|etapa|\bfase|parcela|correc|corrig|refaz|recebimento|garantia|atras|vigencia|proposta|recurso|document|substitu|reparo|entrega|horas|ultrapass|(men|superi|inferi)or|suspens|complexidade|atestad|concessionaria"),
     "validade_proposta": ("Validade da proposta", r"(validade (minima )?(da|das|de) propostas?|propostas?[^.;]{0,30}validade)[^.;]{0,60}?", "prazo", r"produto|garantia d[ae]|renovar|prorroga(cao|r) d[oa]"),
     "vigencia_contrato": ("Vigência do contrato", r"(vigencia (d[oa] )?(presente )?(contrat\w+|contratacao)|contrato (tera|vigorara)[^.;]{0,30}?)[^.;]{0,60}?", "prazo", r"durante a vigencia|ata de registro|garantia|minimo de antecedencia"),
     "vigencia_ata": ("Vigência da ata de registro de preços", r"(vigencia|validade) da ata[^.;]{0,60}?", "prazo", r"\bcontrato\b[^.;]*vigencia"),
     "garantia_execucao": ("Garantia de execução", r"garantia (de execucao|contratual|da contratacao)[^.;]{0,120}?", "pct", r"multa|adicional|inexeq"),
-    "impugnacao": ("Prazo para impugnar", r"impugna\w*[^.;]{0,120}?(ate)[^.;]{0,20}?", "prazo", r"respo(sta|nd)|decidi"),
+    "impugnacao": ("Prazo para impugnar", r"impugna\w*[^.;]{0,120}?(ate)[^.;]{0,20}?", "prazo", r"respo(sta|nd)|decidi|julgar"),
 }  # fmt: skip
 _ESP = {"data": _DATA, "valor": _VALOR, "prazo": _PRAZO, "pct": _PCT}
 PADROES = {k: re.compile(v[1] + "(?:" + _ESP[v[2]] + ")") for k, v in FATOS.items()}
@@ -45,14 +46,14 @@ VETO_CLAUSULA = {
         r"impugna|esclareciment|dias? (uteis )?antes|reabertura|anteriormente|retomad|remarcad|\bsorteio\b|foi publicad|a partir da divulgacao"
     ),
     "vigencia_contrato": re.compile(
-        r"reajustamento dos precos sera concedido|transferencia (final )?de conhecimento|transicao contratual|recebimento (definitivo|provisorio)|fiscais|extint|extincao antecipada|antes do termino|findo|encerrad|ultrapass|apos o termino|entrega parcelada|\bmais \d+|prazo de execucao"
+        r"acrescid[oa] de (mais )?\d+ ?(\([^)]*\) )?dias (uteis |corridos )?(para|apos)|vigencia (contratual )?acrescid|vigencia de execucao|reajustamento dos precos sera concedido|transferencia (final )?de conhecimento|transicao contratual|recebimento (definitivo|provisorio)|fiscais|extint|extincao antecipada|antes do termino|findo|encerrad|ultrapass|apos o termino|entrega parcelada|\bmais \d+|prazo de execucao"
     ),
-    "prazo_pagamento": re.compile(r"incorrera em multa|pagamento a prazo|\bescritura\b|seguradora|fiador|sinistro|incorrec|reapresenta|pagamentos? a fornecedor|\bboleto"),
+    "prazo_pagamento": re.compile(r"\bapolices?\b|pagamento d[eo]s? premio|incorrera em multa|pagamento a prazo|\bescritura\b|titulos? de capitalizacao|seguradora|fiador|sinistro|incorrec|reapresenta|pagamentos? a fornecedor|\bboleto"),
     "vigencia_ata": re.compile(r"podera alcancar|mediante prorrogacao|prestar as informacoes|solicitacao|convocac"),
-    "prazo_entrega": re.compile(r"complexidade|entrevistas|primeira entrega|entrega do grupo|excepcionalmente|comprovacao de que trata|mediante o preenchimento|antecedencia"),
+    "prazo_entrega": re.compile(r"para entrega imediata|projeto (basico|executivo) devera ser entregue|complexidade|entrevistas|primeira entrega|entrega do grupo|excepcionalmente|comprovacao de que trata|mediante o preenchimento|antecedencia"),
     "impugnacao": re.compile(r"\d horas do dia|exequi|diligencia|elementos concretos"),
     "valor_total": re.compile(
-        r"\bcontratada: ?\w|venceu a licitacao|anteprojeto|data de assinatura|valor total da ata de registro|\bcotas?\b|reservad[oa]|\bpca\b|plano de contratacoes|planejamento preliminar|80\.000,00|multa|localidade|compromisso|pesquisa de precos|mobilizacao|adjudicad|mediana|empresas? vencedora|custo total de propriedade|por (item|lote)\b|preliminar de|estimado preliminar|atual do contrato|sendo fornecedor|% ?(\([^)]{0,40}\) )?d[oe] (valor (global|total|estimado|maximo)|total)|\bindividual\b|grande vulto|\bblocos?\b|planejad[oa] acumulad|\bsinapi\b"
+        r"\bcontratada: ?\w|venceu a licitacao|anteprojeto|data de assinatura|valor total da ata de registro|\bcotas?\b|reservad[oa]|\bpca\b|plano de contratacoes|planejamento preliminar|80\.000,00|multa|localidade|compromisso|contratado em \d|rescindido em \d|pesquisa de precos|mobilizacao|adjudicad|mediana|empresas? vencedora|custo total de propriedade|por (item|lote)\b|preliminar de|estimado preliminar|correspondente a [\d.,]+ ?%|atual do contrato|sendo fornecedor|% ?(\([^)]{0,40}\) )?d[oe] (valor (global|total|estimado|maximo)|total)|\bindividual\b|(grande|medio|menor|pequeno) vulto|\bblocos?\b|planejad[oa] acumulad|\bsinapi\b"
     ),
 }
 # ETP, avisos e diários citam outros valores e outras licitações: ficam de fora
@@ -104,6 +105,10 @@ _CORTADO = re.compile(r"(?<!,\d\d)[ _,']{0,3}\|? ?,? ?\d\d\b(?! ?(?:%|\w))")
 _NAO_E_O_OBJETO = re.compile(r"\bamostras?\b|descritivo|catalogo|atestado de|seguintes documentos")
 
 
+# proposta que o fornecedor mandou para a pesquisa de preços, juntada aos anexos
+_COTACAO = re.compile(r"((esta|a) proposta (tem|e valida)|^(\d[\d.]* ?)?(proposta com validade de|validade da proposta:))[^.;\d]{0,30}(\d|[12]\d|30) ?(\([^)]*\) ?)?dias")
+
+
 def _norma(especie: str, trecho: str):
     # "9 0 (noventa)": o PDF separa os algarismos; só junta quando o extenso vem logo depois
     trecho = re.sub(r"(?<![\d.,/])(\d) (\d)(?= ?\()", r"\1\2", trecho)
@@ -137,9 +142,16 @@ def extrair(docs: list[Documento]) -> list[Fato]:
     for d in docs:
         if d.igual_a or d.tipo not in FONTES or _depois_da_publicacao(d):
             continue
-        for c in d.clausulas:
+        for n, c in enumerate(d.clausulas):
             t = dobrar(c.texto)
+            if n and d.clausulas[n - 1].pagina == c.pagina and re.match(r"r\$ ?[\d.]+,\d\d(?!\d)", t) and re.fullmatch(r"\D{0,60}(estimad|contratacao|licitacao|maxim|referencia|orcad)\D{0,30}", antes := dobrar(d.clausulas[n - 1].texto)):
+                t = f"{antes} {t}"  # na capa, "VALOR TOTAL DA CONTRATAÇÃO" numa linha e o valor na outra
+            nega = n and re.search(r"nao se confunde com[^.;]{0,12}$", dobrar(d.clausulas[n - 1].texto))
             for k, p in PADROES.items():
+                if nega and k == "prazo_execucao":
+                    continue  # "a vigência, que não se confunde com o / prazo de execução, é de 12 meses"
+                if k == "validade_proposta" and _COTACAO.search(t):
+                    continue
                 m = p.search(t)
                 if k in VETO_CLAUSULA and VETO_CLAUSULA[k].search(t):
                     continue
@@ -155,6 +167,8 @@ def extrair(docs: list[Documento]) -> list[Fato]:
                     continue
                 if not m or VETOS[k].search(t[max(0, m.start() - 60) : m.end() + 30]) or k == "prazo_entrega" and _NAO_E_O_OBJETO.search(t[m.end() : m.end() + 110]):
                     continue
+                if re.search(r"[☐□]|\( ?\)", c.texto) and re.search(r"[☒☑■✓✔]|\( ?[xX] ?\)", c.texto) and k != "valor_total":
+                    continue  # opções de formulário: o número lido pode ser o da que não foi marcada
                 if "[" in m.group(0) or FATOS[k][2] == "valor" and _CORTADO.match(t, m.end()):
                     continue  # "[indicar o prazo, limitado a 5 anos]" é o modelo, e "30.148, | 99" é um número partido
                 v = _norma(FATOS[k][2], m.group(0))
@@ -162,6 +176,8 @@ def extrair(docs: list[Documento]) -> list[Fato]:
                     continue
                 if k == "prazo_entrega" and isinstance(v, tuple) and v[1] == "meses" and "ata" in t:
                     continue  # duração da ata, não prazo de cada entrega
+                if k.startswith("vigencia") and isinstance(v, tuple) and v[1] == "horas":
+                    continue
                 if v is not None and v != 0.0:
                     out.append(Fato(k, v, m.group(0)[-160:], c, d.tipo))
     return out
@@ -204,7 +220,7 @@ def _da_pncp(meta: dict | None) -> dict:
     """O que a contratação publicada diz, nos mesmos termos."""
     c = (meta or {}).get("contratacao", meta or {})
     out = {}
-    if c.get("valorTotalEstimado"):
+    if (c.get("valorTotalEstimado") or 0) > 1:  # R$ 0,01 ou R$ 1,00 é preenchimento de quem não quis informar
         out["valor_total"] = float(c["valorTotalEstimado"])
     datas = [
         str(c[k])[:10] for k in ("dataEncerramentoProposta", "dataAberturaProposta") if c.get(k)
@@ -222,6 +238,39 @@ def _sem_faixas(valores: list) -> list:
             paginas.setdefault((f.clausula.doc, f.clausula.pagina), set()).add(n)
     faixas = set().union(*(ns for (_, p), ns in paginas.items() if p and len(ns) > 2))
     return [x for n, x in enumerate(valores) if n not in faixas]
+
+
+# "VALOR TOTAL | R$ 6.007,13": linha de tabela que não diz de que é o total
+_LINHA_DE_TABELA = re.compile(r"^(valor|custo) (total|global) ?\|")
+
+
+def _sem_linhas_soltas(valores: list, publicado: float | None) -> list:
+    """O total de uma linha de tabela pode ser de uma etapa ou composição: só conta se estiver perto do total declarado."""
+    solta = lambda fl: all(_LINHA_DE_TABELA.search(f.dito) for f in fl)
+    ditos = [v for v, fl in valores if not solta(fl)] + ([publicado] if publicado else [])
+    return [(v, fl) for v, fl in valores if not solta(fl) or not ditos or any(0.5 * w <= v <= 2 * w for w in ditos)]
+
+
+# "valor total de R$ X", sem dizer estimado, máximo ou da contratação: pode ser de outra obra, do repasse ou do piso
+_SO_TOTAL = re.compile(r"^(valor|custo) total(?! (global|estimado|maximo|orcado|d[aeo] (contratacao|licitacao|objeto|obra|presente|referencia)))")
+
+
+def _sem_outros_totais(valores: list, publicado: float | None) -> list:
+    """Com o total da licitação já declarado, o "valor total" sem qualificação só conta se estiver a até 15% dele."""
+    fraco = lambda v, fl: not (publicado and abs(v - publicado) < 0.005) and all(_SO_TOTAL.search(f.dito) and "estima-se" not in dobrar(f.clausula.texto) for f in fl)
+    firmes = [v for v, fl in valores if not fraco(v, fl)]
+    return [(v, fl) for v, fl in valores if not fraco(v, fl) or not firmes or any(abs(v - w) <= 0.15 * w for w in firmes)]
+
+
+def _soma_ou_mensal(pub: float, valores: list) -> bool:
+    """O publicado é a soma do valor lido com outro da mesma frase (repasse e contrapartida), ou o valor mensal vezes os meses."""
+    for v, fl in valores:
+        for f in fl:
+            t = dobrar(f.clausula.texto)
+            outros = [_norma("valor", m.group(0)) for m in re.finditer(_VALOR, t)]
+            if any(o and abs(v + o - pub) < 0.02 for o in outros) or "mensa" in t and any(abs(v * k - pub) < 0.02 * k for k in (6, 12, 24, 30, 36, 48, 60)):
+                return True
+    return False
 
 
 def _sem_derivados(valores: list) -> list:
@@ -288,6 +337,12 @@ def contradicoes(docs: list[Documento], pncp: dict | None = None) -> list[dict]:
             oficial.pop(k)
         if k == "valor_total" and k in oficial and not any(int(v) == int(oficial[k]) for v, _ in valores) and _cita_o_publicado(oficial[k], fs):
             oficial.pop(k)
+        if k == "valor_total" and k in oficial and _soma_ou_mensal(oficial[k], valores):
+            oficial.pop(k)
+        if k == "sessao" and k in oficial:  # "30/04/20 0226": ano que o PDF quebrou
+            valores = [(v, fl) for v, fl in valores if int(v[:4]) >= int(oficial[k][0][:4]) - 1]
+            if not valores:
+                continue
         if k in oficial:
             pub = oficial[k]
             if not any(
@@ -311,7 +366,14 @@ def contradicoes(docs: list[Documento], pncp: dict | None = None) -> list[dict]:
             valores = [(v, fl) for v, fl in valores if v >= maior / 100]
             if not valores:
                 continue
-            valores = _sem_derivados(_sem_parcelas(valores))
+            valores = _sem_derivados(_sem_parcelas(_sem_outros_totais(_sem_linhas_soltas(valores, _da_pncp(pncp).get(k)), _da_pncp(pncp).get(k))))
+            if not valores:
+                continue
+        if k == "prazo_execucao":
+            # quinze dias num contrato de trinta meses é o prazo de um serviço, não o da obra
+            dias = lambda v: v[0] * (30 if v[1] == "meses" else 1)
+            maior = max(dias(v) for v, _ in valores) if valores else 0
+            valores = [(v, fl) for v, fl in valores if dias(v) >= maior / 6]
         if len(valores) < 2 and difere is None:
             continue
         out.append(

@@ -43,11 +43,11 @@ TIPOS = [  # (tipo, no nome do arquivo, no começo do texto)
     ("etp", r"\betp|estudo.?t", r"^.{0,400}estudo tecnico preliminar"),
     ("minuta_contrato", r"contrat(o|ual)", r"^.{0,300}(minuta d[eo] )?(termo de )?contrato (administrativo|n)"),
     ("minuta_arp", r"\barp|ata.?(de.)?registro", r"^.{0,300}ata de registro de preco"),
-    ("termo_referencia", r"termo.?de.?ref|\btr\b|\btr[_\d ]", r"^.{0,400}termo de referencia"),
+    ("termo_referencia", r"termo.?de.?ref|\btr\b|\btr[_\d ]", r"^.{0,400}termo de referencia|^.{0,60}\bprojeto basico\b"),
     ("planilha", r"planilha|custos|bdi", r"(?!)"),
     ("proposta", r"proposta", r"^.{0,200}modelo de proposta"),
     ("declaracao", r"declara", r"^.{0,200}declaracao"),
-    ("edital", r"edital|\bpe\b|pregao", r"^.{0,600}(edital|pregao eletronico)"),
+    ("edital", r"edital|\bpe\b|pregao", r"^.{0,600}(edital|pregao eletronico)|^.{0,200}\bconcorrencia (eletronica |presencial |publica )?(n\S{0,2} ?)?\d.{0,500}torna(-se)? publico"),
 ]  # fmt: skip
 
 
@@ -74,14 +74,24 @@ def _traz_habilitacao(d: Documento) -> bool:
     return sum(any(p.search(dobrar(c.texto)[:400]) for c in d.clausulas) for p in LISTA) >= 4
 
 
+def _diario(d: Documento) -> bool:
+    """Edição de diário oficial: vários extratos e avisos, de outras licitações."""
+    inicios = {dobrar(c.texto)[:120] for c in d.clausulas}  # o cabeçalho repetido em toda página conta uma vez
+    return sum(bool(re.search(r"^\W*(extrato d|aviso de licitacao)", t)) for t in inicios) > 4
+
+
 def _acha_edital(docs: list[Documento]) -> None:
     """Na dispensa o aviso é o próprio edital, e há edital que abre com "aviso de licitação". Se
     nenhum documento que a habilitação lê traz a lista, vale como edital o que traz."""
     vivos = [d for d in docs if not d.igual_a and not d.erro]
+    if not any(d.tipo == "edital" and d.clausulas for d in vivos):  # "Concorrência 868/2026", sem a palavra edital no começo
+        for d in vivos:
+            if d.tipo == "outro" and _traz_habilitacao(d) and not _diario(d):
+                d.tipo = "edital"
     if any(d.tipo in ("edital", "termo_referencia", "outro") and _traz_habilitacao(d) for d in vivos):
         return
     for tipo in ("aviso", "etp"):
-        achados = [d for d in vivos if d.tipo == tipo and _traz_habilitacao(d)]
+        achados = [d for d in vivos if d.tipo == tipo and _traz_habilitacao(d) and not _diario(d)]
         for d in achados:
             d.tipo = "edital"
         if achados:

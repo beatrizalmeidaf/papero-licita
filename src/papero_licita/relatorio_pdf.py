@@ -19,7 +19,7 @@ GRUPOS = {
 }  # fmt: skip
 EFEITOS = {
     "numero_data_ou_valor": "Número, data ou valor", "sessao": "Data da sessão", "valor_total": "Valor total",
-    "prazo_entrega": "Prazo de entrega", "prazo_pagamento": "Prazo de pagamento", "validade_proposta": "Validade da proposta",
+    "prazo_entrega": "Prazo de entrega", "prazo_execucao": "Prazo de execução", "prazo_pagamento": "Prazo de pagamento", "validade_proposta": "Validade da proposta",
     "vigencia_contrato": "Vigência do contrato", "vigencia_ata": "Vigência da ata", "garantia_execucao": "Garantia de execução",
     "impugnacao": "Prazo para impugnar", "negacao_ou_excecao": "Negação ou exceção", "obrigacao": "Obrigação",
 }  # fmt: skip
@@ -231,7 +231,7 @@ def pdf(rel: dict, marcas: dict | None = None) -> bytes:
     elif c.get("valor"):
         quadro.append(("Valor estimado (PNCP)", _dito(float(c["valor"])), None))
     quadro += [(fatos[k]["nome"], _dito(fatos[k]["valor"]), fatos[k]) for k in
-               ("prazo_entrega", "prazo_pagamento", "validade_proposta", "vigencia_contrato") if k in fatos]  # fmt: skip
+               ("prazo_entrega", "prazo_execucao", "prazo_pagamento", "validade_proposta", "vigencia_contrato") if k in fatos]  # fmt: skip
     p.ln(5)
     for i in range(0, len(quadro), 3):
         y = p.get_y()

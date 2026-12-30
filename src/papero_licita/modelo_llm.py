@@ -32,6 +32,7 @@ FATO_E = {
     "valor_total": "o valor total estimado ou máximo de TODA a contratação desta licitação. Total médio da pesquisa de preços conta. Não é: preço unitário, valor de um item, lote ou parcela, valor mensal, estimativa preliminar, percentual do valor, patrimônio exigido, proposta de fornecedor ou valor de outra licitação",
     "sessao": "a data da sessão pública (abertura, disputa) DESTA licitação. Não é: data de outra licitação, de certidão, de norma, de assinatura ou de publicação",
     "prazo_entrega": "o prazo que o contratado tem para entregar o objeto depois do pedido, empenho ou contrato. Não é: prazo para amostra, catálogo, documento, proposta, comunicação, troca, recebimento provisório, pedido de prorrogação, exemplo ou definição tirada de lei, campo em branco",
+    "prazo_execucao": "o prazo para executar ou concluir toda a obra ou todo o serviço desta licitação. Não é: prazo de uma etapa, de início, de correção, de vigência do contrato, ou limite de uma regra geral",
     "prazo_pagamento": "o prazo que a Administração tem para pagar o contratado. Não é: atraso que permite rescindir, prazo de defesa, de regularização ou de correção de nota",
     "validade_proposta": "por quanto tempo a proposta do licitante vale. Não é: prorrogação dessa validade, garantia ou validade do produto",
     "vigencia_contrato": "a duração do contrato desta licitação. Não é: duração da ata de registro de preços, prazo de execução ou de entrega, prorrogação, prazo depois do fim do contrato",

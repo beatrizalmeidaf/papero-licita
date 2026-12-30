@@ -428,3 +428,71 @@ def test_alertas_que_eram_ruido():
     # valor anual e valor dos cinco anos
     assert not alerta(["O valor total estimado da contratação é de R$ 500.000,00.", "O valor total estimado da contratação é de R$ 100.000,00 por ano."])
     assert alerta(["O valor total estimado da contratação é de R$ 500.000,00.", "O valor total estimado da contratação é de R$ 510.000,00."]) == ["valor_total"]
+
+
+def test_alertas_em_edital_de_obra():
+    """Concorrência: outras palavras para o total, prazo de execução e os ruídos vistos em editais de obra."""
+    alerta = lambda textos, pub=None: [x["fato"] for x in fatos.contradicoes([doc(textos)], pub)]
+    pub = {"valorTotalEstimado": 959833.75}
+    for dito in ("Valor orçado pela administração R$ 900.000,00", "O preço máximo é de R$: 900.000,00.", "Valor global do objeto: R$ 900.000,00"):
+        assert alerta([dito], pub) == ["valor_total"], dito
+        assert not alerta([dito.replace("900.000,00", "959.833,75")], pub), dito
+    # na capa, o rótulo numa linha e o valor na outra
+    assert alerta(["VALOR TOTAL DA CONTRATAÇÃO", "R$ 900.000,00 (novecentos mil reais)"], pub) == ["valor_total"]
+    assert not alerta(["Item 3 do quadro 2 da contratação", "R$ 900.000,00"], pub)
+    # o objeto diz quatro meses e o edital, doze
+    assert alerta(["Prazo de execução: 4 meses", "Prazo de execução das obras: 12 (doze) meses, contados da ordem de serviço."]) == ["prazo_execucao"]
+    assert not alerta(["Prazo de execução: 4 meses", "O prazo para execução dos serviços será de 120 dias."])
+    assert not alerta(["O prazo de execução é de 30 (trinta) meses.", "Prazo para execução: até 15 (quinze) dias corridos."])
+    # linha solta de tabela, faixa de vulto, percentual do orçamento e valor simbólico no PNCP
+    certo = "O valor total estimado da contratação é de R$ 959.833,75."
+    assert not alerta([certo, "VALOR TOTAL | R$ 26.007,13"], pub)
+    assert not alerta([certo, "Ações de menor vulto ou de valor estimado de até R$ 500.000,00."], pub)
+    assert not alerta([certo, "Estrutura metálica, com valor total de R$ 316.147,85, correspondente a 32,9% do orçamento."], pub)
+    assert not alerta([certo], {"valorTotalEstimado": 0.01})
+    # recibo, apólice e opção não marcada não são o prazo de pagamento nem a vigência
+    pago = "O pagamento será efetuado no prazo de até 30 (trinta) dias."
+    assert not alerta([pago, "O município enviará o comprovante de pagamento em até 3 (três) dias."])
+    assert not alerta([pago, "Entregará as apólices de seguro e fará o pagamento do prêmio em até 15 (quinze) dias."])
+    assert not alerta(["O contrato terá vigência de 12 (doze) meses.", "Vigência do contrato: ☐ 30 dias. ☒ 360 dias."])
+
+
+def test_edital_de_obra_e_reconhecido():
+    assert pacote.tipo_de("00_arquivo.pdf", "CONCORRÊNCIA Nº 124/2026 Processo 1. Torna-se público, para conhecimento dos interessados") == "edital"
+    assert pacote.tipo_de("00_arquivo.pdf", "PROJETO BÁSICO 1. OBJETO 1.1. Contratação de obra") == "termo_referencia"
+    assert pacote.tipo_de("00_arquivo.pdf", "Relação de Itens - Concorrência Nº 90063/2026-000") == "outro"
+    lista = ["a) prova de regularidade com o FGTS", "b) prova de regularidade com a Fazenda Federal", "c) prova de regularidade com a Fazenda Estadual", "d) certidão negativa de débitos trabalhistas", "e) inscrição no CNPJ"]
+    solto = doc(["CONCORRÊNCIA 868/2026", *lista], "00_868.pdf", "outro")
+    pacote._acha_edital([solto])
+    assert solto.tipo == "edital"
+    diario = doc([*(f"EXTRATO DE CONTRATO Nº {n}/2026" for n in range(6)), *lista], "diario.pdf", "outro")
+    pacote._acha_edital([diario])
+    assert diario.tipo == "outro"
+
+
+def test_outros_totais_nao_sao_o_da_licitacao():
+    alerta = lambda textos, pub=None: [x["fato"] for x in fatos.contradicoes([doc(textos)], pub)]
+    certo, pub = "O valor total estimado da contratação é de R$ 6.355.004,42.", {"valorTotalEstimado": 6355004.42}
+    assert not alerta([certo, "Valor total: R$ 5.600.000,00, contrapartida: R$ 755.004,42."][:1], pub)
+    assert not alerta([certo, "Obra anterior, com valor total de R$ 2.932.489,00."], pub)
+    assert not alerta([certo, "S = Valor orçado da licitação = R$ 1.000.000,00"], pub)
+    # diferença pequena no contrato e estimativa declarada em outro ponto continuam a aparecer
+    assert alerta([certo, "O valor total do termo é de R$ 6.300.000,00."], pub) == ["valor_total"]
+    assert alerta([certo, "Pelos preços apurados, estima-se o valor total de R$ 2.938.724,00."], pub) == ["valor_total"]
+    # repasse mais contrapartida na mesma frase, e preço mensal vezes doze, dão o publicado
+    assert not alerta(["O valor da contratação é de R$ 49.901.804,26 de repasse e R$ 4.884.010,55 de contrapartida."], {"valorTotalEstimado": 54785814.81})
+    assert not alerta(["O valor estimado para a contratação é de R$ 5.200,00 mensais."], {"valorTotalEstimado": 62400.0})
+    assert alerta(["O valor estimado para a contratação é de R$ 5.200,00 mensais."], {"valorTotalEstimado": 70000.0}) == ["valor_total"]
+    # garantia além do contrato, consórcio e data que o PDF quebrou
+    assert not alerta(["O contrato terá vigência de 12 (doze) meses.", "A garantia cobre a vigência do contrato, acrescida de 90 (noventa) dias após o encerramento."])
+    assert not alerta(["O prazo de execução é de 365 dias.", "O consórcio dura o prazo de conclusão do objeto, mais 180 (cento e oitenta) dias."])
+    assert not alerta(["Início da sessão: dia 30/04/20 0226"], {"dataAberturaProposta": "2026-04-30T10:00:00"})
+
+
+def test_ruidos_de_concorrencia_que_se_repetiam():
+    alerta = lambda *textos: [x["fato"] for x in fatos.contradicoes([doc(list(textos))])]
+    assert not alerta("Qualquer pessoa poderá impugnar o edital até 5 (cinco) dias úteis antes da abertura.", "Cabe à comissão julgar a impugnação em até 3 (três) dias úteis.")
+    assert not alerta("O prazo de validade da proposta não será inferior a 60 (sessenta) dias.", "Esta proposta tem a validade 15 (quinze) dias.")
+    assert not alerta("A vigência, que não se confunde com o prazo de execução da obra, é de 12 (doze) meses.", "O prazo de execução da obra será de 60 (sessenta) dias.")
+    # o modelo de proposta do próprio edital com outra validade continua a aparecer
+    assert alerta("O prazo de validade da proposta não será inferior a 60 (sessenta) dias.", "Esta proposta tem validade de 90 (noventa) dias.") == ["validade_proposta"]

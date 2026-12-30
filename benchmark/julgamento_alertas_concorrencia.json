@@ -1,0 +1,76 @@
+{
+ "criterio": "o mesmo dos outros meses: os documentos do processo, ou o documento e o PNCP, dizem mesmo valores diferentes para o mesmo fato. Pode haver explicação (adiamento, arredondamento). Julgado por IA a partir dos trechos e, nos casos duvidosos, dos documentos; precisa de revisão humana.",
+ "ano": 2026,
+ "lotes": [
+  {
+   "lote": "abril, concorrência eletrônica",
+   "versao_das_regras": "248a60c4, congelada antes de abrir",
+   "processos": 37,
+   "alertas": 13,
+   "procedem": [1, 2, 4, 7, 9, 10, 11, 13],
+   "ruido": [3, 5, 6, 8, 12]
+  },
+  {
+   "lote": "abril, concorrência presencial",
+   "versao_das_regras": "90e639fa, congelada antes de abrir",
+   "processos": 17,
+   "alertas": 7,
+   "procedem": [1, 3, 5, 7],
+   "ruido": [2, 4, 6]
+  },
+  {
+   "lote": "abril, dispensa",
+   "versao_das_regras": "7f84f37a, congelada antes de abrir",
+   "processos": 20,
+   "alertas": 7,
+   "procedem": [1, 2, 4, 5, 6, 7],
+   "ruido": [3]
+  },
+  {
+   "lote": "março, concorrência eletrônica",
+   "versao_das_regras": "7f84f37a, congelada antes de abrir",
+   "processos": 57,
+   "alertas": 17,
+   "procedem": [1, 4, 5, 9, 11, 12, 13, 14, 15, 17],
+   "ruido": [2, 3, 6, 7, 8, 10, 16]
+  },
+  {
+   "lote": "março, concorrência presencial",
+   "versao_das_regras": "7f84f37a, congelada antes de abrir",
+   "processos": 25,
+   "alertas": 13,
+   "procedem": [4, 7, 8, 9, 10, 11],
+   "ruido": [1, 2, 3, 5, 6, 12, 13]
+  },
+  {
+   "lote": "fevereiro, concorrência eletrônica",
+   "versao_das_regras": "1b862869, congelada antes de abrir",
+   "processos": 60,
+   "alertas": 25,
+   "procedem": [2, 4, 6, 8, 9, 10, 15, 16, 17, 18, 19, 21, 22, 24, 25],
+   "ruido": [1, 3, 5, 7, 11, 12, 13, 14, 20, 23]
+  },
+  {
+   "lote": "fevereiro, concorrência presencial",
+   "versao_das_regras": "1b862869, congelada antes de abrir",
+   "processos": 28,
+   "alertas": 7,
+   "procedem": [1, 2, 3, 4, 7],
+   "ruido": [5, 6],
+   "observacao": "o alerta 7 é uma diferença de 2 centavos entre o edital e o PNCP"
+  },
+  {
+   "lote": "janeiro, concorrência eletrônica",
+   "versao_das_regras": "40bcc3ce, a atual, congelada antes de abrir",
+   "processos": 50,
+   "alertas": 19,
+   "procedem": [4, 5, 6, 8, 9, 10, 11, 13, 14, 15, 18, 19],
+   "ruido": [1, 2, 3, 7, 12, 16, 17]
+  }
+ ],
+ "depois_do_ajuste_nao_cego": {
+  "lote": "fevereiro, as duas modalidades",
+  "alertas": 22,
+  "procedem": 20
+ }
+}

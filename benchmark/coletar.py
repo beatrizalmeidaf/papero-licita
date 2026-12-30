@@ -39,11 +39,12 @@ def baixar(c, dest):
     for n, a in enumerate(arqs):
         f = get(a.get("url") or a.get("uri"), stream=True)
         if not f: a["erro"] = "download"; continue
-        body = b""
+        body, prazo = b"", time.time() + 120
         for ch in f.iter_content(1 << 18):
             body += ch
-            if len(body) > MAX: break
+            if len(body) > MAX or time.time() > prazo: break
         if len(body) > MAX: a["erro"] = "grande"; continue
+        if time.time() > prazo: a["erro"] = "lento"; continue
         cd = f.headers.get("content-disposition", "")
         m = re.search(r'filename="?([^";]+)', cd)
         nome = re.sub(r"[^\w.\- ]+", "_", m.group(1) if m else f"arquivo{n}")
