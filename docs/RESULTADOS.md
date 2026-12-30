@@ -90,7 +90,12 @@ A coleta mostrou uma falha que o teste não pegava: edital que começa com "Avis
 | Setembro | 55 | 18 de 30 (60%) | 14 |
 | Agosto | 59 | 12 de 23 (52%) | 11 |
 | Julho | 60 | 11 de 23 (48%) | 11 |
-| **Junho (versão atual)** | 59 | **16 de 22 (73%)** | – |
+| Junho | 59 | 16 de 22 (73%) | – |
+| **Maio** | 58 | **13 de 18 (72%)** | – |
+
+Em maio, as regras anteriores davam 22 alertas nos mesmos 58 pregões, com os mesmos 13 que procediam (59%). Depois do teste, corrigimos mais quatro ruídos: hoje são 14 alertas nesses editais, com os mesmos 13 reais. Esse último número **não é cego**, porque as regras foram ajustadas olhando para eles.
+
+**Fora do pregão eletrônico os alertas acertam bem menos.** Em 22 concorrências de maio, eletrônicas e presenciais, só 1 de 7 alertas procedia. Num lote anterior de outras modalidades, 19 de 33 (58%). Corrigidos esses ruídos, a versão atual foi testada às cegas em 19 processos novos de maio, 10 pregões presenciais e 9 credenciamentos: 3 alertas, os 3 procediam. É pouco para dar uma taxa, e a dispensa e a concorrência ainda não foram testadas de novo. São poucos casos, e em obra o mesmo valor aparece por lote, por etapa e com e sem BDI, o que gera ruído. Nessas modalidades, trate o alerta como um ponto a olhar.
 
 Dezembro, com 27 de 37, foi o primeiro mês medido. A variação entre meses é grande e as correções de regra não reduziram a proporção de ruído de forma consistente. Por isso o relatório agora tem dois níveis: **principal** (valor total, ou o mesmo número em unidades diferentes, como 30 dias e 30 dias úteis), com 6 de 10 em julho, e **a conferir** (outros prazos e datas), com 5 de 13. A amostra é pequena para afirmar que a diferença entre os níveis é real. Três dos 11 de julho são diferença de centavos ou arredondamento.
 
@@ -194,6 +199,12 @@ Como as datas são tratadas:
 
 **Quanto o reajuste rende.** Ele só alcança o que for executado depois do aniversário: por isso a conta mostra o valor por mês, o que já atrasou e o que falta até o fim do contrato, e não o percentual sobre o contrato inteiro. Divide a diferença por igual nos meses que o valor cobre e conta os meses inteiros desde o aniversário, até hoje ou até o fim do contrato. O número exato sai das medições pagas com o preço antigo. Com mais de um aniversário, a conta separa um período para cada um, com o índice do ano, o acumulado e o atrasado; o painel soma só o último, que é o menos sujeito a discussão. Se houve prorrogação publicada depois do aniversário, a tela avisa e pede para conferir a ressalva: sem ela, o órgão pode alegar preclusão. Reequilíbrio publicado não é contado como reajuste, embora o PNCP marque os dois no mesmo campo: o contrato aparece, sem estimativa, para alguém conferir.
 
+**Os meses que o valor cobre.** Até 29/12/2026 a conta dividia o valor pelo prazo inteiro do contrato. Quando o contrato é prorrogado, o PNCP costuma trocar o fim da vigência sem somar o valor, e o reajuste por mês saía de duas a quatro vezes menor que o devido. Agora o programa compara o valor por mês do termo que prorroga com o do primeiro período e usa só os meses que o valor cobre. Em 2.224 contratos com aditivos lidos, 48 ficam em dúvida: neles vale o prazo inteiro, que nunca infla a conta, e a tela pede para conferir os meses.
+
+**Contas refeitas por outro caminho.** `benchmark/confere_calculos.py` refaz com frações exatas e datas ao acaso as contas de reajuste, atrasado, períodos, nota em atraso, preço mínimo, sobra do lance, inexequível, limite de aditivo e prazo para impugnar. Em cerca de 56.500 contas, nenhuma diferença. Isso prova a aritmética, não que o dado de entrada esteja certo.
+
+**O fornecedor continuou.** O Raio-X do órgão liga cada serviço que acabou ao contrato seguinte de objeto parecido, no mesmo órgão, até quatro meses depois. Numa amostra de 40 pares, 36 eram mesmo a continuação, em julgamento feito por IA. No país foram 8.816 pares, e em 64% o fornecedor era o mesmo. Prorrogação por aditivo não entra, e o que o órgão não publicou não aparece.
+
 **Consulta por CNPJ na página inicial.** Os contratos do CNPJ vêm da busca pública do PNCP, de qualquer data; os de outras filiais, do índice. As licitações parecidas saem da semelhança entre objetos, sem revisão humana: esse acerto ainda não foi medido. A projeção dos próximos reajustes repete o IPCA dos últimos 12 meses e não é valor devido. O valor do reajuste a pedir é estimativa: usa o IPCA desde a assinatura, ou desde o último reajuste publicado, até o último aniversário, e o valor do contrato dividido por igual nos meses. O índice e a data-base certos estão no contrato, e parte dos reajustes não é publicada no PNCP. Serviço que parece ter mão de obra dedicada fica sem valor, porque costuma ser repactuação; essa separação é por palavras do objeto e o erro dela não foi medido. A conta da demonstração, em JavaScript, deu igual à do servidor em 27.000 comparações, e em outras 3.000 da conta do reajuste nos sete índices, com os períodos: isso prova que as duas concordam, não que a estimativa acerta.
 
 **Data-base.** A lei conta o ano da data do orçamento estimado (Lei 14.133/2021, art. 25, § 7º, e art. 92, § 3º), e o PNCP só traz a da assinatura. O programa procura a data no contrato e, se não achar, no edital publicado. Em 144 editais, achou a data em 29; lemos os 29 trechos e todos dizem a data que ele mostrou. Quantos editais traziam a data e escaparam não foi contado. Em cerca de 30 contratos de serviço sorteados, o edital trazia a data em 3. Quando ela não aparece, a conta usa a assinatura e diz isso: o direito pode ter começado antes. Sem índice no contrato, a conta usa o IPCA e pede a confirmação.
@@ -271,12 +282,13 @@ python benchmark/filtro_alertas.py medir ENTRADA RESPOSTAS ROTULOS   # filtro do
 python benchmark/avaliar.py CACHE retificacao       # ou contradicao
 python benchmark/ocr_latencia.py ocr CACHE dados/pncp dados/pncp_dez   # e as outras pastas
 python benchmark/ocr_latencia.py latencia dados/pncp
+python benchmark/confere_calculos.py 6000            # refaz as contas de dinheiro e prazo
 ```
 
 - `divisao.json`: os lotes. `cego4` é o teste; os outros já serviram para ajuste.
 - `anotacao_habilitacao.json`: exigências anotadas em 67 editais.
 - `julgamento_alertas_*.json`: quais alertas procedem.
-- `regras_congeladas.sha256`: o código medido. Mexeu nas regras, o número deixa de valer e pede editais novos. O `modelo_llm.py` mudou depois disso só na chamada HTTP (repete sem `temperature` quando o modelo a recusa); as regras e as perguntas são as mesmas. Com a leitura de escaneados mudaram também `pacote.py`, `modelo.py`, `ocr.py` e `retificacao.py`; `habilitacao.py` e `fatos.py` são os mesmos do teste cego, e a nova versão repetiu todos os números das duas primeiras tabelas, das retificações e das contradições.
+- `regras_congeladas.sha256`: o código medido. Mexeu nas regras, o número deixa de valer e pede editais novos. O `modelo_llm.py` mudou depois disso só na chamada HTTP (repete sem `temperature` quando o modelo a recusa); as regras e as perguntas são as mesmas. Com a leitura de escaneados mudaram também `pacote.py`, `modelo.py`, `ocr.py` e `retificacao.py`; `habilitacao.py` é o mesmo do teste cego. O `fatos.py` mudou em 29/12/2026, para reduzir alarmes falsos, e foi medido de novo em maio. A versão anterior repetiu todos os números das duas primeiras tabelas, das retificações e das contradições.
 
 A coleta depende do que o PNCP servir no dia. Para repetir os números, guarde os PDFs.
 

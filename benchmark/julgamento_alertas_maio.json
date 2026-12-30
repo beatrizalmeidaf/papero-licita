@@ -1,0 +1,70 @@
+{
+ "criterio": "o mesmo dos outros meses. Julgado por IA; precisa de revisão humana.",
+ "lotes": [
+  {
+   "lote": "pregão eletrônico",
+   "versao_das_regras": "congelada antes de abrir estes processos",
+   "processos": 58,
+   "alertas": 18,
+   "procedem": [
+    1,
+    2,
+    3,
+    4,
+    6,
+    8,
+    9,
+    10,
+    12,
+    14,
+    16,
+    17,
+    18
+   ],
+   "ruido": [
+    5,
+    7,
+    11,
+    13,
+    15
+   ],
+   "regras_anteriores": {
+    "alertas": 22,
+    "procedem": 13
+   },
+   "depois_do_ajuste_nao_cego": {
+    "alertas": 14,
+    "procedem": 13
+   }
+  },
+  {
+   "lote": "concorrência eletrônica e presencial",
+   "versao_das_regras": "congelada antes de abrir estes processos",
+   "processos": 22,
+   "alertas": 7,
+   "procedem": [
+    2
+   ],
+   "ruido": [
+    1,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "lote": "pregão presencial e credenciamento",
+   "versao_das_regras": "fatos.py d2ea64a1, a atual, congelada antes de abrir estes processos",
+   "processos": 19,
+   "alertas": 3,
+   "procedem": [
+    1,
+    2,
+    3
+   ],
+   "ruido": []
+  }
+ ]
+}

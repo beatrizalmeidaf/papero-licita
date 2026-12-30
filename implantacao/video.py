@@ -82,6 +82,10 @@ def fotografar(url: str, t: Path) -> dict:
         c, topo = pg.locator(".ganho").bounding_box(), pg.locator("#tela").bounding_box()
         x["alvo_mes"] = [c["x"] - topo["x"] + c["width"] / 2, c["y"] - topo["y"] + c["height"] / 2]
 
+        abre("/indicadores", ".kpis")
+        pg.evaluate("document.querySelectorAll('.cabeca .fim, .em-tabela').forEach(e => e.remove())")
+        foto("indicadores", "#tela", 1080)
+
         # as licitações abertas que mais lembram os contratos da empresa
         abre("/abertas", ".filtros")
         pg.click(".filtros >> text=Parecidas com seus contratos")
@@ -169,6 +173,8 @@ mark{background:linear-gradient(#ffd02e,#ffd02e) no-repeat 0 60%/0% 82%;color:in
 .falta{position:absolute;height:92px;border-radius:0 12px 12px 0;border:4px dashed #a12c22;color:#a12c22;font-size:36px;font-weight:750;display:grid;place-items:center;white-space:nowrap}
 .regra{justify-self:start;background:#ecf4f0;color:#065f46;font-size:28px;font-weight:700;border-radius:10px;padding:12px 22px}.pe{position:absolute;left:110px;bottom:44px;font-size:21px;color:#7a867f}
 .comp{position:absolute;left:140px;top:330px;width:1640px;display:grid;gap:18px}.comp div{display:grid;grid-template-columns:660px 1fr;gap:20px}.comp .tit{font-size:28px;font-weight:650;color:#4b5563}.comp .tit b{color:#065f46}.comp div>*{padding:0 34px}.comp .li>*{text-wrap:balance;height:122px;display:flex;align-items:center;border-radius:16px;font-size:33px;line-height:1.25}.comp .li span{background:#e6eae7;color:#4b5563}.comp .li b{background:#065f46;color:#fff;font-weight:650}
+.med{position:absolute;left:140px;top:270px;width:1640px;display:grid;grid-template-columns:1fr 1fr;gap:90px}.med h3{font-size:34px;font-weight:650;color:#4b5563;margin-bottom:26px}.mb{display:grid;grid-template-columns:270px 1fr 110px;gap:22px;align-items:center;height:84px;font-size:31px;color:#4b5563}.mb i{height:46px;background:#e6eae7;border-radius:0 10px 10px 0;overflow:hidden}.mb u{display:block;height:100%;background:#9aa7a0;border-radius:0 10px 10px 0}.mb b{font-size:40px;text-align:right}.mb.n{color:#111827;font-weight:700}.mb.n u{background:#065f46}.mb.n b{color:#065f46;font-size:52px}
+.faz{position:absolute;left:140px;top:690px;width:1640px;display:grid;grid-template-columns:1fr 1fr;gap:90px}.faz>div{display:flex;gap:34px;align-items:center;border-top:2px solid #d5dcd8;padding-top:44px}.faz b{font-size:84px;font-weight:780;letter-spacing:-.045em;color:#065f46;white-space:nowrap}.faz span{font-size:31px;line-height:1.35;color:#4b5563}
 .mail{margin-top:10px;background:#ffd02e;color:#0b2f22;font-size:54px;font-weight:750;letter-spacing:-.02em;border-radius:20px;padding:26px 48px}
 </style><body><div class="fundo claro"></div><div class="fundo escuro"></div><script>
 const D=/*DADOS*/,F=D.fotos,PASSA=.7;
@@ -182,7 +188,7 @@ function camera(img,f,L,H,passos,t){let a=passos[0],b=a;for(const p of passos){i
   const x=w<=L?(L-w)/2:lim(L/2-m(1)*z,L-w,0),y=h<=H?(H-h)/2:lim(H/2-m(2)*z,H-h,0);img.style.width=f.w+'px';img.style.transform=`translate(${x}px,${y}px) scale(${z})`}
 const pe='<div class="pe">Empresa fictícia. Contratos e editais reais, publicados no PNCP.</div>',dif=Math.abs(D.valores[1]-D.valores[0]),falta=D.pede-D.tem;
 const C=[];const cena=(ate,no,pinta)=>C.push({de:C.length?C.at(-1).ate:0,ate,no,pinta,escura:no.classList.contains('escura')});
-const [T1,T2,T3,T4,T5,T6,T7,T8,T9,T10,T11,T12,T13]=D.tempos;
+const [T1,T2,T3,T4,T5,T6,T7,T8,T9,T10,T11,T12,T13,T14,T15]=D.tempos;
 {const n=cria('<div class="meio"><h1 class="a">Seu contrato fez um ano.</h1><h1 class="b">Quanto ficou <mark>na mesa</mark>?</h1></div>','escura'),q=s=>n.querySelector(s);
 cena(T1,n,t=>{surge(q('.a'),t,.15);surge(q('.b'),t,1);const k=mole((t-1.7)/.7);q('mark').style.backgroundSize=k*100+'% 82%';q('mark').style.color=k>.5?'#0b2f22':'#fff'})}
 {const n=cria('<div class="meio"><h2 class="a">Digite o CNPJ da empresa</h2><div class="busca"><div class="campo"><em>00.000.000/0000-00</em><span></span><i></i></div><div class="bota">Consultar grátis</div></div></div><svg class="seta" viewBox="0 0 24 24"><path d="M5 2l14 11-6.2.9L9.6 20z" fill="#111827" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>'),q=s=>n.querySelector(s),cx=q('.busca'),bt=q('.bota'),se=q('.seta');
@@ -194,28 +200,34 @@ cena(T3,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(j,t,.05,90);camera(j.firstChild
 cena(T4,n,t=>{surge(h,t,.15);surge(c,t,.4);surge(p,t,.9);c.firstChild.textContent='+ R$ '+br(Math.round(D.diferenca));surge(a,t,.1,90);camera(a.firstChild,F.conta,w,hc,[[0,F.conta.w/2,F.conta.h/2,F.conta.w]],t)})}
 {const n=cria(`<div class="txt"><h2>E o ofício já sai no Word, pronto para assinar</h2><p>Papel timbrado, índice, período e valores. Você revisa e envia.</p></div><div class="jan" style="top:90px;height:900px"><img src="${F.oficio.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),b=n.querySelector('.jan'),o=F.oficio;
 cena(T5,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(b,t,.05,120);const v=o.w*900/990/2;camera(b.firstChild,o,990,900,[[0,o.w/2,v,o.w],[1.3,o.w/2,v,o.w],[4.4,o.w/2,o.h*.93-v,o.w],[9,o.w/2,o.h*.93-v,o.w]],t)})}
+{const n=cria(`<div class="txt"><h2>A direção vê a receita e o risco</h2><p>Quanto entra por mês com os contratos de hoje, o que o órgão deve e onde o fornecedor costuma continuar.</p></div><div class="jan"><img src="${F.indicadores.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),j=n.querySelector('.jan'),o=F.indicadores;
+cena(T6,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(j,t,.05,90);camera(j.firstChild,o,990,780,[[0,o.w/2,o.w*.394,o.w],[1.4,o.w/2,o.w*.394,o.w],[3.6,o.w/2,o.h-o.w*.394,o.w],[9,o.w/2,o.h-o.w*.394,o.w]],t)})}
 {const n=cria('<div class="meio"><h2 style="font-size:88px">E antes de entrar<br>na próxima disputa…</h2></div>','escura'),h=n.querySelector('h2');
-cena(T6,n,t=>surge(h,t,.15))}
+cena(T7,n,t=>surge(h,t,.15))}
 {const n=cria(`<div class="txt"><h2>As licitações do seu ramo já vêm na lista</h2><p>A busca é montada pelos contratos que a empresa já tem. E o programa separa as mais parecidas com eles.</p></div><div class="jan"><img src="${F.abertas.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),j=n.querySelector('.jan'),o=F.abertas;
-cena(T7,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(j,t,.05,90);camera(j.firstChild,o,990,780,[[0,o.w/2,430,o.w],[1,o.w/2,430,o.w],[3,o.w*.405,760,o.w*.81],[9,o.w*.405,790,o.w*.8]],t)})}
+cena(T8,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(j,t,.05,90);camera(j.firstChild,o,990,780,[[0,o.w/2,430,o.w],[1,o.w/2,430,o.w],[3,o.w*.405,760,o.w*.81],[9,o.w*.405,790,o.w*.8]],t)})}
 {const fo=k=>`<div class="folha f${k}" style="top:${150+k*410}px"><img src="${F['folha'+k].src}"><i></i><b>página ${D.paginas[k]}</b></div>`,n=cria(`<div class="txt"><h2>Um edital, dois valores</h2><div class="num" style="font-size:92px"><span></span><small>de diferença entre duas páginas do mesmo arquivo</small></div></div>${fo(0)}${fo(1)}${pe}`),[h,c]=n.querySelector('.txt').children;
-cena(T8,n,t=>{surge(h,t,.15);surge(c,t,1.9);c.firstChild.textContent='R$ '+br(dif,2);
+cena(T9,n,t=>{surge(h,t,.15);surge(c,t,1.9);c.firstChild.textContent='R$ '+br(dif,2);
   for(const k of[0,1]){const f=F['folha'+k],e=n.querySelector('.f'+k),[x0,y0,x1,y1]=f.caixa,z=Math.min(990/(f.w*.86),1.25)*(1+.012*t),m=(y0+y1)/2;surge(e,t,.1+k*.25,90);const X=lim(495-(x0+x1)/2*z,990-f.w*z,0),Y=lim(185-m*z,370-f.h*z,0);e.children[0].style.width=f.w+'px';e.children[0].style.transform=`translate(${X}px,${Y}px) scale(${z})`;Object.assign(e.children[1].style,{left:X+(x0-5)*z+'px',top:Y+(y0-4)*z+'px',width:(x1-x0+10)*z+'px',height:(y1-y0+8)*z+'px',transform:`scaleX(${mole((t-.9-k*.5)/.8)})`})}})}
 {const n=cria(`<div class="txt"><h2>A pergunta ao órgão já sai pronta</h2><p>Com a página e o trecho de cada valor, e o último dia para enviar.</p></div><div class="jan"><img src="${F.pedido.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),b=n.querySelector('.jan'),o=F.pedido,v=o.w*.394;
-cena(T9,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(b,t,.05,90);camera(b.firstChild,o,990,780,[[0,o.w/2,v,o.w],[1.2,o.w/2,v,o.w],[4.6,o.w/2,o.h*.8-v,o.w],[9,o.w/2,o.h*.8-v,o.w]],t)})}
+cena(T10,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(b,t,.05,90);camera(b.firstChild,o,990,780,[[0,o.w/2,v,o.w],[1.2,o.w/2,v,o.w],[4.6,o.w/2,o.h*.8-v,o.w],[9,o.w/2,o.h*.8-v,o.w]],t)})}
 {const B=990,prop=D.tem/D.pede,n=cria(`<div class="txt"><h2>Seus atestados bastam para este edital?</h2><p>O programa soma o que eles comprovam e mostra se o edital aceita a soma.</p>${D.soma?'<div class="regra">Edital permite somar atestados</div>':''}</div>
 <div class="bs" style="position:absolute;left:830px;top:330px;width:${B}px"><div class="rot">O edital pede</div><div class="barra pede"></div><div class="rot" style="margin-top:44px">Os seus somam</div><div style="position:relative"><div class="barra tem"></div><div class="falta"></div></div></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),bs=n.querySelector('.bs'),[r1,b1,r2,cx]=bs.children,[b2,f]=cx.children;
 b1.textContent=br(D.pede)+' '+D.unidade;b2.textContent=br(D.tem)+' '+D.unidade;f.textContent='faltam '+br(falta)+' '+D.unidade;Object.assign(f.style,{left:prop*B-2+'px',width:(1-prop)*B+'px',top:0});b2.style.borderRadius='12px 0 0 12px';
 const rg=n.querySelector('.regra');
-cena(T10,n,t=>{surge(h,t,.15);surge(p,t,.5);if(rg)surge(rg,t,1.6);surge(bs,t,.1,70);for(const[e,w]of[[b1,mole((t-.4)/1.2)*B],[b2,mole((t-1)/1.2)*B*prop]]){e.style.width=w+'px';e.style.paddingLeft=Math.min(26,w/2)+'px'}f.style.opacity=mole((t-2)/.6)})}
+cena(T11,n,t=>{surge(h,t,.15);surge(p,t,.5);if(rg)surge(rg,t,1.6);surge(bs,t,.1,70);for(const[e,w]of[[b1,mole((t-.4)/1.2)*B],[b2,mole((t-1)/1.2)*B*prop]]){e.style.width=w+'px';e.style.paddingLeft=Math.min(26,w/2)+'px'}f.style.opacity=mole((t-2)/.6)})}
 {const w=990,hf=Math.min(820,F.farol.h*w/F.farol.w),n=cria(`<div class="txt"><h2>Saiba o que falta antes de decidir</h2><p>Cada pendência com a página do edital e o botão que resolve.</p></div><div class="jan" style="top:${540-hf/2}px;height:${hf}px"><img src="${F.farol.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),s=n.querySelector('.jan');
-cena(T11,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(s,t,.05,90);const v=hf*F.farol.w/w/2;camera(s.firstChild,F.farol,w,hf,[[0,F.farol.w/2,v,F.farol.w],[1.6,F.farol.w/2,v,F.farol.w],[4,F.farol.w/2,F.farol.h-v,F.farol.w],[9,F.farol.w/2,F.farol.h-v,F.farol.w]],t)})}
+cena(T12,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(s,t,.05,90);const v=hf*F.farol.w/w/2;camera(s.firstChild,F.farol,w,hf,[[0,F.farol.w/2,v,F.farol.w],[1.6,F.farol.w/2,v,F.farol.w],[4,F.farol.w/2,F.farol.h-v,F.farol.w],[9,F.farol.w/2,F.farol.h-v,F.farol.w]],t)})}
+/* o que foi medido: a barra cresce até o número, e a ressalva fica na tela a cena inteira */
+{const G=[['Exigências encontradas',[['Papero Licita',91],['Busca de palavras',76],['IA lendo sozinha',70]]],['Acerto no que apontou',[['Papero Licita',96],['IA lendo sozinha',80],['Busca de palavras',73]]]],
+n=cria(`<h2 style="position:absolute;left:140px;top:120px">Sem IA generativa, já acerta mais</h2><div class="med">${G.map(([t,L])=>`<div><h3>${t}</h3>${L.map(([a,v],k)=>`<div class="mb ${k?'':'n'}"><span>${a}</span><i><u></u></i><b>${v}%</b></div>`).join('')}</div>`).join('')}</div><div class="faz"><div><b>3 s</b><span>para ler a licitação inteira,<br>na metade dos casos</span></div><div><b>Em breve</b><span>revisão por IA, para reduzir<br>ainda mais os alarmes falsos</span></div></div><div class="pe" style="left:140px;width:1640px">Teste próprio em 16 pregões de dezembro de 2026, 251 exigências, números provisórios. IA: Qwen3-14B, modelo aberto. Os produtos concorrentes não foram testados. Tempo em 492 licitações.</div>`),h=n.querySelector('h2'),g=[...n.querySelectorAll('.med>div')],bs=[...n.querySelectorAll('.mb')],z=[...n.querySelectorAll('.faz>div')];
+cena(T13,n,t=>{surge(h,t,.15);g.forEach((e,k)=>surge(e,t,.4+k*.25));bs.forEach((e,k)=>{const v=parseInt(e.lastChild.textContent);e.querySelector('u').style.width=v*mole((t-.8-k*.12)/1.1)+'%'});z.forEach((e,k)=>surge(e,t,2.6+k*.5))})}
 /* o quadro do comparativo, encurtado; a ressalva vai junto */
 {const L=[['Achar editais e participar da disputa','Recupera também o reajuste dos contratos que você já tem'],['Alerta, filtro e resumo do edital','O documento pronto: ofício de reajuste e pedido de esclarecimento, no Word'],['Perguntas e respostas sobre o texto','Edital conferido com os anexos, o contrato e os seus atestados'],['Criar a conta para começar','Digite o CNPJ e veja o valor estimado, sem cadastro']];
 const n=cria(`<h2 style="position:absolute;left:140px;top:170px">O que ele faz de diferente</h2><div class="comp"><div class="tit"><span>O mais comum</span><b>Papero Licita</b></div>${L.map(([a,b])=>`<div class="li"><span>${a}</span><b>${b}</b></div>`).join('')}</div><div class="pe" style="left:140px">“O mais comum” resume o que cinco ferramentas anunciam nas páginas delas, em dezembro de 2026. Algumas fazem mais que isso.</div>`),h=n.querySelector('h2'),[ti,...li]=n.querySelector('.comp').children;
-cena(T12,n,t=>{surge(h,t,.15);surge(ti,t,.5);li.forEach((l,k)=>{surge(l.children[0],t,.8+k*1.5);surge(l.children[1],t,1.2+k*1.5)})})}
+cena(T14,n,t=>{surge(h,t,.15);surge(ti,t,.5);li.forEach((l,k)=>{surge(l.children[0],t,.8+k*1.5);surge(l.children[1],t,1.2+k*1.5)})})}
 {const n=cria(`<div class="meio"><img src="${D.logo}" style="height:110px"><h2 style="margin-top:22px;font-size:80px;max-width:1500px">Quer ativar nos contratos e editais da sua empresa?</h2><h2>Fale comigo.</h2><div class="mail">${D.contato}</div><p>Cotação e validação com os dados da sua empresa.</p></div>`,'escura'),e=[...n.querySelector('.meio').children];
-cena(T13,n,t=>e.forEach((x,k)=>surge(x,t,[.1,.4,1,1.3,1.7][k])))}
+cena(T15,n,t=>e.forEach((x,k)=>surge(x,t,[.1,.4,1,1.3,1.7][k])))}
 /* as cenas se cruzam: a que sai continua andando enquanto a outra chega, e o fundo muda de cor junto */
 const escuro=document.querySelector('.fundo.escuro');
 function pinta(t){let e=0;for(const[k,c]of C.entries()){const u=t-c.de,sai=k===C.length-1?0:mole((t-c.ate+PASSA*.6)/(PASSA*.85)),entra=k?mole((u-PASSA*.02)/(PASSA*.8)):1,o=Math.min(entra,1-sai);c.no.style.opacity=o;c.no.style.visibility=o>0?'visible':'hidden';c.no.style.transform=`translateY(${-70*sai}px) scale(${1+.012*lim(u/5)-.03*sai})`;if(o>0)c.pinta(Math.max(0,u));if(c.escura)e=Math.max(e,k?mole((u+PASSA*.5)/PASSA)*(1-sai):1-sai)}
@@ -223,8 +235,8 @@ function pinta(t){let e=0;for(const[k,c]of C.entries()){const u=t-c.de,sai=k===C
 const prontas=Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode())]);
 </script>"""
 
-# fim de cada cena, na batida da música (compasso de 2,4 s); a ponte é a sexta
-TEMPOS = [3.6, 8.4, 13.2, 17.4, 21.6, 24.0, 28.8, 33.6, 37.8, 42.0, 46.2, 55.8, 62.4]
+# fim de cada cena, na batida da música (compasso de 2,4 s); a ponte é a sétima
+TEMPOS = [3.6, 8.4, 13.2, 17.4, 21.6, 26.4, 28.8, 33.6, 38.4, 42.6, 46.8, 51.0, 58.2, 67.8, 74.4]
 CNPJ = "84.716.302/0001-50"  # o da empresa fictícia; não consta na Receita: o mesmo do exemplo da página e do ofício
 TECLAS = [round(TEMPOS[0] + 0.85 + k * 0.105 + 0.03 * (k * 7 % 3), 3) for k in range(len(CNPJ))]
 CLIQUE = TEMPOS[1] - 0.7
@@ -254,7 +266,7 @@ def main(url: str, destino: str) -> None:
         with ProcessPoolExecutor(PROCESSOS) as varios:
             total = sum(varios.map(desenhar, [str(t / "palco.html")] * PROCESSOS, [d] * PROCESSOS, range(PROCESSOS), [PROCESSOS] * PROCESSOS))
         entra = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(QPS), "-i", f"{d}/%05d.jpg"]
-        gravar(t / "trilha.wav", trilha(TEMPOS[-1], (TEMPOS[4], TEMPOS[5]), TEMPOS[-2], TECLAS, CLIQUE))
+        gravar(t / "trilha.wav", trilha(TEMPOS[-1], (TEMPOS[5], TEMPOS[6]), TEMPOS[-2], TECLAS, CLIQUE))
         subprocess.run([*entra, "-i", str(t / "trilha.wav"), "-c:a", "aac", "-b:a", "160k", "-shortest", "-vf", "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:v", "libx264", "-preset", "medium", "-crf", "24", "-tune", "animation", "-movflags", "+faststart", str(saida / "video.mp4")], check=True)
         subprocess.run([*entra, "-vf", "fps=6,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=80:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle", str(saida / "painel.gif")], check=True)
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{d}/{int(3.1 * QPS):05}.jpg", "-vf", "scale=1280:-1", "-quality", "85", str(saida / "video.webp")], check=True)

@@ -414,3 +414,17 @@ def test_regras_de_leilao_so_aparecem_em_leilao():
     r = {x["assunto"]: x["fontes"][0]["trecho"][:3] for x in regras.achar([doc(ts)], "Leilão - Eletrônico")}
     assert r["pode"] == "2.3" and r["nao_pode"] == "2.4" and r["comissao"] == "5.1"
     assert "comissao" not in {x["assunto"] for x in regras.achar([doc(ts)], "Pregão - Eletrônico")}
+
+
+def test_alertas_que_eram_ruido():
+    """Casos dos meses de teste: datas e valores que parecem outra resposta e não são."""
+    alerta = lambda textos, pub=None: [x["fato"] for x in fatos.contradicoes([doc(textos)], pub)]
+    assert not alerta(["O prazo de entrega é de 1 (um) dia após o pedido.", "O prazo de entrega é de 24 (vinte e quatro) horas após o pedido."])
+    # o total publicado está ao lado da parcela do órgão que licita
+    assert not alerta(["VALOR TOTAL DA CONTRATAÇÃO: UFX: R$ 1.401.365,37 UFX E ÓRGÃOS PARTICIPANTES: R$ 1.560.178,23"], {"valorTotalEstimado": 1560178.17})
+    # diferença de centavos com o PNCP continua a aparecer
+    assert alerta(["O custo estimado total da contratação é de R$ 287.985,41."], {"valorTotalEstimado": 287985.43}) == ["valor_total"]
+    assert not alerta(["A vigência da ata de registro de preços será de 12 (doze) meses.", "A vigência da Ata de Registro de Preços poderá alcançar até 24 (vinte e quatro) meses, mediante prorrogação."])
+    # valor anual e valor dos cinco anos
+    assert not alerta(["O valor total estimado da contratação é de R$ 500.000,00.", "O valor total estimado da contratação é de R$ 100.000,00 por ano."])
+    assert alerta(["O valor total estimado da contratação é de R$ 500.000,00.", "O valor total estimado da contratação é de R$ 510.000,00."]) == ["valor_total"]

@@ -36,6 +36,7 @@ create table if not exists contratos({", ".join(CAMPOS).replace("controle", "con
 create index if not exists por_fornecedor on contratos(substr(cnpj,1,8));
 create index if not exists por_fim on contratos(fim);
 create index if not exists por_publicado on contratos(publicado);
+create index if not exists por_orgao on contratos(orgao_cnpj);
 create table if not exists termos(controle text primary key, termos text not null, quando real not null) without rowid;
 create table if not exists cofre(chave text primary key, dados text not null, quando real not null) without rowid;
 create table if not exists busca_id(id integer primary key, controle text unique not null);
@@ -184,6 +185,11 @@ class Indice:
         with self.abre() as b:
             r = b.execute("select * from contratos where substr(cnpj,1,8)=? order by fim", (cnpj[:8],))
             return [dict(x) for x in r if not so_este or x["cnpj"] == cnpj]
+
+    def do_orgao(self, cnpj: str) -> list[dict]:
+        """Tudo o que um órgão comprou, pelo CNPJ inteiro dele."""
+        with self.abre() as b:
+            return [dict(r) for r in b.execute("select * from contratos where orgao_cnpj=?", (cnpj,))]
 
     def termos(self, controle: str, validade: float = 20 * 3600) -> tuple[list[dict] | None, float]:
         """Aditivos, apostilamentos e rescisões publicados, e quando foram consultados. Sem resposta do

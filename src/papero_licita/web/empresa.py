@@ -21,7 +21,7 @@ import requests
 from fastapi import Body, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from .. import abertas, aditivo, atestados, balanco, cadastro, casa_pncp, concorrentes, gestao, lance, ocr, orcamento, pagamentos, pca, pncp, precos, radar, raiox, ramo, reajuste, sancoes, vendas
+from .. import abertas, aditivo, atestados, balanco, cadastro, casa_pncp, concorrentes, gestao, indicadores, lance, ocr, orcamento, orgao, pagamentos, pca, pncp, precos, radar, raiox, ramo, reajuste, sancoes, vendas
 from ..assunto import trocas
 from ..contratos import CAMPOS, Indice, cnpj_valido, coletar
 from ..habilitacao import TIPOS
@@ -451,6 +451,7 @@ class Vigia:
         self.ja = ThreadPoolExecutor(1, thread_name_prefix="leitura-pedida")  # quem clicou não espera a fila
         self._radar = ThreadPoolExecutor(1, thread_name_prefix="radar")
         self._no_radar: set[str] = set()
+        self._nos_orgaos: set[str] = set()  # órgãos com o raio-x sendo montado
         self._no_edital: set[str] = set()  # contratos com a data do orçamento sendo procurada
         self._precos = ThreadPoolExecutor(2, thread_name_prefix="precos")
         self._nos_precos: set[str] = set()
@@ -477,6 +478,30 @@ class Vigia:
             threading.Thread(target=self._indexar, daemon=True).start()
             threading.Thread(target=self._preparar, daemon=True).start()
             threading.Thread(target=self._colher, daemon=True).start()
+
+    def chave_orgao(self, cnpj: str) -> str:
+        return f"orgao:{cnpj}:{hoje()}"
+
+    def fazer_orgao(self, cnpj: str) -> dict:
+        x = orgao.raio(self.indice.do_orgao(cnpj), hoje())
+        self.indice.por_no_cofre(self.chave_orgao(cnpj), x)
+        return json.loads(json.dumps(x))
+
+    def montar_orgao(self, cnpj: str) -> None:
+        """Em segundo plano: um órgão grande leva alguns segundos."""
+        if cnpj in self._nos_orgaos:
+            return
+        self._nos_orgaos.add(cnpj)
+
+        def faz() -> None:
+            try:
+                self.fazer_orgao(cnpj)
+            except Exception:
+                log.exception("raio-x do órgão")
+            finally:
+                self._nos_orgaos.discard(cnpj)
+
+        self._aquece.submit(faz)
 
     def parar(self) -> None:
         self._fim.set()
@@ -1190,7 +1215,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         if not c:
             raise HTTPException(404, "contrato não encontrado")
         s = gestao.situacao(c, v.indice.termos(controle)[0], {}, hoje())
-        return conta_reajuste(c, "assinatura do contrato", gestao.dia(c.get("assinatura") or c.get("inicio")), s["reajuste"], "", indice, de, valor, meses, s["fim"], s["prorrogou"])
+        return conta_reajuste(c, s, "assinatura do contrato", gestao.dia(c.get("assinatura") or c.get("inicio")), "", indice, de, valor, meses)
 
     @app.get("/api/raiox/{cnpj}/contrato")
     def raio_x_contrato(cnpj: str, req: Request, controle: str):
@@ -1717,6 +1742,46 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
                 c["pncp"] = link_pncp(c["controle"])
         return {**out, **r, "lendo": ch in v._nos_precos, "lidas_de": len(ler)}
 
+    # --- indicadores e raio-x do órgão
+    @app.get("/api/empresas/{empresa}/indicadores")
+    def ver_indicadores(e: dict = Depends(minha_empresa), u: dict = Depends(pessoa)):
+        cs = [c for c in g.contratos(e["id"]) if not c["fora"] and c["eh_contrato"] and c["s"]["estado"] == "vigente"]
+        cs = list({raiox.chave({**c, "controle": c["id"]}): c for c in cs}.values())  # a mesma compra publicada várias vezes conta uma
+        g.estimar(cs, hoje())
+        g.com_pedidos(e["id"], cs)
+        pedir = {c["id"] for c in a_pedir(cs)}
+        r = indicadores.montar([c if c["id"] in pedir else {**c, "estimativa": None} for c in cs], g.notas(e["id"]), hoje())
+        # a chance de continuar sai do raio-x de cada órgão, montado em segundo plano na primeira vez
+        quais = list(dict.fromkeys(c["orgao_cnpj"] for c in r["acabam"]["lista"] if c.get("orgao_cnpj")))
+        prontos = v.indice.no_cofre([v.chave_orgao(o) for o in quais], 26 * 3600) if v.indice else {}
+        for o in quais:
+            if v.indice and v.chave_orgao(o) not in prontos:
+                v.montar_orgao(o)
+        for c in r["acabam"]["lista"]:
+            x = prontos.get(v.chave_orgao(c["orgao_cnpj"])) if c.get("orgao_cnpj") else None
+            c["continuidade"] = x and {k: x["continuidade"][k] for k in ("casos", "ficou", "minimo")}
+        return {**r, "pais": orgao.NO_PAIS, "lendo": any(o in v._nos_orgaos for o in quais), "hoje": hoje().isoformat()}
+
+    @app.get("/api/orgaos/{cnpj}")
+    def ver_orgao(cnpj: str, empresa: str = "", u: dict = Depends(pessoa)):
+        """Como um órgão compra: quando assina, de quem, e se troca de fornecedor. Só dados públicos."""
+        freia(f"orgao:{u['id']}", 300, 3600)
+        n = cnpj_valido(cnpj)
+        if not n or not v.indice:
+            raise HTTPException(404, "órgão não encontrado")
+        x = v.indice.no_cofre([v.chave_orgao(n)], 26 * 3600).get(v.chave_orgao(n)) or v.fazer_orgao(n)
+        if not x["orgao"]:
+            raise HTTPException(404, "nenhum contrato deste órgão no período que temos")
+        meu = next((e["cnpj"][:8] for e in g.empresas(u["id"], u["so"]) if e["id"] == empresa), "")
+        for f in x["fornecedores"]:
+            f["voce"] = bool(meu) and f.pop("raiz") == meu
+            f.pop("raiz", None)
+        x["acabando"] = [{**c, "pncp": link_pncp(c["controle"])} for c in x["acabando"] if not meu or c["raiz"] != meu][:6]
+        for p in x["continuidade"]["exemplos"]:
+            for k in ("antes", "depois"):
+                p[k]["pncp"] = link_pncp(p[k]["controle"])
+        return {**x, "cnpj": n, "cobertura": v.indice.cobertura()}
+
     # --- sanções
     @app.get("/api/empresas/{empresa}/sancoes")
     def ver_sancoes(e: dict = Depends(minha_empresa)):
@@ -1825,7 +1890,8 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         v.ja.submit(v.ler_contrato, i, u["id"])
         return {"ok": True}
 
-    def conta_reajuste(c: dict, onde: str, base: date | None, rea: dict | None, lido: str, indice: str, de: str, valor: str, meses: str = "", fim: date | None = None, prorrogou: list[dict] = ()) -> dict:
+    def conta_reajuste(c: dict, s: dict, onde: str, base: date | None, lido: str, indice: str, de: str, valor: str, meses: str = "") -> dict:
+        rea, fim, prorrogou = s["reajuste"], s["fim"], s["prorrogou"]
         ultimo, atual = (rea or {}).get("ultimo"), (rea or {}).get("valor")
         if de:
             base, onde = gestao.dia(uma_data(de)), "informada por você"
@@ -1843,8 +1909,8 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             raise HTTPException(400, "confira o valor")
         if meses and not (meses.isdigit() and 1 <= int(meses) <= 600):
             raise HTTPException(400, "confira os meses")
-        cobre = int(meses) if meses else raiox.meses_de(c)
-        out = {"meses": cobre or None, "indices": list(reajuste.SERIES), "lido": lido, "indice": indice, "de": base and base.isoformat(), "de_onde": onde, "valor_pedido": quanto, "valor_termo": atual if quanto == atual else None, "aditivo_valor": any(t.get("valorAcrescido") or t.get("qualificacaoAcrescimoSupressao") for t in c.get("termos") or [])}
+        cobre = int(meses) if meses else s["cobre"]
+        out = {"meses": cobre or None, "meses_duvida": not meses and s["cobre_duvida"], "indices": list(reajuste.SERIES), "lido": lido, "indice": indice, "de": base and base.isoformat(), "de_onde": onde, "valor_pedido": quanto, "valor_termo": atual if quanto == atual else None, "aditivo_valor": any(t.get("valorAcrescido") or t.get("qualificacaoAcrescimoSupressao") for t in c.get("termos") or [])}
         if not indice or not base:
             return {**out, "motivo": "indice" if not indice else "data"}
         try:
@@ -1873,7 +1939,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             v.ja.submit(v.achar_orcamento, i)
         with banco.ler() as b:
             e = dict(b.execute("select nome, cnpj from empresas where id=?", (r["empresa"],)).fetchone())
-        return {**conta_reajuste(c, onde, base, c["s"]["reajuste"], dados.get("reajuste") or "", indice, de, valor, meses, c["s"]["fim"], c["s"]["prorrogou"]), "empresa": e, "procurando": i in v._no_edital, "orcamento": dados.get("orcamento") if onde.endswith("edital") else None}
+        return {**conta_reajuste(c, c["s"], onde, base, dados.get("reajuste") or "", indice, de, valor, meses), "empresa": e, "procurando": i in v._no_edital, "orcamento": dados.get("orcamento") if onde.endswith("edital") else None}
 
     # --- radar
     def ja_vistas(empresa: str, r: dict) -> None:

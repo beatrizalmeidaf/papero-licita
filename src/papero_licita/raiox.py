@@ -29,11 +29,6 @@ def mao_de_obra(c: dict) -> bool:
     return bool(_MAO.search(dobrar(c.get("objeto") or "")))
 
 
-def meses_de(contrato: dict) -> int:
-    a, b = gestao.dia(contrato.get("inicio")) or gestao.dia(contrato.get("assinatura")), gestao.dia(contrato.get("fim"))
-    return max(1, round((b - a).days / 30.4375)) if a and b and b > a else 0
-
-
 def fez_ano(s: dict, hoje: date) -> date | None:
     """O último aniversário que já passou sem reajuste publicado."""
     r = s.get("reajuste") or {}
@@ -42,15 +37,16 @@ def fez_ano(s: dict, hoje: date) -> date | None:
 
 def estimar(contrato: dict, s: dict, meses: dict[str, Decimal] | None, hoje: date) -> dict | None:
     """Quanto o reajuste somaria por mês, pela mesma conta do ofício (da data-base, ou do último reajuste, até o
-    último aniversário), e quanto já se acumulou desde esse aniversário. None se falta
+    último aniversário), e quanto já se acumulou desde esse aniversário. Os períodos anteriores, mais sujeitos a discussão, só aparecem na página do contrato. None se falta
     dado, se o índice caiu, se já houve reequilíbrio no período ou se o serviço parece ter mão de obra dedicada."""
-    ano, n, valor = fez_ano(s, hoje), meses_de(contrato), (s.get("reajuste") or {}).get("valor") or contrato.get("valor")
+    ano, n, valor = fez_ano(s, hoje), s["cobre"], (s.get("reajuste") or {}).get("valor") or contrato.get("valor")
     if not ano or not n or not valor or not 0 < valor <= VALOR_MAXIMO or not meses or mao_de_obra(contrato) or (s.get("reajuste") or {}).get("reequilibrio"):
         return None
     c = reajuste.conta(meses, s["reajuste"]["de"], valor, ano)
     if c.get("motivo") or c["percentual"] <= 0:
         return None
-    p = reajuste.parcelas(c["diferenca"], n, max(ano, gestao.dia(contrato.get("inicio")) or ano), hoje, s["fim"])
+    inicio = gestao.dia(contrato.get("inicio"))
+    p = reajuste.parcelas(c["diferenca"], n, max(ano, inicio or ano), hoje, s["fim"])
     return {"percentual": c["percentual"], "mes": p["mes"], "atrasado": p["atrasado"]}
 
 
@@ -62,9 +58,9 @@ def doze_meses(meses: dict[str, Decimal] | None) -> float:
     return math.floor((f - 1) * 1e6 + 0.5) / 1e4 if len(meses or {}) >= 12 else 0.0
 
 
-def projetar(contrato: dict, percentual: float, atual: float | None = None) -> float | None:
+def projetar(contrato: dict, percentual: float, cobre: int, atual: float | None = None) -> float | None:
     """Quanto por mês o reajuste somaria no próximo aniversário se o índice repetisse os últimos doze meses. Não é valor devido."""
-    n, valor = meses_de(contrato), atual or contrato.get("valor")
+    n, valor = cobre, atual or contrato.get("valor")
     if percentual <= 0 or not n or not valor or not 0 < valor <= VALOR_MAXIMO or mao_de_obra(contrato):
         return None
     return math.floor(valor * percentual / n + 0.5) / 100
@@ -102,7 +98,7 @@ def resumir(linhas: list[dict], termos: dict[str, list[dict] | None], meses: dic
         out.append({k: c.get(k) for k in ("controle", "orgao", "objeto", "valor", "inicio", "uf", "municipio")} | {
             "fim": s["fim"].isoformat(), "conferido": ts is not None, "fez_ano": ano and ano.isoformat(), "proximo": prox.isoformat() if prox and prox > hoje else None,
             "vezes": c.get("vezes", 1), "mao": mao_de_obra(c), "estimativa": estimar(c, s, meses, hoje) if ts is not None else None, "conferir": s["conferir"][:1], "reequilibrio": q.isoformat() if (q := (s["reajuste"] or {}).get("reequilibrio")) else None,
-            "projecao": projetar(c, doze, s["reajuste"]["valor"]) if prox and hoje < prox <= ate and not ano else None})  # fmt: skip
+            "projecao": projetar(c, doze, s["cobre"], s["reajuste"]["valor"]) if prox and hoje < prox <= ate and not ano else None})  # fmt: skip
     out.sort(key=lambda x: (not (x["fez_ano"] and x["conferido"]), -((x["estimativa"] or {}).get("mes") or 0), x["fim"], x["controle"]))
     futuros = [x["projecao"] for x in out if x["projecao"]]
     certos = [x for x in out if x["fez_ano"] and x["conferido"]]

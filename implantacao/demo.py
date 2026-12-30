@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 
-from papero_licita import reajuste
+from papero_licita import orgao, reajuste
 from papero_licita.contratos import Indice
 from papero_licita.relatorio_pdf import pdf
 from papero_licita.web.config import _planos
@@ -130,6 +130,19 @@ def sem_nomes(real: str, busca: dict, clientes: set, dia: date, descontos: dict)
     return {"busca": busca, "ufs": radar.UFS, "lendo": False, "lidas_de": concorrentes.LER, "cobertura": indice.cobertura(), **r}
 
 
+def orgao_sem_nomes(x: dict) -> dict:
+    """O raio-x do órgão sem dizer quem fornece, nem na lista nem dentro do objeto."""
+    from papero_licita.modelo import dobrar
+
+    cita = lambda c: any(len(p) > 4 and p in dobrar(c["objeto"] or "") for p in dobrar(c["nome"] or "").split()[:2])
+    for n, f in enumerate(x["fornecedores"], 1):
+        f["nome"] = f["nome"] if f["voce"] else f"Fornecedor {n}"
+    x["acabando"] = [{**c, "nome": "nome omitido"} for c in x["acabando"] if not cita(c)]
+    k = x["continuidade"]
+    k["exemplos"] = [{**p, **{q: {**p[q], "nome": ""} for q in ("antes", "depois")}} for p in k["exemplos"] if not cita(p["antes"]) and not cita(p["depois"])]
+    return x
+
+
 def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
     """As respostas do painel, dadas pelo próprio servidor a uma conta de exemplo."""
     from fastapi.testclient import TestClient
@@ -232,7 +245,13 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
                 guarda(f"precos-{n}" if n else "precos", x)
             guarda("sancoes", {"dia": d(0), "quem": [{"cnpj": CNPJ, "nome": EMPRESA, "propria": True, "sancoes": []}, PARCEIRA]})
             guarda("concorrentes", sem_nomes(real, do_radar["busca"], set(clientes), dia, mercado["descontos"]))
-            for x in ("atestados", "pedidos", "balanco", "recebimentos"):
+            verdade, vigia = Indice(Path(real)), app.state.vigia
+            for o in clientes:
+                vigia.indice.por_no_cofre(vigia.chave_orgao(o), orgao.raio(verdade.do_orgao(o), dia))
+                x = c.get(f"/api/orgaos/{o}?empresa={e}")
+                if x.status_code == 200:
+                    guarda("orgao-" + o, {**orgao_sem_nomes(x.json()), "cobertura": verdade.cobertura()})
+            for x in ("atestados", "pedidos", "balanco", "recebimentos", "indicadores"):
                 guarda(x, ver(f"empresas/{e}/{x}"))
             for i in ids.values():
                 if ver(f"contratos/{i}")["s"]["reajuste"]:
@@ -253,7 +272,8 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
                 p = saida.parent / i / "analise.json"
                 p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), **{k: v for k, v in ver(f"analises/{a}").items() if k in ("mesa", "cruzado", "sinal", "limite_pedido", "sessao", "atestados", "tem_atestados", "economica")}}, ensure_ascii=False), encoding="utf-8")
     usuario = {"email": DONA, "dono": DONA, "membro": False, "assinante": False, "plano": "empresa", "usadas": len(exemplos), "total": 400}
-    return {"hoje": dia.isoformat(), "demo": {"aviso": AVISO, "usuario": usuario}, "contratos": list(ids.values())}
+    orgaos = sorted(p.stem[6:] for p in saida.glob("orgao-*.json"))
+    return {"hoje": dia.isoformat(), "orgaos": orgaos, "demo": {"aviso": AVISO, "usuario": usuario}, "contratos": list(ids.values())}
 
 
 def _linhas(banco, sql: str) -> list:
@@ -281,7 +301,7 @@ def main(destino: str, *pacotes: str) -> None:
         indices = {n: {k: str(v) for k, v in reajuste.serie(n, Path(t)).items()} for n in reajuste.SERIES}
     (saida / "dados" / "cnpj" / "base.json").write_text(json.dumps({"indices": indices, "cobertura": Indice(Path(real)).cobertura()}), encoding="utf-8")
     extra = painel(saida / "dados" / "painel", exemplos, date.today(), real)
-    contratos = extra.pop("contratos")
+    contratos, orgaos = extra.pop("contratos"), extra.pop("orgaos")
     eu |= extra
     for e in exemplos:
         e.pop("resumo")
@@ -299,7 +319,7 @@ def main(destino: str, *pacotes: str) -> None:
         raise SystemExit("sobrou endereço do GitHub na demonstração")  # fmt: skip
     # aberta pelo painel, a licitação usa a data inventada dele
     js = trocar(js, "itens=[];document.title=A.nome", "itens=[],DP=EU.usuario&&A.sessao;if(DP){F.sessao=null;c.encerramento=DP}document.title=A.nome")
-    site = trocar(site, "    bloco('como','Como funciona'", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,width:1920,height:1080,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração em vídeo, com música e sem narração'}),el('figcaption',{class:'fraco peq'},'Um minuto, com música.')),
+    site = trocar(site, "    bloco('como','Como funciona'", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,width:1920,height:1080,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração em vídeo, com música e sem narração'}),el('figcaption',{class:'fraco peq'},'Um minuto e quinze, com música.')),
     bloco('como','Como funciona'""")
     # sem cadastro nem envio, a segunda chamada é o painel de exemplo
     site = trocar(site, "EU.raiox?lk('/consulta','Consultar meu CNPJ, sem cadastro'):X[0]&&lk('/a/'+X[0].id,'Ver um edital analisado')", "lk('/hoje','Testar com uma empresa de exemplo')")  # fmt: skip
@@ -313,7 +333,8 @@ def main(destino: str, *pacotes: str) -> None:
     # no exemplo o contrato não tem as páginas, então o botão leva ao PNCP
     emp = trocar(emp, "el('a',{class:'bt',href:'/a/'+c.leitura},'Ver nas páginas do contrato')", "el('a',{class:'bt',href:c.pncp,target:'_blank',rel:'noopener'},'Abrir o contrato no PNCP')")
     (saida / "empresa.js").write_text(emp, encoding="utf-8")
-    (saida / "dinheiro.js").write_text((TELAS / "dinheiro.js").read_text(encoding="utf-8").replace("location.pathname", "caminho()"), encoding="utf-8")
+    for a in ("dinheiro.js", "indicadores.js"):
+        (saida / a).write_text((TELAS / a).read_text(encoding="utf-8").replace("location.pathname", "caminho()"), encoding="utf-8")
     shutil.copy(AQUI / "demo.js", saida / "demo.js")
     for f in TELAS.glob("*.svg"):
         shutil.copy(f, saida / f.name)
@@ -324,11 +345,11 @@ def main(destino: str, *pacotes: str) -> None:
     pag = (TELAS / "index.html").read_text(encoding="utf-8")
     dados = html.escape(json.dumps({e["id"]: {k: e[k] for k in ("docs", "pncp", "marcado")} for e in exemplos}, ensure_ascii=False))
     pag = trocar(pag, '<html lang="pt-BR">', f'<html lang="pt-BR" data-base="{base}" data-exemplos="{dados}">')  # fmt: skip
-    for a in ("icone.svg", "app.css", "empresa.js", "dinheiro.js", "site.js", "app.js"):
+    for a in ("icone.svg", "app.css", "empresa.js", "dinheiro.js", "indicadores.js", "site.js", "app.js"):
         pag = trocar(pag, f'"/{a}"', f'"{base}/{a}"')
     pag = trocar(pag, f'<script src="{base}/empresa.js">', f'<script src="{base}/demo.js"></script>\n<script src="{base}/empresa.js">')  # fmt: skip
     pag = trocar(pag, '<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">')
-    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "consulta", "exemplos", "comparativo", "resultados", "privacidade", "termos", "entrar", "hoje", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "balanco", "pedidos", "precos", "recebimentos", "concorrentes", "sancoes", *(f"contratos/{i}" for i in contratos), *(f"a/{i}" for i in ids)))):
+    for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("planos", "consulta", "exemplos", "comparativo", "resultados", "privacidade", "termos", "entrar", "hoje", "indicadores", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "balanco", "pedidos", "precos", "recebimentos", "concorrentes", "sancoes", *(f"contratos/{i}" for i in contratos), *(f"orgaos/{o}" for o in orgaos), *(f"a/{i}" for i in ids)))):
         (saida / r).parent.mkdir(parents=True, exist_ok=True)
         (saida / r).write_text(pag, encoding="utf-8")
     for f in (AQUI.parent / "docs" / "video").glob("video.*"):

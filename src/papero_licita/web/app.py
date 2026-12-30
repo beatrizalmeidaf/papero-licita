@@ -438,7 +438,7 @@ def criar_app(cfg: Config) -> FastAPI:
 
     @app.get("/{arquivo:path}")
     def tela(arquivo: str):
-        nome = arquivo if arquivo in ("app.js", "app.css", "icone.svg", "logo-claro.svg", "logo-escuro.svg", "empresa.js", "dinheiro.js", "site.js", "inter.woff2") else "index.html"
+        nome = arquivo if arquivo in ("app.js", "app.css", "icone.svg", "logo-claro.svg", "logo-escuro.svg", "empresa.js", "dinheiro.js", "indicadores.js", "site.js", "inter.woff2") else "index.html"
         if arquivo.startswith("api/"):
             raise HTTPException(404, "não existe")
         return FileResponse(TELAS / nome, headers={"Cache-Control": "no-cache"})

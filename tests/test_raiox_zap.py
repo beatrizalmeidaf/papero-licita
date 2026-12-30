@@ -380,3 +380,49 @@ def test_conta_parte_do_valor_ja_reajustado():
     assert velho["percentual"] == novo["percentual"] and abs(novo["mes"] / velho["mes"] - 1.05) < 0.001
     # só a diferença, ou a soma de vários anos, não é o valor do contrato
     assert v(valorGlobal=antes["valor"] * 0.05) == velho == v(valorGlobal=antes["valor"] * 2.1)
+
+
+def _contrato(fim, valor=120000.0):
+    return {"inicio": "2024-07-11", "assinatura": "2024-07-04", "fim": fim, "valor": valor, "tipo": "Contrato", "objeto": "manutenção de elevadores"}
+
+
+def _prorroga(de, ate, valor=None, assinado=None):
+    return {"dataAssinatura": assinado or de, "dataVigenciaInicio": de, "dataVigenciaFim": ate, "valorGlobal": valor, "qualificacaoVigencia": True, "tipoTermoContratoNome": "Termo Aditivo", "objetoTermoContrato": "prorrogação da vigência"}
+
+
+def test_valor_do_contrato_prorrogado_e_o_do_primeiro_periodo():
+    """O órgão troca o fim da vigência a cada prorrogação e deixa o valor de um ano: dividir por 36 daria um terço do devido."""
+    ts = [_prorroga("2025-07-11", "2026-07-10", 124000), _prorroga("2026-07-11", "2027-07-10", 130000)]
+    assert G.meses_do_valor(_contrato("2025-07-10"), []) == (12, False)
+    assert G.meses_do_valor(_contrato("2027-07-10"), ts) == (12, False)
+    assert G.meses_do_valor(_contrato("2025-07-10"), ts) == (12, False)  # o contrato ainda traz o fim antigo
+    # dois anos por mais dois, com o valor dobrado no termo: o preço por mês é o mesmo
+    assert G.meses_do_valor(_contrato("2027-07-10"), [_prorroga("2025-07-11", "2027-07-10", 250000)]) == (12, False)
+    # o termo repete o valor do prazo todo: 60 meses são 60 meses
+    assert G.meses_do_valor(_contrato("2029-07-10"), [_prorroga("2025-07-11", "2029-07-10", 121000)]) == (60, False)
+    # sem valor no termo não dá para saber: não infla a conta e avisa
+    assert G.meses_do_valor(_contrato("2026-07-10"), [_prorroga("2025-07-11", "2026-07-10")]) == (24, True)
+
+
+def test_estimativa_usa_o_periodo_que_o_valor_cobre():
+    c = {**_contrato("2027-07-10"), "controle": "x"}
+    ts = [_prorroga("2025-07-11", "2026-07-10", 120000), _prorroga("2026-07-11", "2027-07-10", 120000)]
+    e = X.estimar(c, G.situacao(c, ts, {}, HOJE), UM, HOJE)
+    assert abs(e["mes"] - 120000 * e["percentual"] / 100 / 12) < 0.01
+
+
+def test_estimativa_e_o_ultimo_periodo_do_contrato():
+    """O painel mostra só o último período da página do contrato, e a conta só começa quando o contrato começa."""
+    c = {"controle": "x", "valor": 360000, "assinatura": "2024-09-09", "inicio": "2025-10-01", "fim": "2028-09-30", "objeto": "locação de impressoras"}
+    s = G.situacao(c, [], {}, HOJE)
+    e, ps = X.estimar(c, s, UM, HOJE), R.periodos(UM, s["reajuste"]["de"], 360000, 36, date(2025, 10, 1), HOJE, s["fim"])
+    assert len(ps) == 2 and ps[0]["desde"] == "2025-10-01" and ps[0]["meses"] == 11 and ps[1]["desde"] == "2026-09-09"
+    assert ps[0]["atrasado"] > 0 and e["atrasado"] == ps[1]["atrasado"]
+
+
+def test_limite_de_aditivo_no_meio_centavo():
+    from papero_licita import aditivo
+
+    t = {"tipoTermoContratoNome": "Termo Aditivo", "dataAssinatura": "2026-01-10", "qualificacaoAcrescimoSupressao": True, "objetoTermoContrato": "acréscimo"}
+    passou = lambda v: aditivo.limite({"valor": 9700478.94, "objeto": "apoio"}, [{**t, "valorAcrescido": v}])["acrescimo"]["passou"]
+    assert not passou(2425119.73) and not passou(2425119.74) and passou(2425119.75)

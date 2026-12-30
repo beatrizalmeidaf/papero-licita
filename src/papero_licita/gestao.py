@@ -141,6 +141,36 @@ def valor_atual(contrato: dict, termos: list[dict] | None, ultimo: date | None, 
     return achado if achado != v else None
 
 
+def meses_do_valor(contrato: dict, termos: list[dict] | None) -> tuple[int, bool]:
+    """Quantos meses o valor do contrato cobre, e se há dúvida. O órgão costuma trocar o fim da vigência a cada
+    prorrogação sem somar o valor: em 36 meses de contrato, o valor pode ser só o dos 12 primeiros. Quem mostra é o primeiro
+    termo que prorroga: se o valor por mês dele é parecido com o do primeiro período, o valor do contrato é o desse período.
+    Sem valor no termo não dá para saber: vale o prazo todo, que nunca infla a conta, e a dúvida aparece."""
+    a, b = dia(contrato.get("inicio")) or dia(contrato.get("assinatura")), dia(contrato.get("fim"))
+    if not a or not b or b <= a:
+        return 0, False
+    meses = lambda x, y: (y - x).days / 30.4375
+    todo, valor = max(1, round(meses(a, b))), contrato.get("valor") or 0
+    for t in sorted(termos or [], key=lambda t: (str(t.get("dataAssinatura") or "")[:10], t.get("sequencialTermoContrato") or 0)):
+        de, ate, assinado = dia(t.get("dataVigenciaInicio")), dia(t.get("dataVigenciaFim")), dia(t.get("dataAssinatura"))
+        if not ate or not (t.get("qualificacaoVigencia") or PRORROGA.search(dobrar(str(t.get("objetoTermoContrato") or "")))):
+            continue
+        if ate > b + timedelta(days=5):  # o contrato ainda traz o fim anterior a este termo
+            return todo, False
+        corte = de if de and meses(a, de) >= 1 else None
+        if not corte or meses(corte, ate) < 1:
+            # sem o começo do período novo: só há dúvida se o termo veio bem depois do começo
+            if todo > 12 and assinado and meses(a, assinado) >= 5:
+                return todo, True
+            continue
+        novo = t.get("valorGlobal") or 0
+        if valor > 0 and novo > 0 and 0.7 <= (novo / meses(corte, ate)) / (valor / meses(a, corte)) <= 1.5:
+            return max(1, round(meses(a, corte))), False
+        inteiro = valor > 0 and novo > 0 and 0.7 <= novo / valor <= 1.5  # o termo repete o valor do prazo todo
+        return todo, todo > 12 and not inteiro
+    return todo, False
+
+
 def reajuste(contrato: dict, termos: list[dict] | None, v: dict, ajustes: dict | None, hoje: date) -> dict | None:
     """Os aniversários que pedem conferir reajuste. Só para contrato que passa de um ano.
 
@@ -199,7 +229,8 @@ def situacao(contrato: dict, termos: list[dict] | None, ajustes: dict | None, ho
     else:
         estado = "vigente"
     r = reajuste(contrato, termos, v, ajustes, hoje) if estado in ("vigente", "a_iniciar") else None
-    return {**v, "estado": estado, "dias": (v["fim"] - hoje).days if v["fim"] else None, "reajuste": r}
+    cobre, duvida = meses_do_valor(contrato, termos)
+    return {**v, "cobre": cobre, "cobre_duvida": duvida, "estado": estado, "dias": (v["fim"] - hoje).days if v["fim"] else None, "reajuste": r}
 
 
 # --- documentos da empresa

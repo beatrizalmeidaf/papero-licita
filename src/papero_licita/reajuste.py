@@ -118,7 +118,8 @@ def periodos(meses: dict[str, Decimal], de: date, valor: float | None, cobre: in
         a, b = mais_anos(de, k), mais_anos(de, k + 1) if k < c["anos"] else None
         ate, ano = conta(meses, de, valor, a), conta(meses, mais_anos(de, k - 1), None, a)
         x = {"aniversario": a.isoformat(), "primeiro": ano["primeiro"], "ultimo": ano["ultimo"], "percentual": ano["percentual"], "acumulado": ate["percentual"], "mes": 0.0, "meses": 0, "atrasado": 0.0, "ate": b and b.isoformat(), "prorrogou": next((t for t in sorted(prorrogou, key=lambda t: t["data"]) if a.isoformat() <= t["data"] <= hoje.isoformat()), None)}
-        desde = max(a, inicio or a)
+        desde = max(a, inicio or a)  # antes de o contrato começar não há o que pagar
+        x["desde"] = desde.isoformat()
         if cobre and ate.get("diferenca", 0) > 0 and (not b or desde < b):
             p = parcelas(ate["diferenca"], cobre, desde, min(hoje, b) if b else hoje, fim)
             x |= {"mes": p["mes"], "meses": p["meses_atraso"], "atrasado": p["atrasado"]}

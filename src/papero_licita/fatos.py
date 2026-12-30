@@ -16,7 +16,8 @@ MESES = {
         1,
     )
 }
-_DATA = r"(\d{1,2})[/.](\d{1,2})[/.](\d{4}|\d{2})|(\d{1,2})o? de ([a-z]+) de (\d{4})"
+# ano de dois dígitos só com barra ("12.3.15." é número de item), e ano cortado pelo PDF ("17/07/202") não vale
+_DATA = r"(?<![\d.])(\d{1,2})[/.](\d{1,2})(?:[/.](\d{4})|/(\d{2}))(?!\d)|(\d{1,2})o? de ([a-z]+) de (\d{4})"
 _VALOR = r"r\$ ?(\d{1,3}(?:\.\d{3})*,\d{2,4}|\d+,\d{2}|\d{1,3}(?:\.\d{3})+(?:\.\d{2}(?!\d))?)"
 _PRAZO = (
     r"(\d{1,4}) ?(?:\([^)]{2,40}\) ?)?(dias? uteis|dias? corridos|dias?|horas?|mes(?:es)?|anos?)"
@@ -27,10 +28,10 @@ _PCT = r"(\d{1,3}(?:,\d{1,4})?) ?%"
 FATOS = {
     "sessao": ("Data da sessão pública", r"(data (da|de) (sessao|abertura)|abertura (d[ae] se[sc]s?ao|das propostas|do certame)|sessao publica|inicio da (sessao|disputa))[^.;]{0,60}?", "data", r"recurso|prorrog|impugna"),
     "valor_total": ("Valor total estimado", r"(valor|custo) (total |global |maximo |estimado )*(estimado|maximo|total|da contratacao|da licitacao|de referencia)[^;]{0,90}?", "valor", r"multa|\bitem\b|itens|unitario|unidade|mensal|lote|grupo|homologad|ultrapass|superior a|inferior a|sem (material|bdi)|parametro|programa de integridade"),
-    "prazo_entrega": ("Prazo de entrega", r"(prazo (maximo )?(de|para|da) ?a? ?(execucao/entrega|entrega|fornecimento)|entreg(a|ue|ues)[^.;]{0,40}no prazo)[^.;]{0,80}?", "prazo", r"substitu|recurso|proposta|amostra|document|garantia|habilita|recusad|refeit|defeito|propostas|recolhid|empregados"),
-    "prazo_pagamento": ("Prazo de pagamento", r"(pagamento[^.;]{0,60}(prazo|ate|em ate)|prazo (de|para) (o )?pagamento)[^.;]{0,60}?", "prazo", r"multa|suspens|atraso|regulariz|reten|juros|correcao|fiador|diarias|garantia|indisponibilidade|insuficiente|debitos trabalhistas|verbas|salari"),
-    "validade_proposta": ("Validade da proposta", r"(validade (minima )?(da|das|de) propostas?|propostas?[^.;]{0,30}validade)[^.;]{0,60}?", "prazo", r"produto|garantia da|prorroga(cao|r) d[oa]"),
-    "vigencia_contrato": ("Vigência do contrato", r"(vigencia (d[oa] )?(presente )?(contrat\w+|contratacao)|contrato (tera|vigorara)[^.;]{0,30})[^.;]{0,60}?", "prazo", r"ata de registro|garantia|minimo de antecedencia"),
+    "prazo_entrega": ("Prazo de entrega", r"(prazo (maximo )?(de|para|da) ?a? ?(execucao/entrega|entrega|fornecimento)|entreg(a|ue|ues)[^.;]{0,40}no prazo)[^.;]{0,80}?", "prazo", r"substitu|recurso|proposta|amostra|descritivo|catalogo|document|atestado|irregularidade|regularizad|ocorrencias|recebimento provisorio|entrega imediata|antes do venc|garantia|habilita|recusad|refeit|defeito|propostas|recolhid|empregados"),
+    "prazo_pagamento": ("Prazo de pagamento", r"(pagamento[^.;]{0,60}(prazo|ate|em ate)|prazo (de|para) (o )?pagamento)[^.;]{0,60}?", "prazo", r"multa|penalidade|em favor d[aeo]|rescindir|rescis|nao efetuar|requerid|suspens|atraso|regulariz|reten|juros|correcao|fiador|diarias|garantia|indisponibilidade|insuficiente|debitos trabalhistas|verbas|salari"),
+    "validade_proposta": ("Validade da proposta", r"(validade (minima )?(da|das|de) propostas?|propostas?[^.;]{0,30}validade)[^.;]{0,60}?", "prazo", r"produto|garantia d[ae]|renovar|prorroga(cao|r) d[oa]"),
+    "vigencia_contrato": ("Vigência do contrato", r"(vigencia (d[oa] )?(presente )?(contrat\w+|contratacao)|contrato (tera|vigorara)[^.;]{0,30}?)[^.;]{0,60}?", "prazo", r"durante a vigencia|ata de registro|garantia|minimo de antecedencia"),
     "vigencia_ata": ("Vigência da ata de registro de preços", r"(vigencia|validade) da ata[^.;]{0,60}?", "prazo", r"\bcontrato\b[^.;]*vigencia"),
     "garantia_execucao": ("Garantia de execução", r"garantia (de execucao|contratual|da contratacao)[^.;]{0,120}?", "pct", r"multa|adicional|inexeq"),
     "impugnacao": ("Prazo para impugnar", r"impugna\w*[^.;]{0,120}?(ate)[^.;]{0,20}?", "prazo", r"respo(sta|nd)|decidi"),
@@ -41,16 +42,17 @@ VETOS = {k: re.compile(v[3]) for k, v in FATOS.items()}
 # assunto da cláusula inteira que descarta o fato, mesmo longe do número
 VETO_CLAUSULA = {
     "sessao": re.compile(
-        r"impugna|esclareciment|dias? (uteis )?antes|reabertura|anteriormente|retomad|remarcad|foi publicad|a partir da divulgacao"
+        r"impugna|esclareciment|dias? (uteis )?antes|reabertura|anteriormente|retomad|remarcad|\bsorteio\b|foi publicad|a partir da divulgacao"
     ),
     "vigencia_contrato": re.compile(
-        r"transferencia (final )?de conhecimento|transicao contratual|recebimento (definitivo|provisorio)|fiscais|extint|findo|encerrad|ultrapass|apos o termino|entrega parcelada|\bmais \d+|prazo de execucao"
+        r"reajustamento dos precos sera concedido|transferencia (final )?de conhecimento|transicao contratual|recebimento (definitivo|provisorio)|fiscais|extint|extincao antecipada|antes do termino|findo|encerrad|ultrapass|apos o termino|entrega parcelada|\bmais \d+|prazo de execucao"
     ),
-    "vigencia_ata": re.compile(r"prestar as informacoes|solicitacao|convocac"),
-    "prazo_entrega": re.compile(r"comprovacao de que trata|mediante o preenchimento|antecedencia"),
+    "prazo_pagamento": re.compile(r"incorrera em multa|pagamento a prazo|\bescritura\b|seguradora|fiador|sinistro|incorrec|reapresenta|pagamentos? a fornecedor|\bboleto"),
+    "vigencia_ata": re.compile(r"podera alcancar|mediante prorrogacao|prestar as informacoes|solicitacao|convocac"),
+    "prazo_entrega": re.compile(r"complexidade|entrevistas|primeira entrega|entrega do grupo|excepcionalmente|comprovacao de que trata|mediante o preenchimento|antecedencia"),
     "impugnacao": re.compile(r"\d horas do dia|exequi|diligencia|elementos concretos"),
     "valor_total": re.compile(
-        r"\bcotas?\b|reservad[oa]|\bpca\b|plano de contratacoes|planejamento preliminar|80\.000,00|multa|localidade|compromisso|pesquisa de precos|mobilizacao|adjudicad|mediana|empresas? vencedora|custo total de propriedade|por (item|lote)\b"
+        r"\bcontratada: ?\w|venceu a licitacao|anteprojeto|data de assinatura|valor total da ata de registro|\bcotas?\b|reservad[oa]|\bpca\b|plano de contratacoes|planejamento preliminar|80\.000,00|multa|localidade|compromisso|pesquisa de precos|mobilizacao|adjudicad|mediana|empresas? vencedora|custo total de propriedade|por (item|lote)\b|preliminar de|estimado preliminar|atual do contrato|sendo fornecedor|% ?(\([^)]{0,40}\) )?d[oe] (valor (global|total|estimado|maximo)|total)|\bindividual\b|grande vulto|\bblocos?\b|planejad[oa] acumulad|\bsinapi\b"
     ),
 }
 # ETP, avisos e diários citam outros valores e outras licitações: ficam de fora
@@ -95,6 +97,13 @@ class Fato:
         return texto[a:b]
 
 
+_CORTADO = re.compile(r"(?<!,\d\d)[ _,']{0,3}\|? ?,? ?\d\d\b(?! ?(?:%|\w))")
+
+
+# o que se entrega no prazo é amostra ou papel, e não o objeto
+_NAO_E_O_OBJETO = re.compile(r"\bamostras?\b|descritivo|catalogo|atestado de|seguintes documentos")
+
+
 def _norma(especie: str, trecho: str):
     # "9 0 (noventa)": o PDF separa os algarismos; só junta quando o extenso vem logo depois
     trecho = re.sub(r"(?<![\d.,/])(\d) (\d)(?= ?\()", r"\1\2", trecho)
@@ -103,7 +112,7 @@ def _norma(especie: str, trecho: str):
         return None
     g = ms[-1].groups()
     if especie == "data":
-        d, m, a = (g[0], g[1], g[2]) if g[0] else (g[3], MESES.get(g[4] or ""), g[5])
+        d, m, a = (g[0], g[1], g[2] or g[3]) if g[0] else (g[4], MESES.get(g[5] or ""), g[6])
         if not m or not (1 <= int(d) <= 31 and 1 <= int(m) <= 12):
             return None
         a = int(a) + (2000 if int(a) < 100 else 0)
@@ -144,9 +153,13 @@ def extrair(docs: list[Documento]) -> list[Fato]:
                     )
                 ):
                     continue
-                if not m or VETOS[k].search(t[max(0, m.start() - 60) : m.end() + 30]):
+                if not m or VETOS[k].search(t[max(0, m.start() - 60) : m.end() + 30]) or k == "prazo_entrega" and _NAO_E_O_OBJETO.search(t[m.end() : m.end() + 110]):
                     continue
+                if "[" in m.group(0) or FATOS[k][2] == "valor" and _CORTADO.match(t, m.end()):
+                    continue  # "[indicar o prazo, limitado a 5 anos]" é o modelo, e "30.148, | 99" é um número partido
                 v = _norma(FATOS[k][2], m.group(0))
+                if isinstance(v, tuple) and not v[0]:
+                    continue
                 if k == "prazo_entrega" and isinstance(v, tuple) and v[1] == "meses" and "ata" in t:
                     continue  # duração da ata, não prazo de cada entrega
                 if v is not None and v != 0.0:
@@ -160,6 +173,9 @@ def _igual(a, b) -> bool:
     if isinstance(a, tuple) and isinstance(b, tuple) and {a[1], b[1]} == {"dias", "meses"}:
         dias = lambda x: x[0] * (30 if x[1] == "meses" else 1)
         return abs(dias(a) - dias(b)) <= max(5, dias(a) * 0.02)
+    if isinstance(a, tuple) and isinstance(b, tuple) and {a[1], b[1]} == {"dias", "horas"}:
+        horas = lambda x: x[0] * (24 if x[1] == "dias" else 1)
+        return horas(a) == horas(b)
     return a == b
 
 
@@ -198,14 +214,24 @@ def _da_pncp(meta: dict | None) -> dict:
     return out
 
 
+def _sem_faixas(valores: list) -> list:
+    """Três prazos diferentes na mesma página são a tabela de prazos por tipo de serviço, não uma divergência."""
+    paginas: dict[tuple, set] = {}
+    for n, (_, fl) in enumerate(valores):
+        for f in fl:
+            paginas.setdefault((f.clausula.doc, f.clausula.pagina), set()).add(n)
+    faixas = set().union(*(ns for (_, p), ns in paginas.items() if p and len(ns) > 2))
+    return [x for n, x in enumerate(valores) if n not in faixas]
+
+
 def _sem_derivados(valores: list) -> list:
-    """Valor mensal (1/12) e percentual sobre o estimado (10% ou 5%, de patrimônio e garantia)
-    são contas sobre o total, não outro total."""
+    """Valor mensal (1/12), valor de um ano no contrato de vários e percentual sobre o estimado (10% ou 5%, de
+    patrimônio e garantia) são contas sobre o total, não outro total."""
     vs = [v for v, _ in valores]
     return [
         (v, fl)
         for v, fl in valores
-        if not any(abs(v * k - w) <= 0.01 * k for w in vs if w > v for k in (12, 10, 20))
+        if not any(abs(v * k - w) <= 0.01 * k for w in vs if w > v for k in (2, 3, 4, 5, 10, 12, 20, 24, 30, 36, 48, 60))
     ]
 
 
@@ -218,6 +244,21 @@ def _nivel(fato: str, valores: list) -> str:
     if len(vs) > 1 and all(isinstance(v, tuple) for v in vs) and len({v[0] for v in vs}) == 1:
         return "principal"
     return "conferir"
+
+
+def _cita_o_publicado(valor: float, fs: list[Fato]) -> bool:
+    """"UFC: R$ 1.401.365,37; UFC e participantes: R$ 1.560.178,23": o total publicado está na mesma frase da parcela."""
+    inteiro = f"{int(valor):,}".replace(",", ".")
+    return valor >= 1000 and any(re.search(rf"(?<![\d.]){re.escape(inteiro)}(?![\d.])", f.clausula.texto) for f in fs)
+
+
+def _limite_e_o_do_pncp(dia: str, fs: list[Fato]) -> bool:
+    """O PNCP publica o fim das propostas. Se o edital diz a mesma data ao lado da que lemos como sessão, os dois batem."""
+    for f in fs:
+        for m in re.finditer(_DATA, dobrar(f.clausula.texto)):
+            if dia == _norma("data", m.group(0)):
+                return True
+    return False
 
 
 def contradicoes(docs: list[Documento], pncp: dict | None = None) -> list[dict]:
@@ -243,6 +284,10 @@ def contradicoes(docs: list[Documento], pncp: dict | None = None) -> list[dict]:
             else:
                 valores.append((f.valor, [f]))
         difere = None
+        if k == "sessao" and k in oficial and _limite_e_o_do_pncp(oficial[k][0], fs):
+            oficial.pop(k)
+        if k == "valor_total" and k in oficial and not any(int(v) == int(oficial[k]) for v, _ in valores) and _cita_o_publicado(oficial[k], fs):
+            oficial.pop(k)
         if k in oficial:
             pub = oficial[k]
             if not any(
@@ -256,7 +301,16 @@ def contradicoes(docs: list[Documento], pncp: dict | None = None) -> list[dict]:
                 and abs(sum(v for v, _ in valores) - pub) < 0.005
             ):
                 continue
+        if FATOS[k][2] == "prazo":
+            valores = _sem_faixas(valores)
+            if k == "prazo_entrega" and len(valores) > 3:
+                continue  # cada produto com o seu prazo
         if k == "valor_total":
+            # preço de um item, não total: menos de 1% do maior valor, ou do publicado
+            maior = max([v for v, _ in valores] + [difere or 0.0])
+            valores = [(v, fl) for v, fl in valores if v >= maior / 100]
+            if not valores:
+                continue
             valores = _sem_derivados(_sem_parcelas(valores))
         if len(valores) < 2 and difere is None:
             continue

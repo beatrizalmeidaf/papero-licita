@@ -4,6 +4,7 @@ costuma trazer o valor do período novo, e aí quem decide é a pessoa."""
 
 from __future__ import annotations
 
+import math
 import re
 
 from .gestao import REAJUSTA, REEQUILIBRA
@@ -57,6 +58,6 @@ def limite(contrato: dict, termos: list[dict] | None, ajustes: dict | None = Non
         menos = aj["adit_menos"]
     eh = reforma(contrato.get("objeto"))
     teto = 50 if eh else 25
-    conta = lambda usado, pc: {"usado": round(usado, 2), "percentual": round(100 * usado / base, 2), "limite": pc, "valor_limite": round(base * pc / 100, 2), "cabe": round(max(0.0, base * pc / 100 - usado), 2), "passou": usado > base * pc / 100 + 0.005}
+    conta = lambda usado, pc: {"usado": round(usado, 2), "percentual": round(100 * usado / base, 2), "limite": pc, "valor_limite": round(base * pc / 100, 2), "cabe": round(max(0.0, base * pc / 100 - usado), 2), "passou": round(100 * usado) > math.ceil(round(base * pc, 6))}
     return {"base": round(base, 2), "reforma": eh, "acrescimo": conta(mais, teto), "supressao": conta(menos, 25), "itens": itens, "conferir": conferir, "lidos": termos is not None,
             "informado": [k for k in ("adit_base", "adit_mais", "adit_menos") if aj.get(k) is not None]}

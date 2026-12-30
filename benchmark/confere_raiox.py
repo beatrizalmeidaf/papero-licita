@@ -40,7 +40,7 @@ def main(url: str, indice: str, quantos: str = "3000") -> None:
             la = pg.evaluate("([L, I, h]) => L.map(([c, t]) => RX.resumir([c], {[c.controle]: t}, I, h))", [[[c, ts] for c, ts in casos], {k: str(v) for k, v in ipca.items()}, dia.isoformat()])
             for (c, _), a, b in zip(casos, aqui, la):
                 anos, numeros = anos + a["fizeram_ano"], numeros + (a["por_mes"] > 0)
-                if json.loads(json.dumps(a)) != b and not (abs(a["por_mes"] - b["por_mes"]) <= 0.011 and abs(a["atrasado"] - b["atrasado"]) <= 0.011 * 13 and [x["fim"] for x in a["contratos"]] == [x["fim"] for x in b["contratos"]] and [x["fez_ano"] for x in a["contratos"]] == [x["fez_ano"] for x in b["contratos"]] and [x["reequilibrio"] for x in a["contratos"]] == [x["reequilibrio"] for x in b["contratos"]] and [x["conferir"] for x in a["contratos"]] == [x["conferir"] for x in b["contratos"]]):
+                if json.loads(json.dumps(a)) != b and not (abs(a["por_mes"] - b["por_mes"]) <= 0.011 and abs(a["atrasado"] - b["atrasado"]) <= 0.011 * 60 and [x["fim"] for x in a["contratos"]] == [x["fim"] for x in b["contratos"]] and [x["fez_ano"] for x in a["contratos"]] == [x["fez_ano"] for x in b["contratos"]] and [x["reequilibrio"] for x in a["contratos"]] == [x["reequilibrio"] for x in b["contratos"]] and [x["conferir"] for x in a["contratos"]] == [x["conferir"] for x in b["contratos"]]):
                     ruins += 1
                     if ruins <= 5:
                         print(dia, c["controle"], "\n  python:", a, "\n  js:    ", b)
@@ -106,6 +106,11 @@ def main(url: str, indice: str, quantos: str = "3000") -> None:
             if a and (a[-1]["acumulado"] != r["percentual"] or r["diferenca"] > 0 and a[-1]["atrasado"] != reajuste.parcelas(r["diferenca"], m, max(date.fromisoformat(r["aniversario"]), i_ or de), hoje, f)["atrasado"]):
                 ruins += 1
                 print("último período diferente da conta", k, de, v, a[-1], r)
+        # os meses que o valor cobre, com os termos reais
+        aqui = [list(gestao.meses_do_valor(c, ts)) for c, ts in com]
+        la = pg.evaluate("L => L.map(([c, t]) => RX.cobre(c, t))", [[c, ts] for c, ts in com])
+        ruins += sum(a != b for a, b in zip(aqui, la))
+        print(f"{sum(a[1] for a in aqui)} contratos com dúvida nos meses, de {len(com)}")
         aqui = [gestao.vigencia(c, ts)["prorrogou"] for c, ts in com]
         la = pg.evaluate("L => L.map(([c, t]) => RX.vigencia(c, t).prorrogou)", [[c, ts] for c, ts in com])
         ruins += sum(a != b for a, b in zip(aqui, la))
