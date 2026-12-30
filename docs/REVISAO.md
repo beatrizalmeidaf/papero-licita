@@ -30,3 +30,17 @@ A página não mostra a resposta da IA nem a do programa, para não influenciar.
 Publique o número que sair, mesmo que seja pior. Diga quantas pessoas revisaram, a experiência delas e quantos editais.
 
 Se alguma regra mudar por causa da revisão, estes 16 editais deixam de ser teste cego: colete um mês novo para medir de novo.
+
+## Revisão dos alertas em concorrência
+
+É outra página, mais curta: <https://beatrizalmeidaf.github.io/papero-licita/revisao/alertas/>. São os 52 alertas de concorrência eletrônica de novembro e dezembro de 2025 e janeiro de 2026, com o recorte da página original. A pessoa responde se os documentos dizem mesmo valores diferentes e, quando sim, se isso importa para quem participa. A ordem é sorteada, e a página não mostra o mês nem o julgamento da IA.
+
+No fim, ela baixa `respostas-alertas-nov-jan.json` e manda para você. Então:
+
+```bash
+cd benchmark && python revisao_alertas.py calcular ALERTAS.json respostas-alertas-nov-jan.json
+```
+
+Sai quantos alertas procedem pela resposta do especialista, com e sem o filtro Qwen3-14B, com intervalo de 95%; a concordância com a IA; e cada diferença. Aceita dois arquivos, para comparar dois especialistas. `ALERTAS.json` traz os trechos e o número de cada alerta em `julgamento_alertas_concorrencia.json`; não está no repositório.
+
+Quem revisar não deve ver antes o `RESULTADOS.md` nem os arquivos de julgamento.

@@ -400,6 +400,9 @@ def telas(saida: Path, exemplos: list[dict], contratos: list[str], orgaos: list[
     if revisao := os.environ.get("PAPERO_REVISAO"):  # página do especialista, feita por benchmark/revisao.py
         (saida / "revisao").mkdir(exist_ok=True)
         shutil.copy(revisao, saida / "revisao" / "index.html")
+    if alertas := os.environ.get("PAPERO_REVISAO_ALERTAS"):  # a dos alertas, feita por benchmark/revisao_alertas.py
+        (saida / "revisao" / "alertas").mkdir(parents=True, exist_ok=True)
+        shutil.copy(alertas, saida / "revisao" / "alertas" / "index.html")
     (saida / ".nojekyll").touch()
     if dominio:
         (saida / "CNAME").write_text(dominio + "\n", encoding="utf-8")
