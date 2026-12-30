@@ -131,6 +131,17 @@ Em concorrência o ganho é menor. O mesmo modelo, com a mesma instrução, nos 
 
 Em janeiro ele tirou 2 dos 7 ruídos; no total, 18 de 41. Passam os que dizem mesmo o fato, mas de outra coisa: cotação de fornecedor, uma obra entre várias, valor usado só como base de multa. Os alertas de fevereiro a abril são os que as regras de cada época davam; parte desses ruídos as regras atuais já não dão.
 
+**Dar mais contexto ao modelo não trouxe ganho claro.** Testamos mandar também o nome do arquivo, a página, a seção e o texto em volta. O pedido foi ajustado em fevereiro a abril e congelado antes de rodar em 99 concorrências novas, de novembro e dezembro de 2025:
+
+| Concorrências novas, 32 alertas | Alertas que procediam | Divergências reais mantidas |
+|---|---|---|
+| Só com regras | 18 de 32 (56%) | – |
+| **Filtro atual, só o trecho** | **18 de 25 (72%)** | **18 de 18** |
+| Com contexto | 16 de 20 (80%) | 16 de 18 |
+| Com contexto e motivo escrito | 16 de 21 (76%) | 16 de 18 |
+
+Nos editais do ajuste o contexto ia de 70% para 85%. Nos novos, tira dois ou três ruídos a mais e perde dois alertas reais, e com 32 alertas essa diferença pode ser acaso. Como perder uma divergência real custa mais do que ler um alarme falso, o produto continua com o filtro atual. O modelo com raciocínio foi interrompido na metade: era muito mais lento e perdia reais na mesma proporção.
+
 Outros modelos abertos, nas mesmas perguntas (junho, 22 alertas; os quatro meses de ajuste, 75):
 
 | Modelo | Junho: procedem | Junho: reais mantidos | Ajuste: procedem | Ajuste: reais mantidos |

@@ -74,6 +74,28 @@
    "procedem": [4, 5, 6, 8, 9, 10, 11, 13, 14, 15, 18, 19],
    "ruido": [1, 2, 3, 7, 12, 16, 17],
    "filtro_qwen3_14b_retirou": [3, 17]
+  },
+  {
+   "lote": "dezembro 2025, concorrência eletrônica",
+   "versao_das_regras": "40bcc3ce, a mesma de janeiro",
+   "processos": 50,
+   "alertas": 17,
+   "procedem": [1, 2, 4, 9, 10, 11, 12, 16, 17],
+   "ruido": [3, 5, 6, 7, 8, 13, 14, 15],
+   "filtro_qwen3_14b_retirou": [6, 7, 15],
+   "filtro_com_contexto_retirou": [4, 6, 7, 8, 14, 15],
+   "filtro_com_contexto_e_motivo_retirou": [4, 6, 7, 8, 15]
+  },
+  {
+   "lote": "novembro 2025, concorrência eletrônica",
+   "versao_das_regras": "40bcc3ce, a mesma de janeiro",
+   "processos": 49,
+   "alertas": 15,
+   "procedem": [1, 2, 4, 5, 6, 8, 9, 10, 11],
+   "ruido": [3, 7, 12, 13, 14, 15],
+   "filtro_qwen3_14b_retirou": [12, 13, 14, 15],
+   "filtro_com_contexto_retirou": [3, 8, 12, 13, 14, 15],
+   "filtro_com_contexto_e_motivo_retirou": [3, 8, 12, 13, 14, 15]
   }
  ],
  "depois_do_ajuste_nao_cego": {
@@ -81,5 +103,5 @@
   "alertas": 22,
   "procedem": 20
  },
- "filtro": "Qwen3-14B, sem raciocínio, instrução congelada antes de janeiro. Os alertas foram julgados antes de ver as respostas do modelo."
+ "filtro": "Qwen3-14B, sem raciocínio, instrução congelada antes de janeiro. Os alertas foram julgados antes de ver as respostas do modelo. O pedido com contexto foi ajustado em fevereiro a abril e congelado antes de rodar em novembro e dezembro de 2025."
 }
