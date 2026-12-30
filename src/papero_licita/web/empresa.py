@@ -21,7 +21,7 @@ import requests
 from fastapi import Body, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from .. import abertas, aditivo, atestados, balanco, cadastro, concorrentes, gestao, lance, ocr, pagamentos, pca, pncp, precos, radar, raiox, ramo, reajuste, sancoes, vendas
+from .. import abertas, aditivo, atestados, balanco, cadastro, casa_pncp, concorrentes, gestao, lance, ocr, pagamentos, pca, pncp, precos, radar, raiox, ramo, reajuste, sancoes, vendas
 from ..assunto import trocas
 from ..contratos import CAMPOS, Indice, cnpj_valido, coletar
 from ..habilitacao import TIPOS
@@ -1457,7 +1457,17 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         f = {}
         if a["estado"] == "pronta":
             f = json.loads((fila.pasta(i) / "relatorio.json").read_text(encoding="utf-8")).get("ficha") or {}
-        return {"estado": a["estado"], "erro": a["erro"], "ficha": f, "dados": json.loads(a["resumo"]) if a["estado"] == "pronta" else {}}
+        return {"estado": a["estado"], "erro": a["erro"], "ficha": f, "dados": json.loads(a["resumo"]) if a["estado"] == "pronta" else {}, "pncp": no_pncp(f, u) if f and a["endereco"] == "contrato:avulso:" else None}
+
+    def no_pncp(f: dict, u: dict) -> dict | None:
+        """O mesmo contrato no cadastro do PNCP, para completar e conferir a ficha lida do arquivo."""
+        r = casa_pncp.achar(f, v.indice) if v.indice else None
+        if not r:
+            return None
+        minhas = [e["id"] for e in g.empresas(u["id"], u["so"])]
+        with banco.abre() as b:
+            ja = next((x["id"] for x in b.execute("select id, empresa from carteira where controle=?", (r["controle"],)) if x["empresa"] in minhas), None)
+        return {**{c: r[c] for c in ("numero", *casa_pncp.CAMPOS)}, "link": link_pncp(r["controle"]), "na_lista": ja}
 
     # --- pedidos ao órgão
     @app.get("/api/empresas/{empresa}/pedidos")
