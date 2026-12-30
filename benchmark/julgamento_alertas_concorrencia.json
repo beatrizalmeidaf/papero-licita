@@ -8,7 +8,8 @@
    "processos": 37,
    "alertas": 13,
    "procedem": [1, 2, 4, 7, 9, 10, 11, 13],
-   "ruido": [3, 5, 6, 8, 12]
+   "ruido": [3, 5, 6, 8, 12],
+   "filtro_qwen3_14b_retirou": [3, 5, 6]
   },
   {
    "lote": "abril, concorrência presencial",
@@ -16,7 +17,8 @@
    "processos": 17,
    "alertas": 7,
    "procedem": [1, 3, 5, 7],
-   "ruido": [2, 4, 6]
+   "ruido": [2, 4, 6],
+   "filtro_qwen3_14b_retirou": []
   },
   {
    "lote": "abril, dispensa",
@@ -24,7 +26,8 @@
    "processos": 20,
    "alertas": 7,
    "procedem": [1, 2, 4, 5, 6, 7],
-   "ruido": [3]
+   "ruido": [3],
+   "filtro_qwen3_14b_retirou": [3]
   },
   {
    "lote": "março, concorrência eletrônica",
@@ -32,7 +35,8 @@
    "processos": 57,
    "alertas": 17,
    "procedem": [1, 4, 5, 9, 11, 12, 13, 14, 15, 17],
-   "ruido": [2, 3, 6, 7, 8, 10, 16]
+   "ruido": [2, 3, 6, 7, 8, 10, 16],
+   "filtro_qwen3_14b_retirou": [2, 7, 10, 11]
   },
   {
    "lote": "março, concorrência presencial",
@@ -40,7 +44,8 @@
    "processos": 25,
    "alertas": 13,
    "procedem": [4, 7, 8, 9, 10, 11],
-   "ruido": [1, 2, 3, 5, 6, 12, 13]
+   "ruido": [1, 2, 3, 5, 6, 12, 13],
+   "filtro_qwen3_14b_retirou": [1, 3, 6, 8, 12, 13]
   },
   {
    "lote": "fevereiro, concorrência eletrônica",
@@ -48,7 +53,8 @@
    "processos": 60,
    "alertas": 25,
    "procedem": [2, 4, 6, 8, 9, 10, 15, 16, 17, 18, 19, 21, 22, 24, 25],
-   "ruido": [1, 3, 5, 7, 11, 12, 13, 14, 20, 23]
+   "ruido": [1, 3, 5, 7, 11, 12, 13, 14, 20, 23],
+   "filtro_qwen3_14b_retirou": [7]
   },
   {
    "lote": "fevereiro, concorrência presencial",
@@ -57,7 +63,8 @@
    "alertas": 7,
    "procedem": [1, 2, 3, 4, 7],
    "ruido": [5, 6],
-   "observacao": "o alerta 7 é uma diferença de 2 centavos entre o edital e o PNCP"
+   "observacao": "o alerta 7 é uma diferença de 2 centavos entre o edital e o PNCP",
+   "filtro_qwen3_14b_retirou": [5, 6]
   },
   {
    "lote": "janeiro, concorrência eletrônica",
@@ -65,12 +72,14 @@
    "processos": 50,
    "alertas": 19,
    "procedem": [4, 5, 6, 8, 9, 10, 11, 13, 14, 15, 18, 19],
-   "ruido": [1, 2, 3, 7, 12, 16, 17]
+   "ruido": [1, 2, 3, 7, 12, 16, 17],
+   "filtro_qwen3_14b_retirou": [3, 17]
   }
  ],
  "depois_do_ajuste_nao_cego": {
   "lote": "fevereiro, as duas modalidades",
   "alertas": 22,
   "procedem": 20
- }
+ },
+ "filtro": "Qwen3-14B, sem raciocínio, instrução congelada antes de janeiro. Os alertas foram julgados antes de ver as respostas do modelo."
 }

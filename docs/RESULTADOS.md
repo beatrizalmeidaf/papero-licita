@@ -122,6 +122,15 @@ Dezembro, com 27 de 37, foi o primeiro mês medido. A variação entre meses é 
 
 São poucos casos: em junho o filtro tirou 3 dos 6 ruídos e perdeu 1 alerta real.
 
+Em concorrência o ganho é menor. O mesmo modelo, com a mesma instrução, nos alertas já julgados sem ele:
+
+| | Sem filtro | Com filtro | Divergências reais mantidas |
+|---|---|---|---|
+| Janeiro | 12 de 19 (63%) | **12 de 17 (71%)** | 12 de 12 |
+| Fevereiro a abril | 48 de 82 (59%) | 46 de 66 (70%) | 46 de 48 |
+
+Em janeiro ele tirou 2 dos 7 ruídos; no total, 18 de 41. Passam os que dizem mesmo o fato, mas de outra coisa: cotação de fornecedor, uma obra entre várias, valor usado só como base de multa. Os alertas de fevereiro a abril são os que as regras de cada época davam; parte desses ruídos as regras atuais já não dão.
+
 Outros modelos abertos, nas mesmas perguntas (junho, 22 alertas; os quatro meses de ajuste, 75):
 
 | Modelo | Junho: procedem | Junho: reais mantidos | Ajuste: procedem | Ajuste: reais mantidos |
