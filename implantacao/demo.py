@@ -277,11 +277,16 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
     return {"hoje": dia.isoformat(), "orgaos": orgaos, "demo": {"aviso": AVISO, "usuario": usuario}, "contratos": list(ids.values())}
 
 
+# quando cada biblioteca é baixada pelo navegador: sempre, com Word/Excel/RTF/ZIP ou para o relatório
+GRUPO = {"pypdfium2": "base", "defusedxml": "base", "pillow": "base"} | dict.fromkeys(("openpyxl", "et_xmlfile", "xlrd", "olefile", "striprtf"), "escritorio")
+GRUPO |= dict.fromkeys(("fpdf2", "fonttools", "pypdf"), "relatorio")
+
+
 def motor(saida: Path) -> None:
     """O leitor que roda no navegador: Pyodide e bibliotecas, conferidos por hash, mais o código do servidor."""
     origem = Path(os.environ.get("PAPERO_MOTOR") or sys.exit("diga em PAPERO_MOTOR onde estão os arquivos de motor.sha256"))
     saida.mkdir(exist_ok=True)
-    pacotes = []
+    grupos = {"base": [], "escritorio": [], "relatorio": []}
     for linha in (AQUI / "motor.sha256").read_text(encoding="utf-8").splitlines():
         soma, nome = linha.split()
         dados = (origem / nome).read_bytes()
@@ -289,7 +294,7 @@ def motor(saida: Path) -> None:
             raise SystemExit(f"{nome} não confere com motor.sha256")
         (saida / nome).write_bytes(dados)
         if nome.endswith(".whl"):
-            pacotes.append(nome)
+            grupos[GRUPO[nome.split("-")[0]]].append(nome)
     import papero_extract
     import papero_licita
 
@@ -300,7 +305,9 @@ def motor(saida: Path) -> None:
             for f in sorted(raiz.rglob("*")):
                 if f.is_file() and "__pycache__" not in f.parts and ("telas" not in f.parts or f.name == "logo-claro.svg"):
                     z.write(f, f.relative_to(raiz.parent).as_posix())
-    (saida / "pacotes.json").write_text(json.dumps([*pacotes, "papero.zip"]), encoding="utf-8")
+    grupos["base"].append("papero.zip")
+    total = sum((saida / n).stat().st_size for n in (*grupos["base"], "pyodide.asm.wasm", "python_stdlib.zip"))
+    (saida / "pacotes.json").write_text(json.dumps({**grupos, "total": total}), encoding="utf-8")
     shutil.copy(AQUI / "motor.js", saida / "motor.js")
 
 

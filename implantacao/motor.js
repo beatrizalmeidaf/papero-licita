@@ -2,12 +2,21 @@
    Recebe {n, faz, ...} e responde {n, ok} ou {n, erro}; no meio, {n, etapa} conta o que está acontecendo. */
 import{loadPyodide}from'./pyodide.mjs';
 const AQUI=self.location.href.replace(/[^/]*$/,''),PNCP='https://pncp.gov.br',LIMITE=80e6;
-let PY;
-const pronto=etapa=>PY=PY||(async()=>{
-  const lista=await(await fetch(AQUI+'pacotes.json')).json();etapa('Preparando o leitor. Só na primeira vez, costuma levar menos de 10 segundos.');
-  const[py,...ps]=await Promise.all([loadPyodide({indexURL:AQUI,stdout:()=>{},stderr:()=>{}}),...lista.map(async p=>{const r=await fetch(AQUI+p);if(!r.ok)throw Error();return[p,await r.arrayBuffer()]})]);
-  for(const[p,b]of ps)py.unpackArchive(b,p.endsWith('.whl')?'whl':'zip');
-  py.FS.mkdirTree('/analises');py.runPython('import motor');return py})().catch(e=>{PY=null;console.error(e);throw Error('não foi possível carregar o leitor; confira a conexão e tente de novo')});
+let PY,LISTA,veio=0,mostra=()=>{};
+/* conta o que chega do leitor, para a porcentagem; os tamanhos em pacotes.json são os dos arquivos abertos, como o corpo da resposta */
+const andou=()=>{if(LISTA)mostra(`Preparando o leitor: ${Math.min(99,Math.round(veio/LISTA.total*100))}%. Só na primeira vez; depende da sua conexão.`)};
+const busca=self.fetch.bind(self);
+self.fetch=async(u,o)=>{const r=await busca(u,o);if(PY?.feito||!r.ok||!r.body||!/\.(wasm|zip|whl)$/.test(String(u?.url||u)))return r;
+  return new Response(r.body.pipeThrough(new TransformStream({transform(b,c){veio+=b.length;andou();c.enqueue(b)}})),{status:r.status,headers:{'content-type':r.headers.get('content-type')||''}})};
+const traz=p=>fetch(AQUI+p).then(async r=>{if(!r.ok)throw Error();return[p,await r.arrayBuffer()]});
+const abre=(py,ps)=>{for(const[p,b]of ps)py.unpackArchive(b,p.endsWith('.whl')?'whl':'zip');py.runPython('import importlib; importlib.invalidate_caches()')};
+/* só o que ler um PDF pede; o resto vem em grupos, quando for preciso (ver `junta`) */
+const pronto=(etapa=()=>{})=>{mostra=etapa;andou();return PY=PY||(()=>{veio=0;const p=(async()=>{
+  LISTA=await(await fetch(AQUI+'pacotes.json')).json();andou();
+  const[py,...ps]=await Promise.all([loadPyodide({indexURL:AQUI,stdout:()=>{},stderr:()=>{}}),...LISTA.base.map(traz)]);
+  abre(py,ps);py.FS.mkdirTree('/analises');py.runPython('import motor');p.feito=true;return py})().catch(e=>{PY=null;GRUPOS.clear();console.error(e);throw Error('não foi possível carregar o leitor; confira a conexão e tente de novo')});return p})()};
+const GRUPOS=new Map;
+const junta=(py,...quais)=>Promise.all(quais.map(q=>{if(!GRUPOS.has(q))GRUPOS.set(q,Promise.all(LISTA[q].map(traz)).then(ps=>abre(py,ps)).catch(()=>{GRUPOS.delete(q);throw Error('a conexão caiu ao carregar uma parte do leitor; tente de novo')}));return GRUPOS.get(q)}));
 /* o recado que a pessoa vê: só o que escrevemos com ValueError */
 const recado=e=>{const m=String(e?.message||e).match(/(?:^|\n)ValueError: (.+)\s*$/);return m?m[1]:e?.name==='PythonError'?(console.error(e),/MemoryError|memory/i.test(e.message)?'o pacote é grande demais para o navegador':'não foi possível ler este pacote'):e.message||'erro inesperado na leitura'};
 const seguro=n=>(n.replace(/\\/g,'/').split('/').pop().replace(/[^\p{L}\p{N}_.\- ()]+/gu,'_').replace(/^\.+/,'').slice(-90))||'arquivo';
@@ -33,20 +42,25 @@ async function baixa(end,etapa){const m=end.match(/(\d{14})\/(\d{4})\/(\d{1,6})(
   out.push(['processo.json',new TextEncoder().encode(JSON.stringify({contratacao,arquivos}))]);return out}
 const FAZ={
   async le({id,arquivos,endereco,titulo},etapa){
-    const carrega=pronto(etapa),rede=endereco?baixa(endereco,etapa):null;carrega.catch(()=>{});
-    const L=rede?await rede:await Promise.all(arquivos.map(async(a,i)=>[`${String(i).padStart(2,'0')}_${seguro(a.nome)}`,await a.blob.arrayBuffer()])),py=await carrega,pasta=`/analises/${id}/pacote`;
+    const rede=endereco?baixa(endereco,etapa):null;pronto(rede?undefined:etapa).catch(()=>{});
+    const L=rede?await rede:await Promise.all(arquivos.map(async(a,i)=>[`${String(i).padStart(2,'0')}_${seguro(a.nome)}`,await a.blob.arrayBuffer()])),py=await pronto(etapa),pasta=`/analises/${id}/pacote`;
+    /* Word, Excel, RTF e ZIP pedem mais bibliotecas; sem elas o arquivo ficaria de fora calado */
+    if(L.some(([n,b])=>n!=='processo.json'&&String.fromCharCode(...new Uint8Array(b,0,Math.min(4,b.byteLength)))!=='%PDF'))await junta(py,'escritorio');
     py.FS.mkdirTree(pasta);for(const[n,b]of L)py.FS.writeFile(`${pasta}/${n}`,new Uint8Array(b));
-    etapa('Lendo os documentos');const ini=performance.now(),f=py.pyimport('motor').ler,r=JSON.parse(f(id,(k,nome)=>etapa(`Lendo o documento ${k}: ${nome.replace(/^(\d\d_)+/,'')}`)));f.destroy();
+    etapa('Lendo os documentos');const ini=performance.now(),f=py.pyimport('motor').ler,le=()=>JSON.parse(f(id,(k,nome)=>etapa(`Lendo o documento ${k}: ${nome.replace(/^(\d\d_)+/,'')}`)));let r;
+    try{r=le()}catch(e){if(!/FaltaBiblioteca/.test(e.message))throw e;await junta(py,'escritorio','relatorio');r=le()}f.destroy();
     const pdfs=Object.entries(r.indice).map(([nome,n])=>[nome,n,new Blob([py.FS.readFile(`/analises/${id}/pdf/${n}`)],{type:'application/pdf'})]);
+    junta(py,'relatorio').catch(()=>{});
     return{nome:r.nome,resumo:r.resumo,relatorio:JSON.stringify(r.relatorio),pdfs,segundos:Math.max(1,Math.round((performance.now()-ini)/1e3))}},
   async compara({relatorio,nome,exemplo,hoje,informada},etapa){const py=await pronto(etapa);return JSON.parse(py.pyimport('motor').comparar(relatorio,nome,JSON.stringify(exemplo),hoje,informada||''))},
   async folha({id,pdfs,qual,pagina,caixa},etapa){const py=await pronto(etapa);await poe(py,id,pdfs);return bytes(py.pyimport('motor').folha(id,qual,pagina,caixa),'image/png')},
-  async relatorio({relatorio,marcas},etapa){const py=await pronto(etapa);return bytes(py.pyimport('motor').relatorio(relatorio,JSON.stringify(marcas)),'application/pdf')},
-  async marcado({id,pdfs,relatorio},etapa){const py=await pronto(etapa);await poe(py,id,pdfs);const r=py.pyimport('motor').marcado(id,relatorio);if(!r)throw Error('este pacote não tem PDF para marcar');const fim=r.get(0),b=bytes(r.get(1),fim==='.pdf'?'application/pdf':'application/zip');r.destroy();return{fim,b}},
+  async relatorio({relatorio,marcas},etapa){const py=await pronto(etapa);await junta(py,'relatorio');return bytes(py.pyimport('motor').relatorio(relatorio,JSON.stringify(marcas)),'application/pdf')},
+  async marcado({id,pdfs,relatorio},etapa){const py=await pronto(etapa);await junta(py,'relatorio');await poe(py,id,pdfs);const r=py.pyimport('motor').marcado(id,relatorio);if(!r)throw Error('este pacote não tem PDF para marcar');const fim=r.get(0),b=bytes(r.get(1),fim==='.pdf'?'application/pdf':'application/zip');r.destroy();return{fim,b}},
   async apaga({id}){if(PY){const py=await PY;py.runPython(`import shutil; shutil.rmtree('/analises/${id.replace(/[^\w-]/g,'')}', ignore_errors=True)`)}}};
 const bytes=(p,type)=>{const b=new Blob([p.toJs()],{type});p.destroy();return b};
 /* depois de recarregar a página, os PDFs voltam do armazenamento do navegador */
 async function poe(py,id,pdfs){const d=`/analises/${id}/pdf`;if(py.FS.analyzePath(d+'/indice.json').exists)return;py.FS.mkdirTree(d);for(const[,n,b]of pdfs)py.FS.writeFile(`${d}/${n}`,new Uint8Array(await b.arrayBuffer()));py.FS.writeFile(d+'/indice.json',JSON.stringify(Object.fromEntries(pdfs.map(([nome,n])=>[nome,n]))))}
 /* um pedido de cada vez: a memória do Python é uma só */
 let vez=Promise.resolve();
-onmessage=({data:m})=>{vez=vez.then(async()=>{const etapa=t=>postMessage({n:m.n,etapa:t});try{postMessage({n:m.n,ok:await FAZ[m.faz](m,etapa)})}catch(e){postMessage({n:m.n,erro:recado(e)})}})};
+/* `prepara` não entra na fila: a leitura pedida no meio dela já vai baixando o edital */
+onmessage=({data:m})=>{if(m.faz==='prepara')return void pronto().catch(()=>{});vez=vez.then(async()=>{const etapa=t=>postMessage({n:m.n,etapa:t});try{postMessage({n:m.n,ok:await FAZ[m.faz](m,etapa)})}catch(e){postMessage({n:m.n,erro:recado(e)})}})};

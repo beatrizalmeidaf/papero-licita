@@ -24,6 +24,11 @@ from papero_licita.retificacao import substituidas
 
 RAIZ = Path("/analises")
 _ler = pacote.ler
+_repetidas: set[str] = set()
+
+
+class FaltaBiblioteca(Exception):
+    """Uma biblioteca ainda não foi baixada: motor.js traz as que faltam e lê de novo."""
 
 
 def ler(i: str, avisa=lambda *a: None) -> str:
@@ -41,6 +46,9 @@ def ler(i: str, avisa=lambda *a: None) -> str:
         docs = pacote.abrir(pasta, processos=1)
     finally:
         pacote.ler = _ler
+    if any("No module named" in (d.erro or "") and "libarchive" not in d.erro for d in docs) and i not in _repetidas:
+        _repetidas.add(i)
+        raise FaltaBiblioteca
     if not any(d.clausulas for d in docs):
         nomes = [d.nome.lower() for d in docs]
         if any(n.endswith((".rar", ".7z")) for n in nomes):
