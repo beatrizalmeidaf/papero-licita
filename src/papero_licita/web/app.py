@@ -164,7 +164,7 @@ def criar_app(cfg: Config) -> FastAPI:
             correio.enviar_codigo(cfg, email, banco.novo_codigo(email))
         except OSError as e:
             raise HTTPException(502, "não consegui enviar o e-mail; tente de novo") from e
-        return {"ok": True}
+        return {"ok": True, "enviado": bool(cfg.smtp)}  # sem SMTP o código só sai no terminal: a tela não pode dizer que enviou
 
     @app.post("/api/entrar")
     def entrar(req: Request, resp: Response, d: dict = Body()):
