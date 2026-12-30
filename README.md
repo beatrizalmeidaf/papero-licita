@@ -20,10 +20,10 @@
 
 <p align="center">
   <a href="https://beatrizalmeidaf.github.io/papero-licita/hoje/">
-    <img src="docs/video/painel.gif" alt="Demonstração: o CNPJ digitado, os contratos que fizeram um ano, a conta do reajuste e o ofício, dois valores diferentes no mesmo edital, a soma dos atestados o que falta antes da disputa, o que ele faz de diferente e o e-mail de contato" width="880">
+    <img src="docs/video/painel.gif" alt="Demonstração: o CNPJ digitado, os contratos que fizeram um ano, a conta do reajuste e o ofício, as licitações abertas do ramo, dois valores diferentes no mesmo edital, a soma dos atestados, o que falta antes da disputa, o que ele faz de diferente e o e-mail de contato" width="880">
   </a>
   <br>
-  <sub>Empresa fictícia, com 22 contratos reais de fornecedores diferentes. <a href="docs/video/video.mp4">Assistir ao vídeo</a> (58 s, com música).</sub>
+  <sub>Empresa fictícia, com 22 contratos reais de fornecedores diferentes. <a href="docs/video/video.mp4">Assistir ao vídeo</a> (1 min, com música).</sub>
 </p>
 
 ## O que muda para a sua empresa

@@ -175,7 +175,8 @@ window.fetch=(u,o)=>{const me=(o&&o.method)||'GET';
   if(cb){const q=new URLSearchParams(cb[2]);return+q.get('juros')||+q.get('multa')?Promise.resolve(new Response('{"detail":"na demonstração, só dá para trocar o índice"}',{status:400})):busca(`${BASE}/dados/painel/n-${cb[1]}-${q.get('indice')}.json`)}
   const rj=u.match(/^\/api\/contratos\/([\w-]+)\/reajuste\?(.*)$/);
   if(rj){const q=new URLSearchParams(rj[2]);return busca(`${BASE}/dados/painel/r-${rj[1]}${q.get('indice')?'-'+q.get('indice'):''}.json`).then(async r=>{const d=await r.clone().json();
-    return q.get('de')===d.de&&Math.abs(q.get('valor')-d.valor_pedido)<.01&&+q.get('meses')===d.meses?r:new Response('{"detail":"na demonstração, só dá para trocar o índice"}',{status:400})})}
+    const igual=(k,f)=>!q.get(k)||f(q.get(k));/* em branco é o que a pessoa não informou */
+    return igual('de',v=>v===d.de)&&igual('valor',v=>Math.abs(v-d.valor_pedido)<.01)&&igual('meses',v=>+v===d.meses)?r:new Response('{"detail":"na demonstração, só dá para trocar o índice"}',{status:400})})}
   const m=u.match(/^\/api\/analises\/([\w-]+)(\/relatorio)?$/),f=u==='/api/eu'?'eu':m&&EXEMPLOS[m[1]]&&`${m[1]}/${m[2]?'relatorio':'analise'}`;
   return f?busca(`${BASE}/dados/${f}.json`):Promise.resolve(new Response('{"detail":"isto não funciona na demonstração"}',{status:400}))};
 function entrarDemo(){document.title='Cadastro ainda fechado | Papero Licita';

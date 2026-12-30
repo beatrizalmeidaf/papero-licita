@@ -299,7 +299,7 @@ def main(destino: str, *pacotes: str) -> None:
         raise SystemExit("sobrou endereço do GitHub na demonstração")  # fmt: skip
     # aberta pelo painel, a licitação usa a data inventada dele
     js = trocar(js, "itens=[];document.title=A.nome", "itens=[],DP=EU.usuario&&A.sessao;if(DP){F.sessao=null;c.encerramento=DP}document.title=A.nome")
-    site = trocar(site, "    bloco('como','Como funciona'", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,width:1920,height:1080,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração em vídeo, com música e sem narração'}),el('figcaption',{class:'fraco peq'},'58 segundos, com música.')),
+    site = trocar(site, "    bloco('como','Como funciona'", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,width:1920,height:1080,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração em vídeo, com música e sem narração'}),el('figcaption',{class:'fraco peq'},'Um minuto, com música.')),
     bloco('como','Como funciona'""")
     # sem cadastro nem envio, a segunda chamada é o painel de exemplo
     site = trocar(site, "EU.raiox?lk('/consulta','Consultar meu CNPJ, sem cadastro'):X[0]&&lk('/a/'+X[0].id,'Ver um edital analisado')", "lk('/hoje','Testar com uma empresa de exemplo')")  # fmt: skip
