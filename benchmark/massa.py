@@ -11,6 +11,7 @@ python benchmark/massa.py placar PASTA
 python benchmark/massa.py ver PASTA campo causa [quantos]     # só a metade de acerto
 """
 
+import fcntl
 import hashlib
 import json
 import multiprocessing as mp
@@ -167,6 +168,11 @@ def um(x: dict, pasta: Path) -> dict:
 def rodar(pasta: Path, quantos: int = 2000, fila: int = 0, filas: int = 1, semente: int = 31) -> None:
     pasta.mkdir(parents=True, exist_ok=True)
     f, saida, tmp = pasta / "sorteio.json", pasta / f"resultado{fila}.jsonl", pasta / f"agora{fila}"
+    trava = (pasta / f"trava{fila}").open("w")  # duas cópias da mesma fila misturariam os arquivos uma da outra
+    try:
+        fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(f"a fila {fila} já está rodando em {pasta}")
     RITMOS[""].intervalo = 0.25 * filas  # as filas juntas pedem no ritmo de uma só
     if not f.exists():
         f.write_text(json.dumps(sortear(quantos, semente), ensure_ascii=False))

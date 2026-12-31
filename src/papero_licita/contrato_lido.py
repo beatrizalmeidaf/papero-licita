@@ -396,6 +396,8 @@ def ficha(docs: list[Documento]) -> dict:
         nota -= 4 * bool(_POR_MES.match(t[m.end() : m.end() + 130]))
         nota -= 6 * bool(re.search(r"\b(?:superior|inferior|acima|abaixo)(?: (?:ao|a|de|do))?(?: valor)?(?: de)? ?$", meio))  # "se for superior a R$ 10 milhões"
         nota += (2 if re.match(r" (?:total |global )?d\w+ (?:presente )?(?:termo de )?(?:contrat|avenca)", meio) else 0) + bool(re.fullmatch(r"(?: total| global)+(?: geral)?(?: do contrato| contratado)? ?[:|]? ?", meio))
+        # o aditivo que vem no mesmo arquivo: "fica reajustado o valor total do contrato, passando a ser R$ ..."
+        nota -= 6 * bool(re.search(r"\bpassa\w* (?:a ser|a viger|para|de|a vigorar)\b|\b(?:reajustad|repactuad|acrescid|suprimid|aditad)[oa]\b", antes[-45:] + meio))
         if m.start() > corte and any(x[0] >= 3 for x in notas):
             break
         if n < 100:  # "R$ 0,20 para cada real", preço de item
@@ -458,7 +460,9 @@ def ficha(docs: list[Documento]) -> dict:
     for m in _LOCAL.finditer(t):
         campo = "assinatura" in m[0]
         frase = re.split(r"[.;] ", t[max(0, m.start() - 45) : m.start()])[-1] + re.sub(_DIA, "", m[0]).replace("data da assinatura", "")
-        if (d := _data_de(m.groups()[1:])) and 2015 <= d.year <= 2100 and not _OUTRA.search(frase):
+        # "usuário externo, em 27/03/2026, às 10:23": é o carimbo de uma das assinaturas, não a data do fecho
+        carimbo = not campo and re.match(r"[ ,.-]{0,3}(?:as |a )?\d{1,2}[:h]\d\d", t[m.end() : m.end() + 14])
+        if (d := _data_de(m.groups()[1:])) and 2015 <= d.year <= 2100 and not carimbo and not _OUTRA.search(frase):
             fecho = bool(re.search(r"igual teor|testemunha|assinad[oa]|assinam|assinatura|de acordo|\bforo\b|lavrad|contratante|contratad", t[max(0, m.start() - 320) : m.start()] + t[m.end() : m.end() + 160]))
             if m["uf"] or fecho:
                 perto = any(0 <= (e - d).days <= 10 for e in embutidas)  # a assinatura digital do arquivo confirma
@@ -470,13 +474,22 @@ def ficha(docs: list[Documento]) -> dict:
     carimbos = {d: m.start() for m in _ELETRONICA.finditer(t) if (d := _data_de(m.groups()))}
     carimbos |= {d: m.start() for m in _ELETRONICA2.finditer(t) if (d := _data_de((m[3], m[2], m[1], None, None, None)))}
     eletronicas = dict.fromkeys(embutidas) | carimbos
+    # ano digitado errado no fecho: um ano depois da data escrita é que começa a vigência, ou é que todos assinaram
+    trocado = None
+    if escrita and (escrita[2].month, escrita[2].day) != (2, 29):
+        certa = escrita[2].replace(year=escrita[2].year + 1)
+        comecos = {_data_de(m.groups()[1:7]) for m in _DE_ATE.finditer(t) if "vigencia" in t[max(0, m.start() - 60) : m.end()]}
+        if certa in comecos and escrita[2] not in comecos or carimbos and all(0 <= (d - certa).days <= 20 for d in carimbos):
+            trocado, escrita = escrita[2], (*escrita[:2], certa)
     # quem publica o arquivo meses depois também assina o PDF: essa não é do contrato
     if firme:
         eletronicas = {d: p for d, p in eletronicas.items() if -5 <= (d - escrita[2]).days <= 45}
     ultima = max(eletronicas) if eletronicas else None
     if escrita and (firme or not ultima):  # a data do fecho é a que o órgão costuma registrar
         poe("assinatura", escrita[2], escrita[1])
-        if ultima and ultima != escrita[2]:
+        if trocado:
+            avisos.append(f"o contrato está datado de {trocado:%d/%m/%Y}, mas o resto do arquivo indica {escrita[2]:%Y}: o ano parece digitado errado, confira a data da assinatura")
+        elif ultima and ultima != escrita[2]:
             avisos.append(f"o contrato está datado de {escrita[2]:%d/%m/%Y}, mas a última assinatura eletrônica é de {ultima:%d/%m/%Y}: confira qual o órgão usa para contar o prazo")
         elif embutidas and not ultima:
             avisos.append(f"o texto traz {escrita[2]:%d/%m/%Y}, mas o arquivo foi assinado digitalmente em {max(embutidas):%d/%m/%Y}: confira a data da assinatura")
@@ -501,7 +514,9 @@ def ficha(docs: list[Documento]) -> dict:
             a, b = b, a
         if re.search(r"fgts|certid|certific|\bcrf\b", t[max(0, m.start() - 160) : m.end() + 60]) and not re.search(r"vigencia|vigora", m[0]):
             continue
-        if a and b and 25 <= (b - a).days <= 3700 and not re.search(r"\.\s+[a-z]", m["entre"]) and not re.search(r"\blei\b|decreto", t[max(m.start(), m.start("entre") - 60) : m.start("entre")]):
+        # contrato de show e de evento vale poucos dias: só com todas as letras, "o prazo de vigência do contrato será de"
+        menor = 2 if re.fullmatch(r"[ ,]*(?:a|ate)(?: o dia| dia)? ", m["entre"]) and re.search(r"\bvigencia d\w+ (?:presente |deste )?(?:termo de )?contrat", t[max(0, m.start() - 9) : m.start() + 80]) else 25
+        if a and b and menor <= (b - a).days <= 3700 and not re.search(r"\.\s+[a-z]", m["entre"]) and not re.search(r"\blei\b|decreto", t[max(m.start(), m.start("entre") - 60) : m.start("entre")]):
             # um intervalo que contraria o prazo escrito na cláusula de vigência é de outra coisa
             bate = any(abs((b - a).days - dias_de(c)) <= 5 for c in certas)
             if bate or not (certas or depois) or not m["prazo"] and certas and abs(m.start() - certas[0].start()) < 300:

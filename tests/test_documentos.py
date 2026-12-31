@@ -201,6 +201,27 @@ def test_assinatura_eletronica_e_data_escrita():
     assert ficha(doc(CABECA, "Os preços são irreajustáveis por um ano contado da data do orçamento estimado, em 04/08/2025. Nota de empenho emitida em 20 de agosto de 2025."))["assinatura"] is None
 
 
+def test_carimbo_de_uma_assinatura_nao_e_a_data_do_fecho():
+    um = "Lido e assinado pelas testemunhas. Documento assinado eletronicamente por {}, usuario externo, em {}, às 10:23, conforme horário oficial de Brasília."
+    f = ficha(doc(CABECA, um.format("Fulana de Tal", "30/03/2026"), um.format("Beltrano de Tal", "27/03/2026")))
+    assert f["assinatura"] == "2026-03-30" and any("a primeira é de 27/03/2026" in a for a in f["avisos"])
+
+
+def test_ano_errado_no_fecho():
+    fecho = "Lavrado em duas vias de igual teor. Pedra Clara - GO, 09 de março de 2025."
+    f = ficha(doc(CABECA, "O prazo de vigência do contrato será de 09/03/2026 a 13/03/2026.", fecho))
+    assert (f["assinatura"], f["inicio"], f["fim"]) == ("2026-03-09", "2026-03-09", "2026-03-13") and any("ano parece digitado errado" in a for a in f["avisos"])
+    # doze meses a partir da data escrita é o caso comum: nada a corrigir
+    f = ficha(doc(CABECA, "O prazo de vigência do contrato será de 09/03/2025 a 09/03/2026.", fecho))
+    assert f["assinatura"] == "2025-03-09" and not any("digitado errado" in a for a in f["avisos"])
+
+
+def test_aditivo_no_mesmo_arquivo_nao_troca_o_valor():
+    f = ficha(doc(CABECA, "O valor do presente contrato é de R$ 49.176,00 (quarenta e nove mil, cento e setenta e seis reais).",
+                  "Fica reajustado o valor total do contrato, passando a ser R$ 51.452,03 (cinquenta e um mil, quatrocentos e cinquenta e dois reais e três centavos)."))  # fmt: skip
+    assert f["valor"] == 49176.0
+
+
 def test_assinatura_digital_embutida_no_pdf():
     from papero_licita.pacote import assinaturas
 
