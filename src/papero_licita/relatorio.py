@@ -39,9 +39,14 @@ def fatos_principais(docs: list[Documento]) -> dict:
     grupos: dict[str, dict] = {}
     for f in fatos.extrair(docs):
         grupos.setdefault(f.fato, {}).setdefault(f.valor, []).append(f)
-    for k, fs in capa.procurar(docs, {"sessao", "valor_total"} - set(grupos)).items():
-        grupos[k] = {fs[0].valor: fs}
+    totais = grupos.get("valor_total")
+    achados = capa.procurar(docs, {"sessao", "valor_total"} - (set(grupos) - {"valor_total"}), totais)
+    if totais and "valor_total" not in achados:
+        del grupos["valor_total"]  # só havia preço de item
     out = {}
+    for k, fs in achados.items():
+        fs = sorted(fs, key=lambda f: f.tipo_doc != "edital")
+        out[k] = {"nome": fatos.FATOS[k][0], "valor": fs[0].valor, "outros": len(set(grupos.pop(k, {})) - {fs[0].valor}), "fonte": fs[0].clausula.citar(fs[0].janela(300))}  # fmt: skip
     for k, vs in grupos.items():
         v, fl = max(vs.items(), key=lambda x: (sum(f.tipo_doc == "edital" for f in x[1]), len(x[1])))
         fl = sorted(fl, key=lambda f: f.tipo_doc != "edital")

@@ -28,6 +28,7 @@ from datetime import date
 from pathlib import Path
 
 from papero_licita import pncp
+from papero_licita.capa import soma_dos_itens
 from papero_licita.contrato_lido import ficha
 from papero_licita.modelo import dobrar
 from papero_licita.pacote import abrir
@@ -36,6 +37,7 @@ from papero_licita.relatorio import fatos_principais
 
 TETO, TEMPO, LIVRE = 25_000_000, 150, 50e9  # bytes por contratação, segundos por leitura, espaço livre mínimo no disco
 MESES = "janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro".split()
+SOMA = "a soma dos itens dá o nosso"
 CPF = re.compile(r"\d{3}\.?\d{3}\.?\d{3}-\d\d")
 
 
@@ -121,6 +123,9 @@ def ler_edital(meta: dict, docs, t: str) -> dict:
     c["sessão"] = comparar(t, sessao, str(d.get("dataEncerramentoProposta") or "")[:10], lambda a, b: dias(a, b) <= 1)
     v = (fs.get("valor_total") or {}).get("valor")
     c["valor estimado"] = comparar(t, v, d.get("valorTotalEstimado") if (d.get("valorTotalEstimado") or 0) > 1 else None, lambda a, b: abs(a - b) < 0.02)
+    # quem difere é o cadastro: as linhas da tabela de itens do edital, somadas, dão o que lemos
+    if c["valor estimado"]["r"].startswith("diferente") and any(abs(soma_dos_itens(" ".join(" ".join(dobrar(y.texto).split()) for y in d_.clausulas))[0] - v) < 0.02 for d_ in docs):
+        c["valor estimado"]["r"] = SOMA
     return {"campos": c, "avisos": [], "modalidade": d.get("modalidadeNome")}
 
 
@@ -203,7 +208,7 @@ def placar(pasta: Path) -> None:
                 t[k][c["r"]] += 1
         for k, c in t.items():
             n = sum(c.values()) - c["pncp vazio"]
-            print(f"{k:16} {c['certo']:4}/{n:<4} {c['certo'] / max(n, 1):4.0%}  | erro provável nosso: vazio {c['vazio, está no arquivo']}, outro valor {c['diferente, está no arquivo']} | PNCP não está no arquivo: vazio {c['vazio, não está no arquivo']}, outro valor {c['diferente, não está no arquivo']}")
+            print(f"{k:16} {c['certo']:4}/{n:<4} {c['certo'] / max(n, 1):4.0%}  | erro provável nosso: vazio {c['vazio, está no arquivo']}, outro valor {c['diferente, está no arquivo']} | PNCP não está no arquivo: vazio {c['vazio, não está no arquivo']}, outro valor {c['diferente, não está no arquivo']}" + (f" | {SOMA}: {c[SOMA]}" if c[SOMA] else ""))
     s = sorted(r["s_ler"] for r in rs if "s_ler" in r)
     if s:
         print(f"\nleitura: metade em até {s[len(s) // 2]} s, 95% em até {s[int(len(s) * 0.95)]} s")

@@ -17,6 +17,11 @@ def ler(*textos, tipo="edital"):
     (["Data/hora para envio das propostas: a partir da disponibilização do edital, até as 07:59h do dia 26/03/2025"], "2025-03-26"),
     (["Início de propostas | Limite de impugnação | Final de propostas | Início da sessão", "03/11/2026 10:00 | 10/11/2026 23:59 | 13/11/2026 10:00 | 13/11/2026 10:01"], "2026-11-13"),
     (["Recebimento de propostas: início: 03/11/2026 às 18h término: 09/11/2026 às 8h20"], "2026-11-09"),
+    (["Orçamento sigiloso. DATA DA SESSÃO PÚBLICA dia 16/06/2026 às 09:00h (horário de Brasília)"], "2026-06-16"),
+    (["Período Oficial da Disputa : Das :08:30 às 10:30h de 10/11/2026"], "2026-11-10"),
+    (["Data de | Abertura: 18/08/2026 | às 8:30, sítio | www.gov.br/compras"], "2026-08-18"),
+    (["Abertura: 13/11/2026 00:01 → Encerramento: 30/11/2026 09:00"], "2026-11-30"),
+    (["Recebimento das propostas até as 09h do dia 17/09/2026.", "Fica estabelecida nova data de abertura: 30/09/2026 horário: 08h30min"], "2026-09-30"),
 ])  # fmt: skip
 def test_sessao(textos, dia):
     assert ler(*textos)["sessao"] == dia
@@ -25,6 +30,7 @@ def test_sessao(textos, dia):
 @pytest.mark.parametrize("texto", [
     "O prazo para impugnação termina às 23h59 do dia 10/11/2026.",
     "Conforme a Lei nº 14.133, publicada em 01/04/2021.",
+    "Os esclarecimentos serão pedidos até 3 (três) dias antes da data designada para a realização do pregão, até o dia 10/07/2026, às 23h59.",
     "Pedido de esclarecimento até 3 dias úteis antes da data de abertura do certame, até as 23h59 do dia 10/11/2026.",
 ])  # fmt: skip
 def test_data_que_nao_e_da_sessao(texto):
@@ -34,11 +40,24 @@ def test_data_que_nao_e_da_sessao(texto):
 @pytest.mark.parametrize("textos,valor", [
     (["A despesa total estimada da presente contratação é de R$ 414.944,18 (quatrocentos e quatorze mil)."], 414944.18),
     (["VALOR TOTAL DA CONTRATAÇÃO:", "715.150,56 (SETECENTOS E QUINZE MIL, CENTO E CINQUENTA REAIS)"], 715150.56),
+    (["VALOR | TOTAL: | R$ 220.832,00"], 220832.0),
+    # o preço do primeiro item não é o total, mesmo logo depois do cabeçalho
+    (["ITEM | UN | QTD | DESCRIÇÃO | VALOR UNITÁRIO | VALOR TOTAL ESTIMADO (R$) 1 | CX | 650 | ÁCIDO 100 MG | R$ 40,00 | R$ 26.000,00", "O custo estimado total da contratação é de R$ 1.470.475,00."], 1470475.0),
+    # a soma das linhas confirma o total, com qualquer rótulo
+    (["1 | caneta | 10 | 25,50 | 255,00 2 | papel | 20 | 30,00 | 600,00 3 | mesa | 2 | 450,00 | 900,00", "Totalizador do tipo referência | 1.755,00"], 1755.0),
 ])  # fmt: skip
 def test_valor(textos, valor):
     assert ler(*textos)["valor_total"] == valor
 
 
-@pytest.mark.parametrize("texto", ["A multa será de R$ 5.000,00 (cinco mil reais).", "Patrimônio líquido mínimo de R$ 20.026.339,38 (vinte milhões)."])
+@pytest.mark.parametrize("texto", ["A multa será de R$ 5.000,00 (cinco mil reais).", "Patrimônio líquido mínimo de R$ 20.026.339,38 (vinte milhões).",
+                                   "A garantia da proposta deverá ser apresentada no valor de R$ 10.042.496,30 (dez milhões).", "1% (um por cento) do valor estimado para a contratação, o que perfaz a importância de R$ 896.713,37."])  # fmt: skip
 def test_valor_de_outra_coisa(texto):
     assert "valor_total" not in ler(texto)
+
+
+def test_soma_dos_itens():
+    from papero_licita.capa import soma_dos_itens
+
+    # a linha em que a conta não fecha (7 x 3,00) fica fora
+    assert soma_dos_itens("1 | caneta | 10 | 25,50 | 255,00 2 | papel | 20 | 30,00 | 600,00 3 | mesa | 7 | 3,00 | 22,00")[:2] == (855.0, 2)
