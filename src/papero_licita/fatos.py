@@ -85,6 +85,7 @@ class Fato:
     dito: str
     clausula: Clausula
     tipo_doc: str
+    somado: int = 0  # o edital não escreve o total: é a soma de tantas linhas da tabela de itens
 
     def janela(self, n: int) -> str:
         """Trecho literal da cláusula em volta do valor lido, com até `n` caracteres."""

@@ -51,6 +51,8 @@ def fatos_principais(docs: list[Documento]) -> dict:
     for f in fatos.extrair(docs):
         grupos.setdefault(f.fato, {}).setdefault(f.valor, []).append(f)
     _sessoes(grupos)
+    if q := capa.do_quadro(docs):
+        grupos["sessao"] = {q[0]: q[1]} | {v: fs for v, fs in grupos.get("sessao", {}).items() if v != q[0]}
     totais = grupos.get("valor_total")
     achados = capa.procurar(docs, {"sessao", "valor_total"} - (set(grupos) - {"valor_total"}), totais)
     if totais and "valor_total" not in achados:
@@ -59,10 +61,14 @@ def fatos_principais(docs: list[Documento]) -> dict:
     for k, fs in achados.items():
         fs = sorted(fs, key=lambda f: f.tipo_doc != "edital")
         out[k] = {"nome": fatos.FATOS[k][0], "valor": fs[0].valor, "outros": len(set(grupos.pop(k, {})) - {fs[0].valor}), "fonte": fs[0].clausula.citar(fs[0].janela(300))}  # fmt: skip
+        if fs[0].somado:
+            out[k]["somado"] = fs[0].somado
     for k, vs in grupos.items():
         v, fl = next(iter(vs.items())) if k == "sessao" else max(vs.items(), key=lambda x: (sum(f.tipo_doc == "edital" for f in x[1]), len(x[1])))
         fl = sorted(fl, key=lambda f: f.tipo_doc != "edital")
         out[k] = {"nome": fatos.FATOS[k][0], "valor": v, "outros": len(vs) - 1, "fonte": fl[0].clausula.citar(fl[0].janela(300))}  # fmt: skip
+    if "valor_total" not in out and (f := capa.sigiloso(docs)):
+        out["valor_sigiloso"] = {"nome": "Orçamento sigiloso", "valor": True, "outros": 0, "fonte": f.clausula.citar(f.janela(300))}
     return out
 
 

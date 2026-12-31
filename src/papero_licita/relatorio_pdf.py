@@ -227,9 +227,12 @@ def pdf(rel: dict, marcas: dict | None = None) -> bytes:
     elif c.get("encerramento"):
         quadro.append(("Propostas até", _data(c["encerramento"]), None))
     if "valor_total" in fatos:
-        quadro.append(("Valor estimado", _dito(fatos["valor_total"]["valor"]), fatos["valor_total"]))
+        nome = "Valor estimado (soma dos itens)" if fatos["valor_total"].get("somado") else "Valor estimado"
+        quadro.append((nome, _dito(fatos["valor_total"]["valor"]), fatos["valor_total"]))
     elif c.get("valor"):
         quadro.append(("Valor estimado (PNCP)", _dito(float(c["valor"])), None))
+    elif "valor_sigiloso" in fatos:
+        quadro.append(("Valor estimado", "Sigiloso", fatos["valor_sigiloso"]))
     quadro += [(fatos[k]["nome"], _dito(fatos[k]["valor"]), fatos[k]) for k in
                ("prazo_entrega", "prazo_execucao", "prazo_pagamento", "validade_proposta", "vigencia_contrato") if k in fatos]  # fmt: skip
     p.ln(5)

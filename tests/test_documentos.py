@@ -363,3 +363,16 @@ def test_prazo_de_execucao_nao_vira_vigencia():
 
 def test_prazo_do_contrato_sem_a_palavra_vigencia():
     assert ficha(doc(CABECA, "5.1. O prazo do presente contrato será de 12 (doze) meses, podendo ser prorrogado.", FECHO))["fim"] == "2027-06-17"
+
+
+def test_lista_de_quem_assinou_vale_o_ultimo():
+    f = ficha(doc(CABECA, "O prazo de vigência é de 12 (doze) meses, contados da assinatura.", "Este documento foi assinado por: Fulana de Tal | 19/06/2026 19:53:24 Beltrano Reis | 19/06/2026 20:11:46 Sicrana Dias | 23/06/2026 13:57:44"))
+    assert str(f["assinatura"])[:10] == "2026-06-23"
+    # a hora em que o arquivo foi impresso não é assinatura
+    f = ficha(doc(CABECA, "Documento assinado eletronicamente por Fulana de Tal, em 19/06/2026, às 19:53. Impresso em 30/06/2026 08:00:01"))
+    assert str(f["assinatura"])[:10] == "2026-06-19"
+
+
+def test_campo_unico_da_assinatura_vence_a_data_da_publicacao():
+    f = ficha(doc(CABECA, "Vigência: 12 (doze) meses. Data da assinatura: 01/06/2026. Signatários: Fulano (contratante) e Beltrana (contratada).", "Pedra Clara/GO, 17 de junho de 2026. Extrato do contrato nº 13/2026"))
+    assert str(f["assinatura"])[:10] == "2026-06-01"

@@ -226,6 +226,9 @@ def _confere_extenso(t: str, fim: int, n: float) -> bool | None:
 # do segundo signatário em diante: "Fulana (CPF 111.XXX.XXX-11) em 26/02/2026 14:52:59", "Fulano assinou em 13/07/2026 às 13:17"
 _ELETRONICA3 = re.compile(r"(?:\((?:cpf|cnpj) [^)]{8,20}\)|\bassinou) em " + _DIA + r"(?=[ ,.-]{0,3}(?:as |a )?\d{1,2}[:h]\d\d)")
 
+# a lista de quem assinou: "Fulana | 19/11/2026 20:11:46 Beltrano | 23/11/2026 13:57:44"
+_ELETRONICA4 = re.compile(_DIA + r" \d\d:\d\d:\d\d")
+
 
 def _data_de(g: tuple) -> date | None:
     try:
@@ -482,7 +485,7 @@ def ficha(docs: list[Documento]) -> dict:
                 datas.append((campo * 2 + bool(m["uf"]) + fecho + perto + final, m.start(), d))
     campos = [(m.start(), d) for m in _CAMPO.finditer(t) if (d := _data_de(m.groups())) and 2015 <= d.year <= 2100]
     # campos com datas diferentes: são extratos de vários contratos na página do diário
-    datas += [(1 + (len({d for _, d in campos}) == 1) + any(0 <= (e - d).days <= 10 for e in embutidas), p, d) for p, d in campos]
+    datas += [(1 + 3 * (len({d for _, d in campos}) == 1) + any(0 <= (e - d).days <= 10 for e in embutidas), p, d) for p, d in campos]
     if m := _COLUNAS.search(t):
         datas += [(3, m.start(), d)] if (d := _data_de(m.groups()[:6])) else []
     # aditivo e apostilamento no mesmo arquivo, depois do contrato: a data do fecho deles não é a do contrato
@@ -494,6 +497,12 @@ def ficha(docs: list[Documento]) -> dict:
     # assinatura eletrônica: o carimbo no texto e a que vem embutida no PDF. Vale a última, que é quando o contrato se forma
     carimbos = {d: m.start() for r in (_ELETRONICA, _ELETRONICA3) for m in r.finditer(t) if (d := _data_de(m.groups()))}
     carimbos |= {d: m.start() for m in _ELETRONICA2.finditer(t) if (d := _data_de((m[3], m[2], m[1], None, None, None)))}
+    # na lista de quem assinou só o primeiro carimbo traz "assinado por": os seguintes valem se vêm logo depois
+    fim_do_ultimo = {m.end() for r in (_ELETRONICA, _ELETRONICA3) for m in r.finditer(t)}
+    for m in _ELETRONICA4.finditer(t):
+        if any(0 <= m.start() - f <= 160 for f in fim_do_ultimo) and (d := _data_de(m.groups())) and not re.search(r"emitid|emissao|impress|gerad|validad|consulta|pagina|registro", t[max(0, m.start() - 60) : m.start()]):
+            fim_do_ultimo.add(m.end())
+            carimbos.setdefault(d, m.start())
     eletronicas = dict.fromkeys(embutidas) | carimbos
     # ano digitado errado no fecho: um ano depois da data escrita é que começa a vigência, ou é que todos assinaram
     trocado = None
