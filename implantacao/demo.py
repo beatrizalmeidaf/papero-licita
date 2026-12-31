@@ -395,6 +395,13 @@ def telas(saida: Path, exemplos: list[dict], contratos: list[str], orgaos: list[
     for a in ("icone.svg", "app.css", "empresa.js", "dinheiro.js", "indicadores.js", "site.js", "app.js"):
         pag = trocar(pag, f'"/{a}"', f'"{base}/{a}"')
     pag = trocar(pag, f'<script src="{base}/empresa.js">', f'<script src="{base}/demo.js"></script>\n<script src="{base}/gratis.js"></script>\n<script src="{base}/empresa.js">')  # fmt: skip
+    # o navegador guarda os arquivos por dez minutos: com a marca do conteúdo no endereço, a versão nova aparece na hora
+    marca = lambda f: hashlib.sha256(f.read_bytes()).hexdigest()[:10]
+    site = (saida / "site.js").read_text(encoding="utf-8")
+    for v in (AQUI.parent / "docs" / "video").glob("video.*"):
+        site = trocar(site, f"/{v.name}'", f"/{v.name}?v={marca(v)}'")
+    (saida / "site.js").write_text(site, encoding="utf-8")
+    pag = re.sub(rf'"{base}/([\w-]+\.(?:js|css))"', lambda m: f'"{base}/{m[1]}?v={marca(saida / m[1])}"', pag)
     pag = trocar(pag, '<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">')
     for r in ("index.html", "404.html", *(f"{p}/index.html" for p in ("analisar", "painel", "planos", "consulta", "exemplos", "comparativo", "resultados", "privacidade", "termos", "entrar", "hoje", "indicadores", "licitacoes", "radar", "abertas", "contratos", "documentos", "atestados", "balanco", "pedidos", "precos", "recebimentos", "concorrentes", "sancoes", *(f"contratos/{i}" for i in contratos), *(f"orgaos/{o}" for o in orgaos), *(f"a/{e['id']}" for e in exemplos)))):
         (saida / r).parent.mkdir(parents=True, exist_ok=True)
