@@ -115,7 +115,25 @@
 
 ## Testado em licitações reais
 
-Testado em 496 licitações reais, de todos os estados. Toda exigência aponta a página, e trecho que não está no documento é recusado automaticamente. O programa mostra o que conferir; quem decide se a empresa está habilitada é você. **[Veja os testes e os limites completos →](https://beatrizalmeidaf.github.io/papero-licita/resultados/)**
+<!-- massa -->
+**1.004 documentos sorteados no PNCP,** 693 contratos e 311 editais, lidos sem ajuda e comparados com o que o próprio órgão cadastrou. Igual ao PNCP em:
+
+| Dado | Quando está escrito no arquivo | Em todos os documentos |
+|---|:---:|:---:|
+| Fornecedor do contrato | **99%** (649 de 652) | 94% (649 de 693) |
+| Fim da vigência | **93%** (384 de 414) | 55% (384 de 692) |
+| Valor do contrato | **91%** (562 de 620) | 81% (562 de 693) |
+| Data da sessão | **87%** (154 de 177) | 75% (154 de 206) |
+| Valor estimado do edital | **86%** (176 de 205) | 58% (176 de 304) |
+| Assinatura do contrato | **85%** (498 de 587) | 72% (498 de 693) |
+| Início da vigência | **82%** (452 de 551) | 65% (452 de 693) |
+
+<!-- fim massa -->
+<sub>O cadastro do PNCP também tem erro, então igual ao PNCP não é o mesmo que certo. Datas com um dia de tolerância. As regras foram corrigidas com outros documentos do sorteio; destes, só vimos o placar. Arquivo escaneado sem texto ficou fora.</sub>
+
+**Documentos de habilitação.** Em 26 editais que o programa nunca tinha visto, achou 399 das 437 exigências (91%), e 96% do que apontou estava certo. Número provisório, até a revisão por especialista.
+
+Toda exigência aponta a página, e trecho que não está no documento é recusado automaticamente. O programa mostra o que conferir; quem decide se a empresa está habilitada é você. **[Veja os testes e os limites completos →](https://beatrizalmeidaf.github.io/papero-licita/resultados/)**
 
 ## Planos e contato
 

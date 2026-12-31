@@ -1,0 +1,100 @@
+{
+ "lidos": 1004,
+ "contratos": 693,
+ "editais": 311,
+ "campos": {
+  "valor": {
+   "comparados": 693,
+   "igual": 562,
+   "escrito_no_arquivo": 620,
+   "causas": {
+    "certo": 562,
+    "diferente, não está no arquivo": 40,
+    "diferente, está no arquivo": 28,
+    "vazio, não está no arquivo": 33,
+    "vazio, está no arquivo": 30
+   }
+  },
+  "assinatura": {
+   "comparados": 693,
+   "igual": 498,
+   "escrito_no_arquivo": 587,
+   "causas": {
+    "certo": 498,
+    "diferente, está no arquivo": 62,
+    "diferente, não está no arquivo": 70,
+    "vazio, está no arquivo": 27,
+    "vazio, não está no arquivo": 36
+   }
+  },
+  "inicio": {
+   "comparados": 693,
+   "igual": 452,
+   "escrito_no_arquivo": 551,
+   "causas": {
+    "diferente, não está no arquivo": 74,
+    "certo": 452,
+    "diferente, está no arquivo": 53,
+    "vazio, não está no arquivo": 68,
+    "vazio, está no arquivo": 46
+   }
+  },
+  "fim": {
+   "comparados": 692,
+   "igual": 384,
+   "escrito_no_arquivo": 414,
+   "causas": {
+    "diferente, não está no arquivo": 122,
+    "certo": 384,
+    "vazio, não está no arquivo": 156,
+    "vazio, está no arquivo": 16,
+    "diferente, está no arquivo": 14
+   }
+  },
+  "sessão": {
+   "comparados": 206,
+   "igual": 154,
+   "escrito_no_arquivo": 177,
+   "causas": {
+    "vazio, não está no arquivo": 20,
+    "certo": 154,
+    "vazio, está no arquivo": 9,
+    "diferente, está no arquivo": 14,
+    "diferente, não está no arquivo": 9
+   }
+  },
+  "valor estimado": {
+   "comparados": 304,
+   "igual": 176,
+   "escrito_no_arquivo": 205,
+   "causas": {
+    "certo": 176,
+    "vazio, não está no arquivo": 45,
+    "diferente, não está no arquivo": 25,
+    "vazio, está no arquivo": 20,
+    "diferença de arredondamento (até 0,1%)": 8,
+    "diferente, está no arquivo": 9,
+    "o edital diz que o orçamento é sigiloso": 6,
+    "a soma dos itens dá o nosso": 15
+   }
+  },
+  "fornecedor": {
+   "comparados": 693,
+   "igual": 649,
+   "escrito_no_arquivo": 652,
+   "causas": {
+    "certo": 649,
+    "vazio, não está no arquivo": 41,
+    "vazio, está no arquivo": 3
+   }
+  },
+  "ordem das datas": {
+   "comparados": 516,
+   "igual": 516,
+   "escrito_no_arquivo": 516,
+   "causas": {
+    "certo": 516
+   }
+  }
+ }
+}

@@ -11,6 +11,32 @@ Medições do Papero Licita, com o que elas não cobrem. O resumo está em [Resu
 
 O gabarito foi anotado por IA e **ainda precisa da revisão de um especialista**. Até lá, os números são provisórios. A [revisão está pronta para fazer](REVISAO.md): se você trabalha com habilitação, pode ajudar.
 
+### Teste em massa: contratos e editais comparados com o PNCP
+
+<!-- massa -->
+O programa leu 1.004 documentos sorteados no PNCP em dezembro de 2026, 693 contratos e 311 editais, e comparamos cada dado com o cadastro do órgão. Datas contam com um dia de tolerância. Valores, com um centavo.
+
+| Dado | Quando está escrito no arquivo | Em todos os documentos |
+|---|:---:|:---:|
+| Fornecedor do contrato | **99%** (649 de 652) | 94% (649 de 693) |
+| Fim da vigência | **93%** (384 de 414) | 55% (384 de 692) |
+| Valor do contrato | **91%** (562 de 620) | 81% (562 de 693) |
+| Data da sessão | **87%** (154 de 177) | 75% (154 de 206) |
+| Valor estimado do edital | **86%** (176 de 205) | 58% (176 de 304) |
+| Assinatura do contrato | **85%** (498 de 587) | 72% (498 de 693) |
+| Início da vigência | **82%** (452 de 551) | 65% (452 de 693) |
+
+A segunda coluna conta só os casos em que o dado do PNCP aparece no arquivo, por busca automática. A terceira conta todos, inclusive o orçamento sigiloso, o prazo que corre da publicação e o arquivo que traz número diferente do cadastro.
+
+No valor estimado, a terceira coluna conta como erro também 8 editais em que a diferença é de arredondamento, 15 em que a soma da tabela de itens dá o valor que lemos, e não o do PNCP, e 6 em que o próprio edital diz que o orçamento é sigiloso.
+
+<!-- fim massa -->
+**Como foi feito.** O sorteio teve cerca de 3.970 documentos, em duas metades, e 2.835 puderam ser lidos. Com uma, corrigimos as regras. Da outra, que é a da tabela, só olhamos o placar, nunca os casos. Esse placar foi medido mais de uma vez, a cada versão das regras. Ficaram fora os que não baixaram e os escaneados sem texto. A tabela usa 1.004 dos 1.429 lidos dessa metade, tirados por sorteio e relidos com as regras de 31/12/2026.
+
+**O que não prova.** O cadastro do PNCP também tem erro: igual ao PNCP não é o mesmo que certo. E o teste não mede a lista de documentos exigidos, que tem o teste próprio acima.
+
+Para repetir: `python benchmark/massa.py rodar PASTA 4000` e `python benchmark/massa.py placar PASTA`. As contagens estão em [`resultado_massa.json`](../benchmark/resultado_massa.json).
+
 ### Tempo de leitura
 
 O programa leu 496 licitações reais, de todos os estados, num núcleo de processador. Sem página escaneada, metade fica pronta em até 3 s. Com a leitura das escaneadas ligada, metade em até 5 s e 90% em até 42 s.
