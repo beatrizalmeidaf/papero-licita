@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import textwrap
 
-from . import atestados, balanco, fatos, regras, retificacao
+from . import atestados, balanco, capa, fatos, regras, retificacao
 from .habilitacao import TIPOS, Resultado, analisar
 from .modelo import Documento
 
@@ -39,6 +39,8 @@ def fatos_principais(docs: list[Documento]) -> dict:
     grupos: dict[str, dict] = {}
     for f in fatos.extrair(docs):
         grupos.setdefault(f.fato, {}).setdefault(f.valor, []).append(f)
+    for k, fs in capa.procurar(docs, {"sessao", "valor_total"} - set(grupos)).items():
+        grupos[k] = {fs[0].valor: fs}
     out = {}
     for k, vs in grupos.items():
         v, fl = max(vs.items(), key=lambda x: (sum(f.tipo_doc == "edital" for f in x[1]), len(x[1])))
