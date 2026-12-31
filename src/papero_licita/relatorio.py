@@ -33,12 +33,24 @@ def contratacao(pncp: dict | None) -> dict:
     }  # fmt: skip
 
 
+def _sessoes(grupos: dict) -> None:
+    """Tira a data que não pode ser de sessão (abertura de empresa no cartão do CNPJ) e, quando o edital republicado está no
+    mesmo pacote que o antigo, fica com a data mais nova."""
+    vs = {v: fl for v, fl in grupos.pop("sessao", {}).items() if str(v)[:4] >= "2021"}
+    if not vs:
+        return
+    peso = {v: sum(f.tipo_doc == "edital" for f in fl) for v, fl in vs.items()}
+    nova = max(v for v in vs if 2 * peso[v] >= max(peso.values()))
+    grupos["sessao"] = {nova: vs[nova]} | {v: fl for v, fl in vs.items() if v != nova}
+
+
 def fatos_principais(docs: list[Documento]) -> dict:
     """De cada fato, o valor que o edital traz (se traz mais de um, o que mais aparece), com a fonte.
     O edital vem antes da contagem: anexo de versão antiga pode repetir mais vezes o valor velho."""
     grupos: dict[str, dict] = {}
     for f in fatos.extrair(docs):
         grupos.setdefault(f.fato, {}).setdefault(f.valor, []).append(f)
+    _sessoes(grupos)
     totais = grupos.get("valor_total")
     achados = capa.procurar(docs, {"sessao", "valor_total"} - (set(grupos) - {"valor_total"}), totais)
     if totais and "valor_total" not in achados:
@@ -48,7 +60,7 @@ def fatos_principais(docs: list[Documento]) -> dict:
         fs = sorted(fs, key=lambda f: f.tipo_doc != "edital")
         out[k] = {"nome": fatos.FATOS[k][0], "valor": fs[0].valor, "outros": len(set(grupos.pop(k, {})) - {fs[0].valor}), "fonte": fs[0].clausula.citar(fs[0].janela(300))}  # fmt: skip
     for k, vs in grupos.items():
-        v, fl = max(vs.items(), key=lambda x: (sum(f.tipo_doc == "edital" for f in x[1]), len(x[1])))
+        v, fl = next(iter(vs.items())) if k == "sessao" else max(vs.items(), key=lambda x: (sum(f.tipo_doc == "edital" for f in x[1]), len(x[1])))
         fl = sorted(fl, key=lambda f: f.tipo_doc != "edital")
         out[k] = {"nome": fatos.FATOS[k][0], "valor": v, "outros": len(vs) - 1, "fonte": fl[0].clausula.citar(fl[0].janela(300))}  # fmt: skip
     return out

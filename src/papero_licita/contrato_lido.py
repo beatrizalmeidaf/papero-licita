@@ -149,10 +149,10 @@ _NUM = r"(?:\d{1,3}(?:[.,]\d{3})*, ?\d\d(?:0{1,2})?(?![.,]?\d)|\d{1,3}(?:\.\d{3}
 _RS = r"(?:r ?\$|\brs)[ :|.]{0,3}"
 _VALOR = re.compile(r"(?P<q>valor|preco|importancia|quantia|total|pagamento(?= total))(?P<meio>[^;]{0,170}?|[^;]{0,25}; ?)(?:" + _RS + r"|(?<=total|lobal)[ :|]{1,4})(?P<v>" + _NUM + ")")
 _SOLTO = re.compile(_RS + r"(?P<v>" + _NUM + ")")
-_DIA = r"(?:(\d{1,2})(?:º|o|°)? ?[/.-] ?(\d{1,2}) ?[/.-] ?(\d{4})|(\d{1,2})(?:º|o|°)?(?: de)? (" + "|".join(_MES) + r")(?: de| do ano de)? (\d{4}))"
+_DIA = r"(?:(?<!\d)(\d{1,2})(?:º|o|°)? ?[/.-] ?(\d{1,2}) ?[/.-] ?(\d{4}|2\d(?![\d/-]|[.,]\d))|(\d{1,2})(?:º|o|°)?(?: de)? (" + "|".join(_MES) + r")(?: de| do ano de)? (\d{4}))"
 _VIG = r"(?:vigencia|vigorara|vigorar|vigera|vigente (?:por|pelo|durante|ate)|validade|duracao d\w+ (?:presente )?contrato|prazo contratual|prazo d\w+ (?:presente )?contrato)"
 _DE_ATE = re.compile(r"(?:" + _VIG + r"|(?P<prazo>prazo))[^;]{0,220}?" + _DIA + r"(?P<entre>[^\d;]{1,60}?)" + _DIA)
-_ATE = re.compile(_VIG + r"(?:(?!prorrog\w*[^.;]{0,20} ate|garantia|proposta)[^;]){0,200}?\b(?:ate|termino (?:previsto )?(?:em|para|no)|encerra\w*(?:-se)? (?:em|no)|final em|credito orcamentario em|extingu\w*(?: ?-? ?se)? em|vencimento (?:em|no)|limitad[ao] a)(?: (?:o|a|dia|data|de)){0,3} " + _DIA + r"|\bvigencia ?: ?" + _DIA + r"(?! ?(?:a|ate|-|–)\b)")
+_ATE = re.compile(_VIG + r"(?:(?!prorrog\w*[^.;]{0,20} ate|garantia|proposta)[^;]){0,200}?\b(?:ate|termin\w+(?: previsto)?(?: d\w+ (?:sua )?vigencia)?(?: se dara)? (?:em|para|n[oa])|(?:encerra|find|expira)\w*(?: ?-? ?se)?(?: (?:em|n[oa]))?|final em|credito orcamentario em|extingu\w*(?: ?-? ?se)? em|vencimento (?:em|no)|limitad[ao] a)(?: (?:o|a|dia|data|de)){0,3} " + _DIA + r"|\bvigencia ?: ?" + _DIA + r"(?! ?(?:a|ate|-|–)\b)")
 _GERAL = re.compile(r"\b(?:total (?:geral|global|estimado|da contratacao|do contrato)|valor geral)(?: geral| global| estimado)?(?:(?!mensal|lote|\bmes\b|unitari|item)[^;]){0,60}?(?<![\d.,])(?P<v>" + _NUM + ")")
 _POR_MES = re.compile(r" ?(?:\([^)]{3,110}\)?)? ?,? ?(?:por mes\b|mensa(?:l|is)\b|/ ?mes\b|ao mes\b)")
 _SOMA = re.compile(r"\b(?:total(?: geral| global| do contrato| r\$| \(r\$\)| ?:)*|valor global) ?[:|]{0,2} ?(?:r\$ ?)?[|: ]{0,3}(?:r\$ ?)?(?P<v>" + _NUM + ")")
@@ -177,8 +177,15 @@ _EVENTO = re.compile(_PRAZO + r"(?:(?!prorrog|garantia d|apolice|durante)[^;.]){
 _NO_TR = re.compile(r"\bprazo de vigencia(?:(?!prorrog)[^;]){0,200}?\b(?:fixado|previsto|estabelecido|definido|constante)s? n[oa]s? (?:\w+ )?(?P<o>termo de referencia|projeto basico|edital)")
 _CREDITO = re.compile(_PRAZO + r"(?:(?!prorrog)[^;.]){0,120}?\b(?:limitad|vinculad|adstrit)\w+ (?:\w+ ){1,4}(?:respectivos )?creditos orcamentarios")
 _CNPJ = re.compile(r"(?<!\d)\d{2} ?\.? ?\d{3} ?\.? ?\d{3} ?[/.]? ?\d{4} ?[-–.]? ?\d{2}(?!\d)")
-_LOCAL = re.compile(r"(?:(?P<uf>\b[a-z]{3,} ?[-/(,.] ?(?!em|n[oa]|d[eoa]|a[os]|os|um|ou|la)[a-z]{2}\b\)?)|[a-z]{4,}),? ?[-–,.]? ?(?:[ec]m |aos |data ?:? ?)?" + _DIA)
-_OUTRA = re.compile(r"\blei|decreto|portaria|instrucao|resolucao|normativa|conjunta|abertura|processo|\bata\b|vigencia|vigorara|diario oficial|publicad|feira|contar|contados|\bate\b|\bde$|orcamento|estimad|proposta|homologa|empenho|emitid|emissao|\bdia\b|termino|inicio|expira|ratificad|gerado|impresso|validade|\bdata [a-z]{4,}|apresentacao|pagina|hora")
+_LOCAL = re.compile(r"(?:(?P<uf>\b[a-z]{3,} ?[-/(,.] ?(?!em|n[oa]|d[eoa]|a[os]|os|um|ou|la)[a-z]{2}\b\)?)|[a-z]{4,}|[a-z]{3}(?=,)),? ?[-–,.]? ?(?:[ec]m |aos |data ?:? ?)?" + _DIA)
+# "Data da assinatura: 03/02/2026", "data ass.: 20/01/2025", "data do contrato: | 01 de setembro de 2025"
+_CAMPO = re.compile(r"\b(?:(?:data|dt\.?) ?(?:d[aeo] )?(?:ass(?:inatura|\.)|contrato|celebracao)(?: do contrato)?|assinatura(?: do contrato)? em) ?[:|.]{0,6} ?[|]? ?" + _DIA)
+_ADITIVO = re.compile(r"\b(?:primeiro|segundo|terceiro|\d ?[oº°]?)?\.? ?termo (?:de )?(?:aditivo|aditamento|apostilamento)(?: de \w+)?(?: d\w+ \w+)? ?(?:n[o.º°]|a[o]? (?:termo de )?contrato|d[oe] (?:termo de )?contrato|\d)")
+_FINDA = r"(?:encerra|termin|find|expira|extingu)\w*(?: ?-? ?se)?"
+# quadro do sistema de compras: "data inicial: 14/01/2025 | data final: 31/12/2025", "início 21/09/2026. fim 21/09/2027"
+_INI_FIM = re.compile(r"\b(?:(?:data|dt\.?|vigencia) ?(?:de |da )?)?(?:inicial|inicio) ?[:|.]{0,3} ?" + _DIA + r"[ |.,;-]{0,5}(?:e )?(?:(?:data|dt\.?|vigencia) ?(?:de |da |do )?)?(?:final|fim|termino) ?[:|.]{0,3} ?" + _DIA)
+_COLUNAS = re.compile(r"dt\. ?assinatura ?\|? ?dt\. ?inicio ?\|? ?dt\. ?fim[^\d]{0,30}" + _DIA + r"[ |]{1,4}" + _DIA + r"[ |]{1,4}" + _DIA)
+_OUTRA = re.compile(r"\blei|decreto|portaria|instrucao|resolucao|normativa|conjunta|abertura|processo|\bata\b|vigencia|vigorara|diario oficial|publicad|feira|contar|contados|\bate\b|\bde$|orcamento|estimad|proposta|homologa|empenho|emitid|emissao|\bdia\b|termino|inicio|expira|ratificad|gerado|impresso|certid|nascimento|vencimento|encerra|\bfind|validade|\bdata [a-z]{4,}|apresentacao|pagina|hora")
 _ELETRONICA = re.compile(r"(?:assinad[oa]s? ?(?:por\b|digitalmente|eletronicamente|de forma digital|como|em\b|:)|assinatura (?:avancada|qualificada|simples|eletronica|digital)|hora da assinatura|digitally signed by)(?:(?!apresentacao|evento|vigencia|publicad)[^;]){0,260}?" + _DIA + r"(?=[ ,.-]{0,3}(?:as |a )?\d{1,2}[:h]\d\d)")
 _ELETRONICA2 = re.compile(r"\bdados: ?(\d{4})\.(\d\d)\.(\d\d) \d\d:\d\d")
 _UNID = {p: n for n, p in enumerate("zero um dois tres quatro cinco seis sete oito nove dez onze doze treze quatorze quinze dezesseis dezessete dezoito dezenove".split())} | {"uma": 1, "duas": 2, "catorze": 14, "cem": 100, "hum": 1}
@@ -216,10 +223,13 @@ def _confere_extenso(t: str, fim: int, n: float) -> bool | None:
     v = por_extenso(m[1]) if m else None
     return None if v is None else abs(v - n) < 0.005
 
+# do segundo signatário em diante: "Fulana (CPF 111.XXX.XXX-11) em 26/02/2026 14:52:59", "Fulano assinou em 13/07/2026 às 13:17"
+_ELETRONICA3 = re.compile(r"(?:\((?:cpf|cnpj) [^)]{8,20}\)|\bassinou) em " + _DIA + r"(?=[ ,.-]{0,3}(?:as |a )?\d{1,2}[:h]\d\d)")
+
 
 def _data_de(g: tuple) -> date | None:
     try:
-        return date(int(g[2]), int(g[1]), int(g[0])) if g[0] else date(int(g[5]), _MES.index(g[4]) + 1, int(g[3]))
+        return date(int(g[2]) + 2000 * (len(g[2]) == 2), int(g[1]), int(g[0])) if g[0] else date(int(g[5]), _MES.index(g[4]) + 1, int(g[3]))
     except (ValueError, TypeError):
         return None
 
@@ -389,7 +399,7 @@ def ficha(docs: list[Documento]) -> dict:
         p = m.start() if meio.endswith(m["meio"]) else m.end("meio") - len(meio) - 5
         antes, n = t[max(0, p - 60) : p], numero_(m)
         nota = 3 * bool(re.search(r"\b(?:total|global)", meio[:60]) or re.search(r"totaliz\w+ (?:um|o) $", antes)) + 2 * bool(re.search(r"contrat", meio) or re.search(r"contrat\w+,? (?:(?:tera|tem|sera|e|perfaz|importa)\b[^.;|]{0,12}|(?:o|a) ?)$", antes)) + bool(re.search(r"\b(?:e|sera|perfaz\w*|importa\w*|corresponde)\b", meio)) + 2 * bool(re.search(r"\banual\b", meio[:40]))
-        nota -= 3 * bool(re.search(r"unitari|mensal|\bitem\b|lote|multa|garantia|limite(?! maxim)|ate o valor|hora|inferior|superior|empenho|fianca|caucao|seguro|acrescim|credito|parcelas", meio + ("" if re.match(r" (?:total(?:iz\w+)?|global)\b", meio) else antes)) or re.search(r"garantia|fianca|caucao|\d ?%", t[max(0, p - 110) : p])) + 2 * bool(re.search(r"estimad|adesao|\bata\b|economia|investimento", meio[:80]))
+        nota -= 3 * bool(re.search(r"unitari|mensal|\bitem\b|lote|multa|garantia|limite(?! maxim)|ate o valor|hora|inferior|superior|empenho|fianca|caucao|seguro|acrescim|credito|parcelas|\bminimo", meio + ("" if re.match(r" (?:total(?:iz\w+)?|global)\b", meio) else antes)) or re.search(r"garantia|fianca|caucao|\d ?%", t[max(0, p - 110) : p])) + 2 * bool(re.search(r"estimad|adesao|\bata\b|economia|investimento", meio[:80]))
         # "o valor total será pago assim: 50% na assinatura, que corresponde a R$ 126.500,00" é parcela
         nota -= 6 * bool(re.search(r"\d ?% [^;]{0,90}\b(?:corresponde\w*|equivale\w*|ou seja|no valor)\b", meio))
         nota -= (m["q"] == "total" and meio == m["meio"].join((" total", ""))) + 3 * bool(re.match(r"[^;]{0,12}\blote \d", t[m.end() : m.end() + 24]))
@@ -464,14 +474,25 @@ def ficha(docs: list[Documento]) -> dict:
         carimbo = not campo and re.match(r"[ ,.-]{0,3}(?:as |a )?\d{1,2}[:h]\d\d", t[m.end() : m.end() + 14])
         if (d := _data_de(m.groups()[1:])) and 2015 <= d.year <= 2100 and not carimbo and not _OUTRA.search(frase):
             fecho = bool(re.search(r"igual teor|testemunha|assinad[oa]|assinam|assinatura|de acordo|\bforo\b|lavrad|contratante|contratad", t[max(0, m.start() - 320) : m.start()] + t[m.end() : m.end() + 160]))
-            if m["uf"] or fecho:
+            # sem as frases de costume, ainda é o fecho se logo depois vem quem assina
+            nomes = re.match(r"[ .]{0,3}(?:_{5}|[^;]{0,90}?\b(?:prefeit[oa]|secretari[oa]|municipio de|diretor|presidente|representante|cpf)\b)", t[m.end() : m.end() + 130]) and re.search(r"\bclausula", t[: m.start()])
+            if m["uf"] or fecho or nomes:
                 perto = any(0 <= (e - d).days <= 10 for e in embutidas)  # a assinatura digital do arquivo confirma
                 final = bool(re.search(r"igual teor|testemunha|lavrad|\bforo\b", t[max(0, m.start() - 320) : m.start()]))
                 datas.append((campo * 2 + bool(m["uf"]) + fecho + perto + final, m.start(), d))
+    campos = [(m.start(), d) for m in _CAMPO.finditer(t) if (d := _data_de(m.groups())) and 2015 <= d.year <= 2100]
+    # campos com datas diferentes: são extratos de vários contratos na página do diário
+    datas += [(1 + (len({d for _, d in campos}) == 1) + any(0 <= (e - d).days <= 10 for e in embutidas), p, d) for p, d in campos]
+    if m := _COLUNAS.search(t):
+        datas += [(3, m.start(), d)] if (d := _data_de(m.groups()[:6])) else []
+    # aditivo e apostilamento no mesmo arquivo, depois do contrato: a data do fecho deles não é a do contrato
+    segundo = next((m.start() for m in _ADITIVO.finditer(t) if len(re.findall(r"\bclausula", t[: m.start()])) >= 4 and any(p < m.start() and n >= 3 for n, p, _ in datas)), len(t))
+    # data lá na frente é erro de leitura, ou é o fim do contrato
+    datas = [(n - 3 * (p > segundo), p, d) for n, p, d in datas if d <= date.today() + timedelta(60)]
     escrita = max(datas) if datas else None
     firme = bool(escrita) and escrita[0] >= 2
     # assinatura eletrônica: o carimbo no texto e a que vem embutida no PDF. Vale a última, que é quando o contrato se forma
-    carimbos = {d: m.start() for m in _ELETRONICA.finditer(t) if (d := _data_de(m.groups()))}
+    carimbos = {d: m.start() for r in (_ELETRONICA, _ELETRONICA3) for m in r.finditer(t) if (d := _data_de(m.groups()))}
     carimbos |= {d: m.start() for m in _ELETRONICA2.finditer(t) if (d := _data_de((m[3], m[2], m[1], None, None, None)))}
     eletronicas = dict.fromkeys(embutidas) | carimbos
     # ano digitado errado no fecho: um ano depois da data escrita é que começa a vigência, ou é que todos assinaram
@@ -498,9 +519,9 @@ def ficha(docs: list[Documento]) -> dict:
     elif ultima:
         out["assinatura"], onde["assinatura"] = ultima, pagina(eletronicas[ultima]) if eletronicas[ultima] is not None else None
         avisos.append("a data da assinatura é a da última assinatura eletrônica do arquivo" + (f"; a primeira é de {min(eletronicas):%d/%m/%Y}" if len(eletronicas) > 1 else ""))
-    ass = out["assinatura"]
+    ass, contado = out["assinatura"], False  # contado: o prazo corre de outro ato, cuja data não está no contrato
     # a frase que diz "o prazo de vigência é de N" vale mais que outra com vigência e um número de dias
-    duras = [m for m in _DURA.finditer(t) if (m["u"] != "dias" or int(m["n"].replace(".", "") if m["n"][0].isdigit() else 30) >= 15) and not _NAO_DURA.search(m[0]) and not _JA_DISSE.search(m[0][: m.start("n") - m.start()]) and not re.search(r"apolice|seguro|fianca|(?:impediment\w*|impedid\w*|suspens\w*|inidone\w*)[^.;]*$", t[max(0, m.start() - 50) : m.start()]) and not re.search(r"prazo (?:de|da) execucao(?!.*(?:duracao|vigorara|vigencia))", m[0]) and not (m["u"] == "dias" and "execucao" in m[0] and "contrat" not in m[0])]
+    duras = [m for m in _DURA.finditer(t) if (m["u"] != "dias" or int(m["n"].replace(".", "") if m["n"][0].isdigit() else 30) >= 15) and not _NAO_DURA.search(m[0]) and not _JA_DISSE.search(m[0][: m.start("n") - m.start()]) and not re.search(r"apolice|seguro|fianca|encerre a $|(?:impediment\w*|impedid\w*|suspens\w*|inidone\w*)[^.;]*$", t[max(0, m.start() - 50) : m.start()]) and not re.search(r"prazo (?:de|da) execucao(?!.*(?:duracao|vigorara|vigencia))", m[0]) and not (m["u"] == "dias" and "execucao" in m[0] and "contrat" not in m[0])]
     certas = [m for m in duras if re.search(r"(?:\be|\bc|sera|tera\w*|vigorara|vigera|duracao|encerramento|extinguindo-se|:|contratual|contrato|contratacao|equivalente ao prazo de entrega|em vigor)(?: (?:vigencia|duracao|validade|(?:o |pelo )?(?:prazo|periodo)))?(?: de| por| em){0,2}(?: ate)? ?$", t[max(0, m.start() - 5) : m.start("n")])]
     depois = next((m for m in certas if _DEPOIS.match(t[m.end() : m.end() + 90])), None)
     duras, certas = ([m for m in x if not _DEPOIS.match(t[m.end() : m.end() + 90])] for x in (duras, certas))
@@ -516,17 +537,27 @@ def ficha(docs: list[Documento]) -> dict:
             continue
         # contrato de show e de evento vale poucos dias: só com todas as letras, "o prazo de vigência do contrato será de"
         menor = 2 if re.fullmatch(r"[ ,]*(?:a|ate)(?: o dia| dia)? ", m["entre"]) and re.search(r"\bvigencia d\w+ (?:presente |deste )?(?:termo de )?contrat", t[max(0, m.start() - 9) : m.start() + 80]) else 25
-        if a and b and menor <= (b - a).days <= 3700 and not re.search(r"\.\s+[a-z]", m["entre"]) and not re.search(r"\blei\b|decreto", t[max(m.start(), m.start("entre") - 60) : m.start("entre")]):
+        if a and b and menor <= (b - a).days <= 3700 and not re.search(r"\.\s+[a-z]|enquanto|vigencia ate", m["entre"]) and not re.search(r"\blei\b|decreto", t[max(m.start(), m.start("entre") - 60) : m.start("entre")]):
             # um intervalo que contraria o prazo escrito na cláusula de vigência é de outra coisa
             bate = any(abs((b - a).days - dias_de(c)) <= 5 for c in certas)
+            # a cláusula conta da assinatura e o intervalo está longe dela, no extrato do diário: é de outro contrato
+            if certas and ass and abs(m.start() - certas[0].start()) > 3000 and abs((a - ass).days) > 5 and re.match(r"[^;]{0,60}?\bassinatura\b", t[certas[0].end() : certas[0].end() + 90]):
+                continue
             if bate or not (certas or depois) or not m["prazo"] and certas and abs(m.start() - certas[0].start()) < 300:
-                faixas.append((not bate, bool(m["prazo"]), m.start(), a, b))
+                faixas.append((not bate, bool(m["prazo"]) and not re.search(r"vigencia|vigora", m[0]), m.start(), a, b))
+    if not faixas and not certas:
+        for m, g in [(m, m.groups()) for m in _INI_FIM.finditer(t)] + [(m, m.groups()[6:]) for m in _COLUNAS.finditer(t)]:
+            a, b = _data_de(g[:6]), _data_de(g[6:])
+            if a and b and 2 <= (b - a).days <= 3700:
+                faixas.append((True, True, m.start(), a, b))
     if faixas:
-        *_, p, a, b = min(faixas)
+        # o diário oficial que vem junto traz a vigência de outros contratos: vale a que começa perto da assinatura
+        *_, p, a, b = min(faixas, key=lambda f: (f[0], 0 if not (ass and escrita and escrita[0] >= 3) or -2 <= (f[3] - ass).days <= 35 else 1 if -5 <= (f[3] - ass).days < 0 else 2, *f[1:]))
         poe("inicio", a, p)
         poe("fim", b, p)
     if not out["fim"]:
-        ate = next(((m, d) for m in _ATE.finditer(t) if (d := _data_de(m.groups()[:6]) or _data_de(m.groups()[6:])) and (not ass or 1 <= (d - ass).days <= 3700)), None)
+        # "prazo de execução até 29/01/2027, enquanto a vigência até 10/03/2027": vale a segunda
+        ate = next(((m, d) for m in sorted(_ATE.finditer(t), key=lambda m: bool(re.search(r"prazo de execucao", m[0]))) if not re.search(r"\bapolice|\bpremio\b|\bsusep\b|seguradora", t[max(0, m.start() - 160) : m.end() + 120]) and (d := _data_de(m.groups()[:6]) or _data_de(m.groups()[6:])) and (not ass or 1 <= (d - ass).days <= 3700)), None)
         duras = certas or [m for m in duras if m["u"] != "dias" or dias_de(m) >= 30]
         duras = duras or [m for m in _DURA2.finditer(t) if m["u"] != "dias" or int(m["n"]) >= 15][:1]
         if depois and not certas:
@@ -545,18 +576,21 @@ def ficha(docs: list[Documento]) -> dict:
             tempo = f"{n} { {'mes': 'mês', 'eses': 'meses'}.get(m['u'], m['u'])} de vigência"
             out["meses" if mes else "dias"] = n_
             # "12 meses, contados de 27 de junho de 2025"
-            d = re.match(r"(?:(?!\blei\b|decreto|\bart|\. )[^;]){0,60}?(?:d[eo]|desde|em)(?: o)?(?: dia)? " + _DIA, t[m.end() : m.end() + 110]) or _INICIA.search(t[m.start() : m.start("n")])
+            d = re.match(r"(?:(?!\blei\b|decreto|\bart|\. |\bate\b|" + _FINDA + r")[^;]){0,60}?(?:d[eo]|desde|em)(?: o)?(?: dia)? " + _DIA, t[m.end() : m.end() + 110]) or _INICIA.search(t[m.start() : m.start("n")])
             # "contados da ordem de serviço" ou "da publicação": a assinatura não serve de início
             de = _CONTA.match(t[m.end() : m.end() + 200])
             antes = re.search(r"publicacao|ordem de (?:inicio|servicos?)|autorizacao de fornecimento", t[m.start() : m.start("n")])  # "contado da publicação, com encerramento em 7 meses"
             de = antes[0] if antes else de["o"] if de and not re.search(r"\. (?!\d)", de[0]) else "assinatura"
-            if not d and de != "assinatura":
+            if not d and de != "assinatura" and ate and re.match(r"vigencia|vigora|vigera", ate[0][0]):  # outra cláusula de vigência traz a data
+                poe("fim", ate[1], ate[0].start())
+            elif not d and de != "assinatura":
+                contado = True
                 qual = {"divulgacao": "publicação", "portal nacional": "publicação"}.get(de) or re.sub(r"^publica\w+", "publicação", de).replace("inicio", "início").replace("servico", "serviço").replace("execucao", "execução").replace("publicacao", "publicação").replace("autorizacao", "autorização")
                 avisos.append(f"o contrato diz {tempo}, contados da {qual}: preencha a data de início que calculamos o fim")
             elif a := (d and _data_de(d.groups())) or ass:
                 poe("inicio", a, m.start())
                 # "11 meses, encerrando-se em 11 de dezembro de 2026": vale a data escrita
-                e = re.match(r"[^;]{0,120}?\b(?:encerra\w*(?:-se)?|termin\w*)[^.;\d]{0,20}? em " + _DIA, t[m.end() : m.end() + 200])
+                e = re.match(r"[^;]{0,120}?\b" + _FINDA + r"(?:[^.;\d]{0,20}? (?:em|dia|para)| ate(?: o dia)?|:)? " + _DIA, t[m.end() : m.end() + 200])
                 e = _data_de(e.groups()) if e else None
                 poe("fim", e if e and e > a else mais_meses(a, n_) if mes else a + timedelta(n_), m.start())
                 if not d:
@@ -573,6 +607,11 @@ def ficha(docs: list[Documento]) -> dict:
                     poe("inicio", ass, p)
             if motivo:
                 avisos.append(motivo)
+    # o prazo começa na assinatura, a não ser que o contrato diga outra coisa
+    if not out["inicio"] and ass and not contado:
+        out["inicio"], onde["inicio"] = ass, onde.get("assinatura")
+        if not any("início é a data da assinatura" in a for a in avisos):
+            avisos.append("o contrato não diz quando a vigência começa: usamos a data da assinatura, confira")
     # só o preço do mês está escrito: o total é ele vezes o prazo
     meses = out["meses"] or (out["dias"] or 1) / 30
     if not out["valor"] and meses >= 2 and meses == int(meses):

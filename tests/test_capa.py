@@ -22,6 +22,13 @@ def ler(*textos, tipo="edital"):
     (["Data de | Abertura: 18/08/2026 | às 8:30, sítio | www.gov.br/compras"], "2026-08-18"),
     (["Abertura: 13/11/2026 00:01 → Encerramento: 30/11/2026 09:00"], "2026-11-30"),
     (["Recebimento das propostas até as 09h do dia 17/09/2026.", "Fica estabelecida nova data de abertura: 30/09/2026 horário: 08h30min"], "2026-09-30"),
+    # o edital republicado vem no mesmo pacote que o antigo: vale a data mais nova
+    (["Data da sessão: 20 de março de 2026, horário: 09:00h", "Data da sessão: 25 de março de 2026, horário: 09:00h"], "2026-03-25"),
+    # cartão do CNPJ da empresa que fez o projeto
+    (["Data e horário sessão pública | data: 14/11/2026 horário: 09:00h", "Cadastro nacional da pessoa jurídica. Data de abertura 10/10/1978", "Cadastro nacional da pessoa jurídica. Data de abertura 02/09/1996"], "2026-11-14"),
+    (["Período do credenciamento: de 23/06/2026 até 22/12/2026 no site"], "2026-12-22"),
+    (["As inscrições acontecerão no período de 12 de julho de 2026 a 02 de agosto de 2026, nos dias úteis"], "2026-08-02"),
+    (["Recebimento das propostas: 15:00 horas do dia 20/05/2026 até as 15:00 horas do dia 30/05/2026."], "2026-05-30"),
 ])  # fmt: skip
 def test_sessao(textos, dia):
     assert ler(*textos)["sessao"] == dia
@@ -43,6 +50,8 @@ def test_data_que_nao_e_da_sessao(texto):
     (["VALOR | TOTAL: | R$ 220.832,00"], 220832.0),
     # o preço do primeiro item não é o total, mesmo logo depois do cabeçalho
     (["ITEM | UN | QTD | DESCRIÇÃO | VALOR UNITÁRIO | VALOR TOTAL ESTIMADO (R$) 1 | CX | 650 | ÁCIDO 100 MG | R$ 40,00 | R$ 26.000,00", "O custo estimado total da contratação é de R$ 1.470.475,00."], 1470475.0),
+    (["21.1 A estimativa de custo com a aquisição do presente objeto é de R$ 7.585.279,11 (sete milhões)."], 7585279.11),
+    (["Contratação de serviços de pedreiro | hora | 25.000 | R$ 33,51 VALOR | TOTAL: R$ | 837.750,00"], 837750.0),
     # a soma das linhas confirma o total, com qualquer rótulo
     (["1 | caneta | 10 | 25,50 | 255,00 2 | papel | 20 | 30,00 | 600,00 3 | mesa | 2 | 450,00 | 900,00", "Totalizador do tipo referência | 1.755,00"], 1755.0),
 ])  # fmt: skip

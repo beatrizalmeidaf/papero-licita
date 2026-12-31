@@ -37,6 +37,7 @@ from papero_licita.relatorio import fatos_principais
 
 TETO, TEMPO, LIVRE = 25_000_000, 150, 50e9  # bytes por contratação, segundos por leitura, espaço livre mínimo no disco
 MESES = "janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro".split()
+CENTAVOS = "diferença de arredondamento (até 0,1%)"
 SOMA = "a soma dos itens dá o nosso"
 CPF = re.compile(r"\d{3}\.?\d{3}\.?\d{3}-\d\d")
 
@@ -126,6 +127,9 @@ def ler_edital(meta: dict, docs, t: str) -> dict:
     # quem difere é o cadastro: as linhas da tabela de itens do edital, somadas, dão o que lemos
     if c["valor estimado"]["r"].startswith("diferente") and any(abs(soma_dos_itens(" ".join(" ".join(dobrar(y.texto).split()) for y in d_.clausulas))[0] - v) < 0.02 for d_ in docs):
         c["valor estimado"]["r"] = SOMA
+    # o portal soma os itens já arredondados e o edital traz o total sem arredondar: a conta sai centavos ou poucos reais diferente
+    elif c["valor estimado"]["r"].startswith("diferente") and abs(v - d["valorTotalEstimado"]) <= 0.001 * v:
+        c["valor estimado"]["r"] = CENTAVOS
     return {"campos": c, "avisos": [], "modalidade": d.get("modalidadeNome")}
 
 
@@ -208,7 +212,7 @@ def placar(pasta: Path) -> None:
                 t[k][c["r"]] += 1
         for k, c in t.items():
             n = sum(c.values()) - c["pncp vazio"]
-            print(f"{k:16} {c['certo']:4}/{n:<4} {c['certo'] / max(n, 1):4.0%}  | erro provável nosso: vazio {c['vazio, está no arquivo']}, outro valor {c['diferente, está no arquivo']} | PNCP não está no arquivo: vazio {c['vazio, não está no arquivo']}, outro valor {c['diferente, não está no arquivo']}" + (f" | {SOMA}: {c[SOMA]}" if c[SOMA] else ""))
+            print(f"{k:16} {c['certo']:4}/{n:<4} {c['certo'] / max(n, 1):4.0%}  | erro provável nosso: vazio {c['vazio, está no arquivo']}, outro valor {c['diferente, está no arquivo']} | PNCP não está no arquivo: vazio {c['vazio, não está no arquivo']}, outro valor {c['diferente, não está no arquivo']}" + (f" | {SOMA}: {c[SOMA]}" if c[SOMA] else "") + (f" | {CENTAVOS}: {c[CENTAVOS]}" if c[CENTAVOS] else ""))
     s = sorted(r["s_ler"] for r in rs if "s_ler" in r)
     if s:
         print(f"\nleitura: metade em até {s[len(s) // 2]} s, 95% em até {s[int(len(s) * 0.95)]} s")

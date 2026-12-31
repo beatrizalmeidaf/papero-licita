@@ -8,6 +8,7 @@ import re
 from bisect import bisect_right
 from collections import defaultdict
 
+from .contrato_lido import _desdobra
 from .fatos import _DATA, Fato, _depois_da_publicacao, _norma
 from .modelo import Documento, dobrar
 
@@ -16,7 +17,7 @@ _D = re.compile(_DATA)
 _V = re.compile(r"(?<![\d.,])(?:r\$ ?:? ?\|? ?)?(\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,3}(?:\.\d{3})*,\d{2}|\d{4,},\d{2})(?![\d%]| ?%)")
 # o rótulo que fica logo antes da data, do mais certo para o mais fraco
 SESSAO = [
-    (6, r"(data|dia)( e (hora|horario))?( da| de| para)?( a)? (realizacao da |abertura da |inicio da )?(sessao|disputa|licitacao|certame|abertura)|sessao publica|(abertura|inicio|realizacao) d[aeo]s? (\w+ d[aeo] )?(sessao|disputa|licitacao|certame|pregao|concorrencia|lances|propostas)|abertura e (julgamento|disputa)|sessao (de|para) (abertura|disputa|lances)|inicio (do )?pregao|nova data|periodo (oficial )?da disputa|data de abertura|\babertura ?:? ?$|\babertura as \d|(data|dia) ?/ ?hor\w+|\bfica (re)?designada[^.;]{0,30}|\bencerramento ?: ?$"),
+    (6, r"(data|dia)( e (hora|horario))?( da| de| para)?( a)? (realizacao da |abertura da |inicio da )?(sessao|disputa|licitacao|certame|abertura)|sessao publica|(abertura|inicio|realizacao) d[aeo]s? (\w+ d[aeo] )?(sessao|disputa|licitacao|certame|pregao|concorrencia|lances|propostas)|abertura e (julgamento|disputa)|sessao (de|para) (abertura|disputa|lances)|inicio (do )?pregao|nova data|periodo (oficial )?da disputa|data de abertura|abertura ?/ ?(analise|julgamento) das propostas|\babertura ?:? ?$|\babertura as \d|(data|dia) ?/ ?hor\w+|\bfica (re)?designada[^.;]{0,30}|\bencerramento ?: ?$"),
     (5, r"(fim|final|termino|encerramento|limite|ate|prazo)[^.;]{0,45}(propostas?|acolhimento|cadastr\w+|credenciamento|envelopes)|(propostas?|envelopes|acolhimento|requerimentos?|inscric\w+)[^;]{0,60}\bate\b|(recebimento|entrega|envio|acolhimento) d[aeo]s? (propostas?|envelopes)"),
     (3, r"\bdata ?:|\bas \d{1,2} ?(h|:)[^.;]{0,25}(do dia|de)|\bdo dia\b|\bno dia\b|periodo[^.;]{0,30}(disputa|lances|propostas)"),
 ]  # fmt: skip
@@ -25,19 +26,22 @@ SESSAO = [(n, re.compile(p)) for n, p in SESSAO]
 NAO_SESSAO = re.compile(r"impugna|esclarec|publicad|publicacao|\blei\b|decreto|portaria|instrucao|resolucao|acordao|nascimento|vigencia|validade|assinatura|assinado|emissao|orcamento|\bdoe\b|diario oficial|retirad|disponivel (a partir|em)|credito|empenho|visita|vistoria|\bantes d[ao]|anterior|alterad|pesquisa|base sinapi|elaborad|referencia:|recurso")
 DISPUTA = re.compile(r"periodo (?:oficial )?da disputa ?:? ?das ?:?\d{1,2}[^.;]{0,20} de $")
 # o que vem depois da data diz que ela é de outra coisa, ou que é só o começo do período
-DEPOIS_SESSAO = re.compile(r"^(?: ?:| -|,)? ?(?:limite|prazo|data)[^.;:]{0,20}(?:esclarec|impugna)|^[ \d:hs]{0,9}(?:→|->|ate|a) ?(?:encerramento|\d\d/\d\d)")
+DEPOIS_SESSAO = re.compile(r"^(?: ?:| -|,)? ?(?:limite|prazo|data)[^.;:]{0,20}(?:esclarec|impugna)|^[ \d:hs]{0,9}(?:→|->|ate|a) ?(?:as \d{1,2}[:h\d]{0,4} ?(?:horas |h |hs )?(?:do dia |de )|o dia |dia )?(?:encerramento|\d\d/\d\d|\d{1,2} de [a-z]{4})")
+# "as inscrições acontecerão no período de 12/07/2024 a 02/08/2024": vale o fim do período
+ATE_O_FIM = re.compile(r"^[ \d:hs]{0,9}(?:a|ate)(?: o)?(?: dia)? $")
+INSCREVE = re.compile(r"\b(?:inscric\w+|credenciamento|recebimento|propostas?|requerimentos?|documentacao|envelopes)\b")
 MUDOU = re.compile(r"nova data|leia-se|\b(?:fica|foi) (?:re)?designada|remarcad|passa a ser")
 COMECO = re.compile(r"\b(inicio|a partir|abertura)[^.;]{0,30}(recebimento|acolhimento|cadastr\w+|envio|encaminhamento|lancamento)[^.;]{0,25}$|\ba partir d\w+[^.;]{0,30}$|\binicio (do )?(acolhimento|recebimento)|\bde\W*$|\b(?:propostas?|documentos|envelopes|habilitacao|lances|periodo|cadastr\w+)\b[^;]{0,60}\b(?:inicio|inicial)\W{0,3}$|\bdas \d{1,2}[^.;]{0,20}(?:do|de) (?:dia )?$|\brecebimento[^.;]{0,20}inicio[^.;]{0,20}$")
 FIXO = r"(estimad\w+|maxim\w+|total|global|orcad\w+|referencia\w*|previst\w+)"
 VALOR = [
     (6, rf"(valor|custo|preco|orcamento|despesa|estimativa|montante)(es)?( \w+)? {FIXO}[^;]{{0,70}}(contratacao|licitacao|certame|aquisicao|objeto|obra|servicos?|credenciamento|presente)"),
-    (6, r"(valor|custo|estimativa|despesa|orcamento)[^.;]{0,25}(da|desta|do|deste|para a) (presente |futura )?(contratacao|licitacao|certame|aquisicao|credenciamento|obra)"),
-    (5, r"(valor|custo|total|montante|preco|orcamento)s? (total |global |geral |maximo |estimado |anual ){1,3}(estimad|maxim|da|do|e de|:)|total estimado|estimado (total|global)|valor (total|global|maximo|estimado)\b"),
+    (6, r"(valor|custo|estimativa|despesa|orcamento)[^.;]{0,25}(da|desta|do|deste|para a|com a) (presente |futura )?(contratacao|licitacao|certame|aquisicao|credenciamento|obra)"),
+    (5, r"(valor|custo|total|montante|preco|orcamento)s? (total ?|global ?|geral ?|maximo ?|estimado ?|anual ?){1,3}(estimad|maxim|da|do|e de|:)|total estimado|estimado (total|global)|valor (total|global|maximo|estimado)\b"),
     (5, r"\btotal geral\b"),
     (3, r"(perfaz\w*|totaliz\w+|importa\w*|corresponde\w*|estimad\w+) (em|de|o|a|n)|valor global"),
 ]  # fmt: skip
 VALOR = [(n, re.compile(p)) for n, p in VALOR]
-NAO_VALOR = re.compile(r"multa|penalidade|patrimonio|capital social|unitari|\bitem\b|\bitens\b|\blotes?\b|\bgrupo\b|cota\b|mensal|por mes|garantia d|seguro|atestad|receita|volume medio|limite de|dispensa de licitacao|inferior|superior|art\.|\blei\b|homologad|adjudicad|taxa|diaria|minim|parcela|exercicio|salari|pesquisa|cotacao|fornecedor|empresa |readequada|proposta apresentada|arremat|familia|outorga|preliminar|tabela \d|projeto basico de ")
+NAO_VALOR = re.compile(r"multa|penalidade|patrimonio|capital social|unitari|\bitem\b|\bitens\b|\blotes?\b|\bgrupo\b|cota\b|mensal|por mes|garantia d|seguro|atestad|receita|volume medio|limite de|dispensa de licitacao|inferior|superior|art\.|\blei\b|homologad|adjudicad|taxa|diaria|minim|parcela|exercicio|salari|pesquisa|cotacao|fornecedor|empresa |readequada|proposta apresentada|arremat|familia|outorga|preliminar|tabela \d|projeto basico de |\(?final\)?:|valor final")
 # a frase inteira: "o custo estimado total da contratação, que é o máximo aceitável, é de R$ ..."
 AFIRMA = re.compile(r"\b(?:valor|custo)\b[^.;]{0,50}\b(?:contratacao|licitacao|certame|registro|aquisicao)\b[^.;]{0,60}\be (?:de|o de) (?:r\$ ?)?$")
 AFIRMA_DITO = re.compile(AFIRMA.pattern[:-1] + r"[\d.]")
@@ -48,7 +52,7 @@ DE_PARTE = re.compile(r"garantia d[ae] (?:proposta|execucao|contrat)[^.;]*$|\d ?
 DEPOIS_NAO = re.compile(r"^[^.;]{0,25}?\b(mensa|por mes|ao mes|unitari|por (item|lote|unidade|hora|km)|/ ?(mes|un|kg|h|km))")
 
 
-MINIMO, DITO = 6, 9
+MINIMO, DITO, SOMADO = 6, 9, 8
 
 
 _DH = r"\d\d/\d\d/\d{4}(?: \d\d:\d\d)?"
@@ -75,7 +79,7 @@ def _corrido(d: Documento) -> tuple[str, list[int]]:
     t, onde = [], []
     p = 0
     for c in d.clausulas:
-        x = " ".join(dobrar(c.texto).split())
+        x = _desdobra(" ".join(dobrar(c.texto).split()))
         onde.append(p)
         t.append(x)
         p += len(x) + 1
@@ -107,8 +111,9 @@ def procurar(docs: list[Documento], quais: set[str], ditos: dict | None = None) 
     """O melhor candidato de cada fato pedido, com a cláusula de onde saiu. `ditos` (valor -> lista) são os totais que
     `fatos.extrair` já achou na frase de costume: concorrem com os daqui, menos o que é preço de um item da tabela."""
     notas: dict[str, dict] = defaultdict(lambda: defaultdict(list))
+    so_minuta = not any(d.tipo in LER for d in docs)  # o edital todo saiu classificado como minuta do contrato
     for d in docs:
-        if d.igual_a or d.erro or d.tipo not in LER or _depois_da_publicacao(d):
+        if d.igual_a or d.erro or d.tipo not in LER and not so_minuta or _depois_da_publicacao(d):
             continue
         t, onde = _corrido(d)
         peso = 2 * (d.tipo == "edital") - (d.tipo in ("etp", "outro"))
@@ -128,6 +133,8 @@ def procurar(docs: list[Documento], quais: set[str], ditos: dict | None = None) 
                 n, dist, ini = _pontos(antes, SESSAO, 150)
                 # "Recebimento de propostas: início: 03/11 às 18h término: 09/11": o rótulo ficou antes da primeira data
                 if o and n < 5 and re.search(r"\b(termino|fim|final|encerramento|ate)\b[^.;\d]{0,25}$", antes) and re.search(r"propostas?\b|requerimentos?\b|inscric\w+", tudo) and not NAO_SESSAO.search(tudo[-110:]):
+                    n = 5
+                if o and n < 5 and ATE_O_FIM.match(antes) and INSCREVE.search(tudo) and not NAO_SESSAO.search(tudo[: o[-1].start()][-90:]):
                     n = 5
                 # com rótulo certo, o que veio antes dele ("orçamento sigiloso", "publicado em") é de outro campo
                 perto = antes[max(ini - 14, len(antes) - 75, 0) :] if n >= 5 else antes[-75:]
@@ -153,7 +160,7 @@ def procurar(docs: list[Documento], quais: set[str], ditos: dict | None = None) 
                 v = round(float(m[1].replace(".", "").replace(",", ".")), 2)
                 # o número é a soma exata da tabela de itens: é o total, com qualquer rótulo
                 if linhas > 1 and abs(v - soma) < 0.02:
-                    notas["valor_total"][v].append((10 + peso, d, onde, m.start(), m[0]))
+                    notas["valor_total"][v].append((SOMADO + peso, d, onde, m.start(), m[0]))
                     continue
                 if n < 3 or NAO_VALOR.search(perto) or DEPOIS_NAO.match(t[m.end() : m.end() + 60].split(")")[-1] if "(" in t[m.end() : m.end() + 4] else t[m.end() : m.end() + 60]):
                     continue

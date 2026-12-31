@@ -153,12 +153,31 @@ def test_pdf_cortado_diz_o_que_fazer(tmp_path):
     ("A vigência será de 12 (doze) meses, observado o art. 105 da Lei nº 14.133, de 1º de abril de 2021.", "2026-06-17", "2027-06-17"),
     ("O início dos serviços será em até 05 (cinco) dias após a assinatura. O prazo de vigência do contrato será de 6 (seis) meses.", "2026-06-17", "2026-12-17"),
     ("O prazo de vigência é de 6 (seis) meses, contados da assinatura. Validade da certidão: de 25/11/2025 a 27/08/2026. Prazo de 25/11/2025 a 27/08/2026.", "2026-06-17", "2026-12-17"),
+    ("O prazo de vigência do contrato será de 60 (sessenta) dias, findando em 16 de agosto de 2026.", "2026-06-17", "2026-08-16"),
+    ("O contrato tem vigência a partir da data de sua assinatura e finda-se em 31/12/2026.", "2026-06-17", "2026-12-31"),
+    ("O contrato se inicia na data de sua assinatura; a vigência expira-se em 30/12/2026.", "2026-06-17", "2026-12-30"),
+    ("A vigência deste contrato é até o dia 31/12/26.", "2026-06-17", "2026-12-31"),
+    ("Data inicial: 20/06/2026 | Data final: 31/12/2026 | Publicação: 22/06/2026.", "2026-06-20", "2026-12-31"),
+    ("O contrato vale até a entrega de todos os materiais.", "2026-06-17", None),
+    ("O prazo de vigência da contratação é de 12 (doze) meses contados da emissão da ordem de serviço.", None, None),
     ("O prazo de vigência é de 12 (doze) meses, contados da publicação no Portal Nacional de Contratações Públicas.", None, None),
-    ("O prazo de vigência da contratação é de 90 (noventa) dias a mais do prazo previsto para a execução.", None, None),
+    ("O prazo de vigência da contratação é de 90 (noventa) dias a mais do prazo previsto para a execução.", "2026-06-17", None),
 ])  # fmt: skip
 def test_formas_de_dizer_a_vigencia(vigencia, inicio, fim):
     f = ficha(doc(CABECA, vigencia, "Lavrado em duas vias de igual teor. Pedra Clara - GO, 17 de junho de 2026."))
     assert (f["inicio"], f["fim"]) == (inicio, fim)
+
+
+def test_diario_oficial_junto_do_contrato_nao_troca_as_datas():
+    """O arquivo costuma trazer a página do diário, com extratos de outros contratos."""
+    f = ficha(doc(CABECA, "O objeto será entregue conforme o pedido.", "Lavrado em duas vias de igual teor. Pedra Clara - GO, 17 de junho de 2026.",
+                  "Extrato de contrato. Vigência: 02/03/2026 a 31/12/2026.", "Extrato de contrato. Vigência: 17/06/2026 a 17/06/2027."))  # fmt: skip
+    assert (f["inicio"], f["fim"]) == ("2026-06-17", "2027-06-17")
+
+
+def test_data_da_assinatura_em_campo():
+    f = ficha(doc(CABECA, "Vigência: 12 (doze) meses. Data da assinatura: 03 de julho de 2026."))
+    assert f["assinatura"] == "2026-07-03"
 
 
 def test_prazo_sem_inicio_volta_para_a_tela_calcular():
