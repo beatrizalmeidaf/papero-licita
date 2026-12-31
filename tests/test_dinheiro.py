@@ -25,7 +25,7 @@ def nota(**k):
 # --- pagamentos
 def test_atraso_e_os_dois_meses_da_lei():
     s = pagamentos.situacao(nota(), date(2026, 12, 1))
-    assert (s["estado"], s["atraso"], s["aberto"], s["passou"]) == ("atrasada", 31, 1000.0, False)  # dois meses se completam hoje: ainda não passou
+    assert (s["estado"], s["atraso"], s["aberto"], s["passou"]) == ("atrasada", 28, 1000.0, False)  # o sábado e o feriado de finados levam o vencimento a 3 de novembro; dois meses se completam hoje: ainda não passou
     assert pagamentos.situacao(nota(), date(2026, 12, 2))["passou"]
     assert pagamentos.situacao(nota(), date(2026, 10, 31))["estado"] == "a_vencer"
     assert pagamentos.situacao(nota(emissao="2026-01-01", vencimento="2026-12-28"), HOJE)["passou"] is False  # ainda não venceu
@@ -35,7 +35,7 @@ def test_nota_paga_em_parte_continua_devida():
     s = pagamentos.situacao(nota(pago_em="2026-11-10", valor_pago=400), HOJE)
     assert s["estado"] == "atrasada" and s["aberto"] == 600.0
     s = pagamentos.situacao(nota(pago_em="2026-11-10", valor_pago=1000), HOJE)
-    assert s["estado"] == "paga_tarde" and s["atraso"] == 10 and not s["passou"]
+    assert s["estado"] == "paga_tarde" and s["atraso"] == 7 and not s["passou"]
     assert pagamentos.situacao(nota(pago_em="2026-10-20", valor_pago=1000), HOJE)["estado"] == "paga"
 
 
@@ -254,3 +254,12 @@ def test_copia_de_seguranca_volta_inteira(painel, tmp_path):  # noqa: F811
     for n in range(1, 20):
         copia.do_dia(cfg, HOJE + timedelta(n))
     assert len(list(a.parent.glob("papero-*.tar.gz"))) == 14 and not a.exists()
+
+
+def test_vencimento_em_dia_sem_expediente_passa_para_o_util():
+    # 12/12/2026 é sábado: pago na segunda não é atraso, e na terça é um dia só
+    n = nota(emissao="2026-11-12", vencimento="2026-12-12")
+    assert pagamentos.situacao(n, date(2026, 12, 14))["atraso"] == 0
+    assert pagamentos.situacao({**n, "pago_em": "2026-12-14", "valor_pago": n["valor"]}, HOJE)["estado"] == "paga"
+    x = pagamentos.cobrar([n], date(2026, 12, 15), None, 1, 2)["abertas"][0]
+    assert (x["atraso"], x["dias"], x["vence_util"]) == (1, 1, "2026-12-14")

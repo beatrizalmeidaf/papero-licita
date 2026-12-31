@@ -32,7 +32,7 @@ def test_dependencia_fecha_em_cem():
 
 def test_atraso_nas_faixas_certas():
     n = lambda v, venc, **k: {"numero": "1", "valor": v, "emissao": "2026-06-01", "vencimento": venc, "pago_em": None, "valor_pago": None, **k}
-    r = I.atrasos([n(10.0, "2026-12-29"), n(20.0, "2026-12-28"), n(30.0, "2026-11-29"), n(40.0, "2026-11-28"), n(50.0, "2026-09-30"), n(60.0, "2026-09-29"), n(99.0, "2026-09-01", pago_em="2026-09-01", valor_pago=99.0)], HOJE)
+    r = I.atrasos([n(10.0, "2026-12-29"), n(20.0, "2026-12-28"), n(30.0, "2026-11-29"), n(40.0, "2026-11-27"), n(50.0, "2026-09-30"), n(60.0, "2026-09-29"), n(99.0, "2026-09-01", pago_em="2026-09-01", valor_pago=99.0)], HOJE)
     assert [(x["faixa"], x["n"], x["valor"]) for x in r] == [("a_vencer", 1, 10.0), ("30", 2, 50.0), ("60", 1, 40.0), ("90", 1, 50.0), ("mais", 1, 60.0)]
 
 

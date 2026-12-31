@@ -182,6 +182,8 @@ def motivos(x: dict | None, sessao: date) -> list[tuple[str, str, list, str]]:
         out.append(("resolver", f"Falta número do balanço para a conta de {', '.join(c['nome'].lower() for c in vazio[:3])}", [c["fonte"] for c in vazio[:1]], "balanco"))
     if (ano := x.get("exercicio")) and ano < sessao.year - (1 if sessao.month >= 6 else 2):
         out.append(("resolver", f"O balanço cadastrado é de {ano}: na data da disputa já deve valer o de {sessao.year - (1 if sessao.month >= 6 else 2)}", [], "balanco"))
+    elif ano and sessao.month == 5 and ano < sessao.year - 1:
+        out.append(("atento", f"O balanço cadastrado é de {ano}. Desde 1º de maio, a empresa que não entrega a ECD já pode ter de apresentar o de {sessao.year - 1}: confira no edital e com o contador", [], "balanco"))
     return out
 
 

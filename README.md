@@ -24,7 +24,7 @@
     <img src="docs/video/painel.gif" alt="Demonstração: o CNPJ digitado, os contratos que fizeram um ano, a conta do reajuste e o ofício, os indicadores da empresa, as licitações abertas do ramo, dois valores diferentes no mesmo edital, a soma dos atestados, o que falta antes da disputa, o acerto medido, o que ele faz de diferente e o e-mail de contato" width="880">
   </a>
   <br>
-  <sub>Empresa fictícia, com 18 contratos reais de fornecedores diferentes. <a href="docs/video/video.mp4">Assistir ao vídeo</a> (1 min 22 s, com música).</sub>
+  <sub>Empresa fictícia, com 18 contratos reais de fornecedores diferentes. <a href="docs/video/video.mp4">Assistir ao vídeo</a>.</sub>
 </p>
 
 ## O que muda para a sua empresa

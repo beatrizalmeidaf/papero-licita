@@ -365,7 +365,7 @@ def telas(saida: Path, exemplos: list[dict], contratos: list[str], orgaos: list[
         raise SystemExit("sobrou endereço do GitHub na demonstração")  # fmt: skip
     # aberta pelo painel, a licitação usa a data inventada dele
     js = trocar(js, "itens=[];document.title=A.nome", "itens=[],DP=EU.usuario&&A.id.startsWith('exemplo')&&A.sessao;if(DP){F.sessao=null;c.encerramento=DP}document.title=A.nome")
-    site = trocar(site, "    el('section',{class:'bloco escuro',id:'numeros'}", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,width:1920,height:1080,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração em vídeo, com música e sem narração'}),el('figcaption',{class:'fraco peq'},'Um minuto e quinze, com música.')),
+    site = trocar(site, "    el('section',{class:'bloco escuro',id:'numeros'}", """    el('figure',{class:'filme'},el('video',{controls:true,preload:'none',playsinline:true,width:1920,height:1080,poster:BASE+'/video.webp',src:BASE+'/video.mp4','aria-label':'Demonstração em vídeo, com música e sem narração'}),el('figcaption',{class:'fraco peq'},'Vídeo de demonstração')),
     el('section',{class:'bloco escuro',id:'numeros'}""")
     site = trocar(site, "    bloco('seguranca',", "    doRamo(),vitrinePainel(),\n    bloco('seguranca',")
     site = trocar(site, "análises grátis, sem cartão.", "análises grátis, sem cadastro. O arquivo não sai do seu computador.")

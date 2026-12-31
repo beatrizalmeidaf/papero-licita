@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from .gestao import dia
-from .reajuste import mais_meses
+from .reajuste import mais_meses, sem_expediente
 
 MESES_LEI = 2  # art. 137, § 2º, IV: atraso superior a 2 meses, contado da emissão da nota
 PRAZO = 30  # dias, quando o contrato não foi lido ou não diz
@@ -28,15 +28,24 @@ def prazo_do_contrato(texto: str | None) -> int | None:
     return int(m[1]) if m and 0 < int(m[1]) <= 180 else None
 
 
+def dia_util(d: date) -> date:
+    """Vencimento em fim de semana ou feriado passa para o primeiro dia útil seguinte (Lei 14.133, art. 183, § 2º): cobrar
+    correção do sábado até a segunda daria ao órgão um motivo para devolver o pedido."""
+    while sem_expediente(d):
+        d += timedelta(days=1)
+    return d
+
+
 def situacao(n: dict, hoje: date) -> dict:
     """Quanto falta receber, há quantos dias venceu e se já passou dos dois meses da lei."""
     aberto = max(Decimal(0), dinheiro(n["valor"]) - (dinheiro(n.get("valor_pago")) if n.get("pago_em") else 0))
     vence, emissao, pago = dia(n["vencimento"]), dia(n["emissao"]), dia(n.get("pago_em"))
     fim = hoje if aberto else pago or hoje
-    atraso = max(0, (fim - vence).days)
+    util = dia_util(vence)
+    atraso = max(0, (fim - util).days)
     estado = "atrasada" if aberto and atraso else "a_vencer" if aberto else "paga_tarde" if atraso else "paga"
     limite = mais_meses(emissao, MESES_LEI)
-    return {"aberto": float(aberto), "atraso": atraso, "estado": estado, "dois_meses": limite.isoformat(), "passou": bool(aberto) and vence < hoje and limite < hoje}
+    return {"aberto": float(aberto), "atraso": atraso, "estado": estado, "vence_util": util.isoformat(), "dois_meses": limite.isoformat(), "passou": bool(aberto) and util < hoje and limite < hoje}
 
 
 def correcao(valor: Decimal, vence: date, ate: date, indice: dict[str, Decimal] | None, juros: float = 0, multa: float = 0) -> dict:
@@ -64,7 +73,7 @@ def cobrar(notas: list[dict], hoje: date, indice: dict[str, Decimal] | None, jur
         s = situacao(n, hoje)
         if s["estado"] in ("atrasada", "paga_tarde"):
             aberta = s["estado"] == "atrasada"
-            c = correcao(dinheiro(s["aberto"] if aberta else n["valor"]), dia(n["vencimento"]), hoje if aberta else dia(n["pago_em"]), indice, juros, multa)
+            c = correcao(dinheiro(s["aberto"] if aberta else n["valor"]), dia(s["vence_util"]), hoje if aberta else dia(n["pago_em"]), indice, juros, multa)
             out["abertas" if aberta else "tarde"].append({**n, **s, **c})
     soma = lambda ls, k: float(sum((dinheiro(x[k]) for x in ls), Decimal(0)))
     return out | {"principal": soma(out["abertas"], "aberto"), "correcao": soma(out["abertas"], "total"), "correcao_tarde": soma(out["tarde"], "total"), "passaram": sum(x["passou"] for x in out["abertas"]),
