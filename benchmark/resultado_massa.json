@@ -1,70 +1,70 @@
 {
- "lidos": 1004,
- "contratos": 693,
- "editais": 311,
+ "lidos": 1007,
+ "contratos": 694,
+ "editais": 313,
  "campos": {
   "valor": {
-   "comparados": 693,
-   "igual": 562,
-   "escrito_no_arquivo": 620,
+   "comparados": 694,
+   "igual": 576,
+   "escrito_no_arquivo": 622,
    "causas": {
-    "certo": 562,
-    "diferente, não está no arquivo": 40,
-    "diferente, está no arquivo": 28,
+    "certo": 576,
+    "diferente, não está no arquivo": 39,
+    "diferente, está no arquivo": 26,
     "vazio, não está no arquivo": 33,
-    "vazio, está no arquivo": 30
+    "vazio, está no arquivo": 20
    }
   },
   "assinatura": {
-   "comparados": 693,
-   "igual": 498,
+   "comparados": 694,
+   "igual": 509,
    "escrito_no_arquivo": 587,
    "causas": {
-    "certo": 498,
-    "diferente, está no arquivo": 62,
-    "diferente, não está no arquivo": 70,
-    "vazio, está no arquivo": 27,
-    "vazio, não está no arquivo": 36
+    "certo": 509,
+    "diferente, está no arquivo": 58,
+    "diferente, não está no arquivo": 72,
+    "vazio, está no arquivo": 20,
+    "vazio, não está no arquivo": 35
    }
   },
   "inicio": {
-   "comparados": 693,
-   "igual": 452,
-   "escrito_no_arquivo": 551,
+   "comparados": 694,
+   "igual": 485,
+   "escrito_no_arquivo": 563,
    "causas": {
-    "diferente, não está no arquivo": 74,
-    "certo": 452,
-    "diferente, está no arquivo": 53,
-    "vazio, não está no arquivo": 68,
-    "vazio, está no arquivo": 46
+    "diferente, não está no arquivo": 94,
+    "certo": 485,
+    "diferente, está no arquivo": 52,
+    "vazio, está no arquivo": 26,
+    "vazio, não está no arquivo": 37
    }
   },
   "fim": {
-   "comparados": 692,
-   "igual": 384,
-   "escrito_no_arquivo": 414,
+   "comparados": 693,
+   "igual": 419,
+   "escrito_no_arquivo": 444,
    "causas": {
-    "diferente, não está no arquivo": 122,
-    "certo": 384,
-    "vazio, não está no arquivo": 156,
-    "vazio, está no arquivo": 16,
-    "diferente, está no arquivo": 14
+    "diferente, não está no arquivo": 137,
+    "certo": 419,
+    "vazio, não está no arquivo": 112,
+    "vazio, está no arquivo": 13,
+    "diferente, está no arquivo": 12
    }
   },
   "sessão": {
-   "comparados": 206,
-   "igual": 154,
-   "escrito_no_arquivo": 177,
+   "comparados": 208,
+   "igual": 155,
+   "escrito_no_arquivo": 178,
    "causas": {
     "vazio, não está no arquivo": 20,
-    "certo": 154,
+    "certo": 155,
     "vazio, está no arquivo": 9,
     "diferente, está no arquivo": 14,
-    "diferente, não está no arquivo": 9
+    "diferente, não está no arquivo": 10
    }
   },
   "valor estimado": {
-   "comparados": 304,
+   "comparados": 305,
    "igual": 176,
    "escrito_no_arquivo": 205,
    "causas": {
@@ -74,27 +74,32 @@
     "vazio, está no arquivo": 20,
     "diferença de arredondamento (até 0,1%)": 8,
     "diferente, está no arquivo": 9,
-    "o edital diz que o orçamento é sigiloso": 6,
+    "o edital diz que o orçamento é sigiloso": 7,
     "a soma dos itens dá o nosso": 15
    }
   },
   "fornecedor": {
-   "comparados": 693,
-   "igual": 649,
-   "escrito_no_arquivo": 652,
+   "comparados": 694,
+   "igual": 650,
+   "escrito_no_arquivo": 653,
    "causas": {
-    "certo": 649,
+    "certo": 650,
     "vazio, não está no arquivo": 41,
     "vazio, está no arquivo": 3
    }
   },
   "ordem das datas": {
-   "comparados": 516,
-   "igual": 516,
-   "escrito_no_arquivo": 516,
+   "comparados": 566,
+   "igual": 566,
+   "escrito_no_arquivo": 566,
    "causas": {
-    "certo": 516
+    "certo": 566
    }
   }
+ },
+ "pela_assinatura": {
+  "contratos": 45,
+  "inicio": 24,
+  "fim": 28
  }
 }

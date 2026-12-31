@@ -42,7 +42,7 @@ VALOR = [
     (3, r"(perfaz\w*|totaliz\w+|importa\w*|corresponde\w*|estimad\w+) (em|de|o|a|n)|valor global"),
 ]  # fmt: skip
 VALOR = [(n, re.compile(p)) for n, p in VALOR]
-VALOR_APERTO = [(6, re.compile(r"\b(valor|preco|custo)( total| global| geral| contratado)*:? ?(r\$ ?)?$|totalizando( o valor)?( total)? de|(valor|preco) (total |global )?(contratado|d[oe] (presente )?contrato) e? ?de|\btotal ?:? ?(r\$ ?)?$"))]
+VALOR_APERTO = [(6, re.compile(r"\bvalor de referencia no montante de (r\$ ?)?$|\b(valor|preco|custo)( total| global| geral| contratado)*:? ?(r\$ ?)?$|totalizando( o valor)?( total)? de|(valor|preco) (total |global )?(contratado|d[oe] (presente )?contrato) e? ?de|\btotal ?:? ?(r\$ ?)?$"))]
 SIGILO = re.compile(r"(?:orcamento|valor(?! final)(?:es)?|preco|custo|estimativa)s?\b(?:(?! nao\b) \w+){0,6} ?[:|(\"-]{0,3} ?(?:(?:e|sera|possui|tera|tem|de|carater|orcamento|compra) ){0,4}sigilos[oa]s?\b(?! (?:e|sera|ate)\b)")
 NAO_VALOR = re.compile(r"multa|penalidade|patrimonio|capital (?:social|sera|de)|unitari|\bitem\b|\bitens\b|\blotes?\b|\bgrupo\b|cota\b|mensal|por mes|garantia d|seguro|atestad|receita|volume medio|limite de|dispensa de licitacao|inferior|superior|art\.|\blei\b|homologad|adjudicad|taxa|diaria|minim|parcela|exercicio|salari|pesquisa|cotacao|fornecedor|empresa |readequada|proposta apresentada|arremat|familia|outorga|preliminar|tabela \d|projeto basico de |\(?final\)?:|valor final")
 # a frase inteira: "o custo estimado total da contratação, que é o máximo aceitável, é de R$ ..."
@@ -86,7 +86,7 @@ def _corrido(d: Documento) -> tuple[str, list[int]]:
     t, onde = [], []
     p = 0
     for c in d.clausulas:
-        x = _desdobra(" ".join(dobrar(c.texto).split()))
+        x = re.sub(r"r\$ ?(?=r\$)", "", _desdobra(" ".join(dobrar(c.texto).split())))  # "R$ R$ 62.559,96"
         onde.append(p)
         t.append(x)
         p += len(x) + 1

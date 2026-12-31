@@ -24,7 +24,7 @@
     <img src="docs/video/painel.gif" alt="Demonstração: o CNPJ digitado, os contratos que fizeram um ano, a conta do reajuste e o ofício, os indicadores da empresa, as licitações abertas do ramo, dois valores diferentes no mesmo edital, a soma dos atestados, o que falta antes da disputa, o acerto medido, o que ele faz de diferente e o e-mail de contato" width="880">
   </a>
   <br>
-  <sub>Empresa fictícia, com 18 contratos reais de fornecedores diferentes. <a href="docs/video/video.mp4">Assistir ao vídeo</a> (1 min 15 s, com música).</sub>
+  <sub>Empresa fictícia, com 18 contratos reais de fornecedores diferentes. <a href="docs/video/video.mp4">Assistir ao vídeo</a> (1 min 22 s, com música).</sub>
 </p>
 
 ## O que muda para a sua empresa
@@ -116,17 +116,17 @@
 ## Testado em licitações reais
 
 <!-- massa -->
-**1.004 documentos sorteados no PNCP,** 693 contratos e 311 editais, lidos sem ajuda e comparados com o que o próprio órgão cadastrou. Igual ao PNCP em:
+**1.007 documentos sorteados no PNCP,** 694 contratos e 313 editais, lidos sem ajuda e comparados com o que o próprio órgão cadastrou. Igual ao PNCP em:
 
 | Dado | Quando está escrito no arquivo | Em todos os documentos |
 |---|:---:|:---:|
-| Fornecedor do contrato | **99%** (649 de 652) | 94% (649 de 693) |
-| Fim da vigência | **93%** (384 de 414) | 55% (384 de 692) |
-| Valor do contrato | **91%** (562 de 620) | 81% (562 de 693) |
-| Data da sessão | **87%** (154 de 177) | 75% (154 de 206) |
-| Valor estimado do edital | **86%** (176 de 205) | 58% (176 de 304) |
-| Assinatura do contrato | **85%** (498 de 587) | 72% (498 de 693) |
-| Início da vigência | **82%** (452 de 551) | 65% (452 de 693) |
+| Fornecedor do contrato | **99%** (650 de 653) | 94% (650 de 694) |
+| Fim da vigência | **94%** (419 de 444) | 60% (419 de 693) |
+| Valor do contrato | **93%** (576 de 622) | 83% (576 de 694) |
+| Data da sessão | **87%** (155 de 178) | 75% (155 de 208) |
+| Assinatura do contrato | **87%** (509 de 587) | 73% (509 de 694) |
+| Início da vigência | **86%** (485 de 563) | 70% (485 de 694) |
+| Valor estimado do edital | **86%** (176 de 205) | 58% (176 de 305) |
 
 <!-- fim massa -->
 <sub>O cadastro do PNCP também tem erro, então igual ao PNCP não é o mesmo que certo. Datas com um dia de tolerância. As regras foram corrigidas com outros documentos do sorteio; destes, só vimos o placar. Arquivo escaneado sem texto ficou fora.</sub>

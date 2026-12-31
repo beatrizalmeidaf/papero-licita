@@ -186,6 +186,7 @@ mark{background:linear-gradient(#ffd02e,#ffd02e) no-repeat 0 60%/0% 82%;color:in
 .regra{justify-self:start;background:#ecf4f0;color:#065f46;font-size:28px;font-weight:700;border-radius:10px;padding:12px 22px}.pe{position:absolute;left:110px;bottom:44px;font-size:21px;color:#7a867f}
 .comp{position:absolute;left:140px;top:330px;width:1640px;display:grid;gap:18px}.comp div{display:grid;grid-template-columns:660px 1fr;gap:20px}.comp .tit{font-size:28px;font-weight:650;color:#4b5563}.comp .tit b{color:#065f46}.comp div>*{padding:0 34px}.comp .li>*{text-wrap:balance;height:122px;display:flex;align-items:center;border-radius:16px;font-size:33px;line-height:1.25}.comp .li span{background:#e6eae7;color:#4b5563}.comp .li b{background:#065f46;color:#fff;font-weight:650}
 .med{position:absolute;left:140px;top:270px;width:1640px;display:grid;grid-template-columns:1fr 1fr;gap:90px}.med h3{font-size:34px;font-weight:650;color:#4b5563;margin-bottom:26px}.mb{display:grid;grid-template-columns:270px 1fr 110px;gap:22px;align-items:center;height:84px;font-size:31px;color:#4b5563}.mb i{height:46px;background:#e6eae7;border-radius:0 10px 10px 0;overflow:hidden}.mb u{display:block;height:100%;background:#9aa7a0;border-radius:0 10px 10px 0}.mb b{font-size:40px;text-align:right}.mb.n{color:#111827;font-weight:700}.mb.n u{background:#065f46}.mb.n b{color:#065f46;font-size:52px}
+.mas{top:282px;grid-template-columns:1fr;gap:0}.mas .mb{grid-template-columns:480px 1fr 130px;height:92px;font-size:35px}.mas .mb i{height:50px}
 .faz{position:absolute;left:140px;top:690px;width:1640px;display:grid;grid-template-columns:1fr 1fr;gap:90px}.faz>div{display:flex;gap:34px;align-items:center;border-top:2px solid #d5dcd8;padding-top:44px}.faz b{font-size:84px;font-weight:780;letter-spacing:-.045em;color:#065f46;white-space:nowrap}.faz span{font-size:31px;line-height:1.35;color:#4b5563}
 .mail{margin-top:10px;background:#ffd02e;color:#0b2f22;font-size:54px;font-weight:750;letter-spacing:-.02em;border-radius:20px;padding:26px 48px}
 </style><body><div class="fundo claro"></div><div class="fundo escuro"></div><script>
@@ -200,7 +201,7 @@ function camera(img,f,L,H,passos,t){let a=passos[0],b=a;for(const p of passos){i
   const x=w<=L?(L-w)/2:lim(L/2-m(1)*z,L-w,0),y=h<=H?(H-h)/2:lim(H/2-m(2)*z,H-h,0);img.style.width=f.w+'px';img.style.transform=`translate(${x}px,${y}px) scale(${z})`}
 const pe='<div class="pe">Empresa fictícia. Contratos e editais reais, publicados no PNCP.</div>',dif=Math.abs(D.valores[1]-D.valores[0]),falta=D.pede-D.tem;
 const C=[];const cena=(ate,no,pinta)=>C.push({de:C.length?C.at(-1).ate:0,ate,no,pinta,escura:no.classList.contains('escura')});
-const [T1,T2,T3,T4,T5,T6,T7,T8,T9,T10,T11,T12,T13,T14,T15]=D.tempos;
+const [T1,T2,T3,T4,T5,T6,T7,T8,T9,T10,T11,T12,TM,T13,T14,T15]=D.tempos;
 {const n=cria('<div class="meio"><h1 class="a">Seu contrato fez um ano.</h1><h1 class="b">Quanto ficou <mark>na mesa</mark>?</h1></div>','escura'),q=s=>n.querySelector(s);
 cena(T1,n,t=>{surge(q('.a'),t,.15);surge(q('.b'),t,1);const k=mole((t-1.7)/.7);q('mark').style.backgroundSize=k*100+'% 82%';q('mark').style.color=k>.5?'#0b2f22':'#fff'})}
 {const n=cria('<div class="meio"><h2 class="a">Digite o CNPJ da empresa</h2><div class="busca"><div class="campo"><em>00.000.000/0000-00</em><span></span><i></i></div><div class="bota">Consultar grátis</div></div></div><svg class="seta" viewBox="0 0 24 24"><path d="M5 2l14 11-6.2.9L9.6 20z" fill="#111827" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>'),q=s=>n.querySelector(s),cx=q('.busca'),bt=q('.bota'),se=q('.seta');
@@ -230,6 +231,9 @@ const rg=n.querySelector('.regra');
 cena(T11,n,t=>{surge(h,t,.15);surge(p,t,.5);if(rg)surge(rg,t,1.6);surge(bs,t,.1,70);for(const[e,w]of[[b1,mole((t-.4)/1.2)*B*propP],[b2,mole((t-1)/1.2)*B*prop]]){e.style.width=w+'px';e.style.paddingLeft=Math.min(26,w/2)+'px'}f.style.opacity=mole((t-2)/.6)})}
 {const w=990,hf=Math.min(820,F.farol.h*w/F.farol.w),n=cria(`<div class="txt"><h2>Saiba o que falta antes de decidir</h2><p>Cada pendência com a página do edital e o botão que resolve.</p></div><div class="jan" style="top:${540-hf/2}px;height:${hf}px"><img src="${F.farol.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),s=n.querySelector('.jan');
 cena(T12,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(s,t,.05,90);const v=hf*F.farol.w/w/2;camera(s.firstChild,F.farol,w,hf,[[0,F.farol.w/2,v,F.farol.w],[1.6,F.farol.w/2,v,F.farol.w],[4,F.farol.w/2,F.farol.h-v,F.farol.w],[9,F.farol.w/2,F.farol.h-v,F.farol.w]],t)})}
+/* o teste em massa: um número só na tela não basta, a ressalva e a conta com todos os documentos ficam embaixo */
+{const M=D.massa,pc=(a,b)=>Math.min(Math.round(100*a/b),a<b?99:100),todos=M.L.map(([,a,,t])=>pc(a,t)),n=cria(`<h2 style="position:absolute;left:140px;top:96px">Testado em <span class="q"></span> contratos e editais sorteados</h2><p style="position:absolute;left:140px;top:194px">O programa leu cada arquivo sozinho. Quando o dado está escrito nele, a leitura bate com o PNCP em:</p><div class="med mas">${M.L.map(([a,x,y])=>`<div class="mb n"><span>${a}</span><i><u></u></i><b>${pc(x,y)}%</b></div>`).join('')}</div><div class="pe" style="left:140px;width:1640px;font-size:27px;color:#4b5563">${br(M.contratos)} contratos e ${br(M.editais)} editais do PNCP, de todo o país, dezembro de 2026. Contando também os arquivos que não trazem o dado, de ${Math.min(...todos)}% a ${Math.max(...todos)}%.</div>`),h=n.querySelector('h2'),p=n.querySelector('p'),bs=[...n.querySelectorAll('.mb')];
+cena(TM,n,t=>{surge(h,t,.15);surge(p,t,.5);h.querySelector('.q').textContent=br(Math.round(M.lidos*mole((t-.2)/1.3)));bs.forEach((e,k)=>{surge(e,t,.7+k*.12);e.querySelector('u').style.width=parseInt(e.lastChild.textContent)*mole((t-.9-k*.12)/1.1)+'%'})})}
 /* o que foi medido: a barra cresce até o número, e a ressalva fica na tela a cena inteira */
 {const G=[['Exigências encontradas',[['Papero Licita',91],['Busca de palavras',76],['IA lendo sozinha',70]]],['Acerto no que apontou',[['Papero Licita',96],['IA lendo sozinha',80],['Busca de palavras',73]]]],
 n=cria(`<h2 style="position:absolute;left:140px;top:120px">Sem IA generativa, já acerta mais</h2><div class="med">${G.map(([t,L])=>`<div><h3>${t}</h3>${L.map(([a,v],k)=>`<div class="mb ${k?'':'n'}"><span>${a}</span><i><u></u></i><b>${v}%</b></div>`).join('')}</div>`).join('')}</div><div class="faz"><div><b>3 s</b><span>para ler a licitação inteira,<br>na metade dos casos</span></div><div><b>Em breve</b><span>revisão por IA, para reduzir<br>ainda mais os alarmes falsos</span></div></div><div class="pe" style="left:140px;width:1640px">Teste próprio em 16 pregões de dezembro de 2026, 251 exigências, números provisórios. IA: Qwen3-14B, modelo aberto. Os produtos concorrentes não foram testados. Tempo em 492 licitações.</div>`),h=n.querySelector('h2'),g=[...n.querySelectorAll('.med>div')],bs=[...n.querySelectorAll('.mb')],z=[...n.querySelectorAll('.faz>div')];
@@ -248,10 +252,18 @@ const prontas=Promise.all([document.fonts.ready,...[...document.images].map(i=>i
 </script>"""
 
 # fim de cada cena, na batida da música (compasso de 2,4 s); a ponte é a sétima
-TEMPOS = [3.6, 8.4, 13.2, 17.4, 21.6, 26.4, 28.8, 33.6, 38.4, 42.6, 46.8, 51.0, 58.2, 67.8, 74.4]
+TEMPOS = [3.6, 8.4, 13.2, 17.4, 21.6, 26.4, 28.8, 33.6, 38.4, 42.6, 46.8, 51.0, 58.2, 65.4, 75.0, 81.6]
 CNPJ = "84.716.302/0001-50"  # o da empresa fictícia; não consta na Receita: o mesmo do exemplo da página e do ofício
 TECLAS = [round(TEMPOS[0] + 0.85 + k * 0.105 + 0.03 * (k * 7 % 3), 3) for k in range(len(CNPJ))]
 CLIQUE = TEMPOS[1] - 0.7
+
+
+def massa() -> dict:
+    """Os números do teste em massa, os mesmos da página de resultados."""
+    o = json.loads((Path(__file__).resolve().parent.parent / "benchmark" / "resultado_massa.json").read_text())
+    nomes = {"fornecedor": "Fornecedor", "fim": "Fim da vigência", "valor": "Valor do contrato", "sessão": "Data da sessão", "assinatura": "Data da assinatura", "inicio": "Início da vigência", "valor estimado": "Valor estimado do edital"}
+    linhas = [[n, *(o["campos"][k][x] for x in ("igual", "escrito_no_arquivo", "comparados"))] for k, n in nomes.items()]
+    return {k: o[k] for k in ("lidos", "contratos", "editais")} | {"L": sorted(linhas, key=lambda x: -x[1] / x[2])}
 
 
 def desenhar(arq: str, pasta: str, de: int, passo: int) -> int:
@@ -272,7 +284,7 @@ def main(url: str, destino: str) -> None:
     saida.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as d:
         t = Path(d)
-        dados = fotografar(url.rstrip("/"), t) | {"logo": "data:image/svg+xml;base64," + b64(TELAS / "logo-escuro.svg"), "tempos": TEMPOS, "teclas": TECLAS, "clique": CLIQUE, "cnpj": CNPJ}
+        dados = fotografar(url.rstrip("/"), t) | {"logo": "data:image/svg+xml;base64," + b64(TELAS / "logo-escuro.svg"), "tempos": TEMPOS, "teclas": TECLAS, "clique": CLIQUE, "cnpj": CNPJ, "massa": massa()}
         print({k: v for k, v in dados.items() if k not in ("fotos", "logo")})
         (t / "palco.html").write_text(PALCO.replace("/*FONTE*/", fonte()).replace("/*DADOS*/", json.dumps(dados)), encoding="utf-8")
         with ProcessPoolExecutor(PROCESSOS) as varios:

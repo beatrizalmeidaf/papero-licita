@@ -68,7 +68,7 @@ CABECA = "CONTRATO ADMINISTRATIVO Nº 20/2026, QUE FAZEM ENTRE SI O MUNICÍPIO D
     ("O prazo de vigência da contratação é de 12 (doze) meses contados do dia 04/01/2027, prorrogável.", "2027-01-04", "2028-01-04"),
     ("O prazo de vigência contratual será de doze meses, contado da assinatura do contrato.", "2026-06-17", "2027-06-17"),
     ("O prazo de vigência é de 12 (doze) meses, que será contado a partir da data fixada na ordem de início de serviços.", None, None),
-    ("O prazo de vigência é de 1 (um) ano contado a partir da publicação do seu extrato.", None, None),
+    ("O prazo de vigência é de 1 (um) ano contado a partir da publicação do seu extrato.", "2026-06-17", "2027-06-17"),
 ])  # fmt: skip
 def test_vigencia_do_contrato(vigencia, inicio, fim):
     f = ficha(doc(CABECA, vigencia, "nos termos da Lei nº 14.133/21. Pedra Clara - GO, 17 de junho de 2026."))
@@ -160,7 +160,7 @@ def test_pdf_cortado_diz_o_que_fazer(tmp_path):
     ("Data inicial: 20/06/2026 | Data final: 31/12/2026 | Publicação: 22/06/2026.", "2026-06-20", "2026-12-31"),
     ("O contrato vale até a entrega de todos os materiais.", "2026-06-17", None),
     ("O prazo de vigência da contratação é de 12 (doze) meses contados da emissão da ordem de serviço.", None, None),
-    ("O prazo de vigência é de 12 (doze) meses, contados da publicação no Portal Nacional de Contratações Públicas.", None, None),
+    ("O prazo de vigência é de 12 (doze) meses, contados da publicação no Portal Nacional de Contratações Públicas.", "2026-06-17", "2027-06-17"),
     ("O prazo de vigência da contratação é de 90 (noventa) dias a mais do prazo previsto para a execução.", "2026-06-17", None),
 ])  # fmt: skip
 def test_formas_de_dizer_a_vigencia(vigencia, inicio, fim):
@@ -291,8 +291,8 @@ FECHO = "Lavrado em duas vias de igual teor. Pedra Clara - GO, 17 de junho de 20
     ("O prazo de vigência está vinculado aos créditos, ou seja, até o dia 31 de dezembro do exercício financeiro correspondente.", "2026-12-31", None),
     ("O prazo de vigência da contratação é de 02 de junciro de 2028 a 30 de abril de 2027.", "2027-04-30", None),
     ("O presente contrato terá vigência da data de sua assinatura até 03 (três) eses, contado da data de assinatura do mesmo.", "2026-09-17", ("meses", 3)),
-    ("O prazo de vigência deste contrato é aquele fixado no termo de referência, contado a partir de sua publicação no Portal Nacional, com encerramento em 07 (sete) meses.", None, ("meses", 7)),
-    ("O prazo de vig6ncia da contratação será de 48 (quarenta e oito) meses, contados da data de publicagdo deste termo.", None, ("meses", 48)),
+    ("O prazo de vigência deste contrato é aquele fixado no termo de referência, contado a partir de sua publicação no Portal Nacional, com encerramento em 07 (sete) meses.", "2027-01-17", ("meses", 7)),
+    ("O prazo de vig6ncia da contratação será de 48 (quarenta e oito) meses, contados da data de publicagdo deste termo.", "2030-06-17", ("meses", 48)),
     ("O prazo de vigência começará a fluir do dia útil seguinte ao do recebimento da autorização de fornecimento, com duração de 180 (cento e oitenta) dias corridos.", None, ("dias", 180)),
     ("2.1. OO p prraazzoo d dee v viiggêênncciiaa d deessttee C Coonnttrraattoo é é o o d doo t teerrmmoo,, c coomm i inníícciioo n naa a assssiinnaattuurraa e encerramento em 24 d dee Março de 2027.", "2027-03-24", None),
 ])  # fmt: skip
@@ -376,3 +376,52 @@ def test_lista_de_quem_assinou_vale_o_ultimo():
 def test_campo_unico_da_assinatura_vence_a_data_da_publicacao():
     f = ficha(doc(CABECA, "Vigência: 12 (doze) meses. Data da assinatura: 01/06/2026. Signatários: Fulano (contratante) e Beltrana (contratada).", "Pedra Clara/GO, 17 de junho de 2026. Extrato do contrato nº 13/2026"))
     assert str(f["assinatura"])[:10] == "2026-06-01"
+
+
+def test_prazo_contado_da_publicacao_avisa_que_e_estimado():
+    """A publicação vem depois da assinatura: contar da assinatura nunca dá prazo maior que o real, e a tela diz isso."""
+    f = ficha(doc(CABECA, "O prazo de vigência é de 12 (doze) meses, contados da publicação no Portal Nacional de Contratações Públicas.", FECHO))
+    assert (f["inicio"], f["fim"]) == ("2026-06-17", "2027-06-17") and any("Troque o início pela data da publicação" in a for a in f["avisos"])
+
+
+@pytest.mark.parametrize("fecho, data", [
+    # o modelo da AGU acaba em "Lei nº 14.133/2021", sem ponto antes da cidade
+    ("Os litígios que não puderem ser compostos pela conciliação, conforme art. 92, §1º, da Lei nº 14.133/2021 Pedra Clara - GO, 12 de agosto de 2026. Prefeitura Municipal de Pedra Clara", "2026-08-12"),
+    ("Assinam na presença das testemunhas abaixo. Livramento de Nossa Senhora, 22 de maio de 2026. Contratante", "2026-05-22"),
+    ("Lavrado em duas vias de igual teor. Pedra Clara - GO, segunda-feira, 12 de maio de 2025. Município de Pedra Clara", "2025-05-12"),
+    ("Diário Oficial Eletrônico. Pedra Clara - GO, segunda-feira, 24 de novembro de 2025. Ano VII, edição 1171. Contratante", None),
+    ("O fornecimento será feito no prazo estabelecido, assinado o contrato. 11.1.20 - efetuar a entrega.", None),
+])  # fmt: skip
+def test_fecho_do_contrato(fecho, data):
+    assert ficha(doc(CABECA, fecho))["assinatura"] == data
+
+
+def test_vigencia_ate_um_ano_depois_nao_troca_o_ano_da_assinatura():
+    f = ficha(doc(CABECA, "Data de assinatura: 19/08/2025. Data de vigência: 19/08/2026 Pedra Clara - GO, 19 de agosto de 2025."))
+    assert f["assinatura"] == "2025-08-19"
+
+
+def test_aditivo_em_outro_arquivo_nao_troca_as_datas():
+    c = doc(CABECA, *[f"CLÁUSULA {n}. As partes cumprem o combinado." for n in range(1, 7)], "O prazo de vigência é de 12 (doze) meses, contados da assinatura. A CONTRATANTE fiscaliza.", FECHO)
+    a = doc("PRIMEIRO TERMO ADITIVO AO CONTRATO Nº 20/2026", "Fica prorrogada a vigência do contrato no período de 17/06/2027 a 17/06/2028.", "Pedra Clara - GO, 10 de junho de 2026. Contratante")
+    f = ficha(c + a)
+    assert (f["assinatura"], f["inicio"], f["fim"]) == ("2026-06-17", "2026-06-17", "2027-06-17")
+
+
+def test_nota_de_empenho_usa_a_data_de_emissao():
+    f = ficha(doc("NOTA DE EMPENHO 9232/2026", "Data de emissão: 12/06/2026 | tipo ordinário | valor: 2.833,00"))
+    assert (f["assinatura"], f["valor"]) == ("2026-06-12", 2833.0) and any("nota de empenho" in a for a in f["avisos"])
+
+
+@pytest.mark.parametrize("t, valor", [
+    ("O valor total do presente contrato é de R$ 6250,00 (seis mil, duzentos e cinquenta reais).", 6250.0),
+    ("O valor total deste contrato é de R$ 1.289,00 (um mil, duzentos e oitenta e nove reais) mensais, perfazendo o valor total anual de 15.468,00 (quinze mil, quatrocentos e sessenta e oito reais).", 15468.0),
+    ("O custo estimado total da contratação é de R$ 967.095,24 (novecentos e sessenta e sete mil, noventa e cinco reais e vinte e quatro centavos). O valor total da contratação é de R$ 4.250,00 (quatro mil, duzentos e cinquenta reais).", 4250.0),
+    ("Item | hora | 600 | 200,00 | 120.000,00 Item | hora | 500 | 245,00 | 122.500,00 Total | geral: | 242.500,00", 242500.0),
+])  # fmt: skip
+def test_valor_do_contrato_em_outras_formas(t, valor):
+    assert ficha(doc(CABECA, t))["valor"] == valor
+
+
+def test_prazo_com_letra_no_lugar_do_numero():
+    assert ficha(doc(CABECA, "O prazo de vigência da contratação é de i2 (doze) meses contados da assinatura.", FECHO))["fim"] == "2027-06-17"
