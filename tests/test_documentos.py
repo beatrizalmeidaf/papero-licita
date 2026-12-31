@@ -425,3 +425,33 @@ def test_valor_do_contrato_em_outras_formas(t, valor):
 
 def test_prazo_com_letra_no_lugar_do_numero():
     assert ficha(doc(CABECA, "O prazo de vigência da contratação é de i2 (doze) meses contados da assinatura.", FECHO))["fim"] == "2027-06-17"
+
+
+@pytest.mark.parametrize("t, valor, avisa", [
+    # dois lotes no quadro: o contrato é a soma, e a tela diz isso
+    ("Valor total do lote 1: R$ 10.000,00 (dez mil reais). Valor total do lote 2: R$ 5.500,00 (cinco mil e quinhentos reais).", 15500.0, "soma dos 2 lotes"),
+    ("Valor total para 12 (doze) meses: R$ 20.000,00. Valor total para 30 (trinta) meses: R$ 50.000,00. Valor total do contrato: R$ 20.000,00 (vinte mil reais)", 50000.0, "usamos o de 30 meses"),
+    # centavos ilegíveis na digitalização: o extenso diz quais são
+    ("O valor total da contratação é de R$ 336.367,so (trezentos e trinta e seis mil, trezentos e sessenta e sete reais e cinquenta centavos).", 336367.5, ""),
+    ("O valor total do contrato é de R$ 60.000,00 (sessenta mil reais). Valor total global: R$ 81.133,33", 60000.0, "mais de um valor total"),
+    ("Item | cadeira | 10 | R$ 250,00 Total: R$ 2.500,00", 2500.0, "uma vez só"),
+])  # fmt: skip
+def test_valor_com_duvida_diz_qual(t, valor, avisa):
+    f = ficha(doc(CABECA, t))
+    assert f["valor"] == valor
+    assert any(avisa in a for a in f["duvidas"].get("valor", [])) if avisa else "valor" not in f["duvidas"]
+
+
+def test_extenso_com_letra_trocada_confirma_mas_nao_nega():
+    um, outro = (ficha(doc(CABECA, f"Total: R$ {v} (quarcnta rnil, sctcccntos c dozc rcais c scsscnta c quatro ccntavos)")) for v in ("40.712,64", "40.721,64"))
+    assert "valor" not in um["duvidas"] and not any("por extenso: confira qual vale" in a for a in outro["avisos"])
+
+
+def test_certidao_e_entrega_nao_sao_vigencia():
+    f = ficha(doc(CABECA, "Comprovar a regularidade durante a vigência. Certidão válida até 11/10/2026. O prazo, vigência e prorrogação: o prazo de entrega do objeto será até o dia 03 de dezembro de 2026.", FECHO))
+    assert f["fim"] is None
+
+
+def test_fim_contado_da_assinatura_pede_conferencia_e_a_assinatura_nao():
+    f = ficha(doc(CABECA, "O prazo de vigência é de 12 (doze) meses.", FECHO))
+    assert f["fim"] == "2027-06-17" and "fim" in f["duvidas"] and "assinatura" not in f["duvidas"] and "assinatura" in f["notas"]

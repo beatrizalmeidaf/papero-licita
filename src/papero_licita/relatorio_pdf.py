@@ -245,7 +245,7 @@ def pdf(rel: dict, marcas: dict | None = None) -> bytes:
             for dy, tam, cor, estilo, s in (
                 (2.2, 7.8, FRACO, "", nome),
                 (7, 10.5, TINTA, "B", v),
-                (12.4, 7.2, FRACO, "", (f"página {f['fonte']['pagina']}" if f["fonte"].get("pagina") else f["fonte"]["local"]) + (", há outros valores" if f["outros"] else "") if f else ""),
+                (12.4, 7.2, FRACO, "", (f"página {f['fonte']['pagina']}" if f["fonte"].get("pagina") else f["fonte"]["local"]) + (", confira" if f.get("conferir") else ", há outros valores" if f["outros"] else "") if f else ""),
             ):  # fmt: skip
                 p.set_xy(x + 3, y + dy)
                 p.set_font("inter", estilo, tam)

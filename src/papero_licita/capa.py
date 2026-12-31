@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from bisect import bisect_right
 from collections import defaultdict
+from dataclasses import replace
 
 from .contrato_lido import _desdobra
 from .fatos import _DATA, Fato, _depois_da_publicacao, _norma
@@ -44,7 +45,7 @@ VALOR = [
 VALOR = [(n, re.compile(p)) for n, p in VALOR]
 VALOR_APERTO = [(6, re.compile(r"\bvalor de referencia no montante de (r\$ ?)?$|\b(valor|preco|custo)( total| global| geral| contratado)*:? ?(r\$ ?)?$|totalizando( o valor)?( total)? de|(valor|preco) (total |global )?(contratado|d[oe] (presente )?contrato) e? ?de|\btotal ?:? ?(r\$ ?)?$"))]
 SIGILO = re.compile(r"(?:orcamento|valor(?! final)(?:es)?|preco|custo|estimativa)s?\b(?:(?! nao\b) \w+){0,6} ?[:|(\"-]{0,3} ?(?:(?:e|sera|possui|tera|tem|de|carater|orcamento|compra) ){0,4}sigilos[oa]s?\b(?! (?:e|sera|ate)\b)")
-NAO_VALOR = re.compile(r"multa|penalidade|patrimonio|capital (?:social|sera|de)|unitari|\bitem\b|\bitens\b|\blotes?\b|\bgrupo\b|cota\b|mensal|por mes|garantia d|seguro|atestad|receita|volume medio|limite de|dispensa de licitacao|inferior|superior|art\.|\blei\b|homologad|adjudicad|taxa|diaria|minim|parcela|exercicio|salari|pesquisa|cotacao|fornecedor|empresa |readequada|proposta apresentada|arremat|familia|outorga|preliminar|tabela \d|projeto basico de |\(?final\)?:|valor final")
+NAO_VALOR = re.compile(r"multa|penalidade|patrimonio|capital (?:social|sera|de)|unitari|\bitem\b|\bitens\b|\blotes?\b|\bgrupo\b|cota\b|mensal|por mes|garantia d|seguro|atestad|receita|volume medio|limite de|dispensa de licitacao|inferior|superior|art\.|\blei\b|homologad|adjudicad|taxa|diaria|minim|parcela|exercicio|salari|pesquisa|cotacao|fornecedor|empresa[ :]|proponente|\bfavor d[aeo]\b|\bacima de\b|readequada|proposta apresentada|arremat|familia|outorga|preliminar|tabela \d|projeto basico de |\(?final\)?:|valor final")
 # a frase inteira: "o custo estimado total da contratação, que é o máximo aceitável, é de R$ ..."
 AFIRMA = re.compile(r"\b(?:valor|custo)\b[^.;]{0,50}\b(?:contratacao|licitacao|certame|registro|aquisicao)\b[^.;]{0,60}\be (?:de|o de) (?:r\$ ?)?$")
 # "valor total da contratação R$ 48.233,22 (quarenta e oito mil...)": rótulo inteiro, colado no número escrito por extenso
@@ -59,7 +60,7 @@ DE_PARTE = re.compile(r"garantia d[ae] (?:proposta|execucao|contrat)[^.;]*$|\d ?
 DEPOIS_NAO = re.compile(r"^[^.;]{0,25}?\b(mensa|por mes|ao mes|unitari|por (item|lote|unidade|hora|km)|/ ?(mes|un|kg|h|km))")
 
 
-MINIMO, DITO, SOMADO = 6, 9, 8
+MINIMO, DITO, SOMADO, CLARO = 6, 9, 8, 8
 
 
 _DH = r"\d\d/\d\d/\d{4}(?: \d\d:\d\d)?"
@@ -266,9 +267,12 @@ def _procurar(docs: list[Documento], quais: set[str], ditos: dict | None = None,
         v = max(nota, key=lambda v: (nota[v], v))
         if nota[v] < MINIMO:
             continue
+        # outro candidato quase tão bom, ou rótulo fraco: quem lê confere antes de usar
+        n2, outro = max(((nota[o], o) for o in nota if o != v), default=(-99, None))
+        duvida = str(outro) if n2 >= max(MINIMO, nota[v] - 3) else "sim" if nota[v] < CLARO else ""
         if k == "valor_total" and ditos and v in ditos:
-            out[k] = ditos[v]
+            out[k] = [replace(f, duvida=duvida) for f in ditos[v]]
             continue
         _, d, onde, p, dito = max(vs[v], key=lambda x: x[0])
-        out[k] = [Fato(k, v, dito, d.clausulas[bisect_right(onde, p) - 1], d.tipo)]
+        out[k] = [Fato(k, v, dito, d.clausulas[bisect_right(onde, p) - 1], d.tipo, duvida=duvida)]
     return out

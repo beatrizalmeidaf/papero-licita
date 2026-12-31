@@ -122,7 +122,7 @@
 |---|:---:|:---:|
 | Fornecedor do contrato | **99%** (650 de 653) | 94% (650 de 694) |
 | Fim da vigência | **94%** (419 de 444) | 60% (419 de 693) |
-| Valor do contrato | **93%** (576 de 622) | 83% (576 de 694) |
+| Valor do contrato | **93%** (581 de 622) | 84% (581 de 694) |
 | Data da sessão | **87%** (155 de 178) | 75% (155 de 208) |
 | Assinatura do contrato | **87%** (509 de 587) | 73% (509 de 694) |
 | Início da vigência | **86%** (485 de 563) | 70% (485 de 694) |

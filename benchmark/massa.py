@@ -113,6 +113,9 @@ def ler_contrato(x: dict, docs, t: str) -> dict:
     # contas do próprio rascunho: fim depois do início, e o prazo dito bate com as datas
     if f["inicio"] and f["fim"]:
         c["ordem das datas"] = {"r": "certo" if f["fim"] > f["inicio"] else "diferente, está no arquivo", "nosso": [f["inicio"], f["fim"]]}
+    for k, v in c.items():  # a tela pede para conferir este campo?
+        if k in f["duvidas"]:
+            v["conferir"] = True
     return {"campos": c, "avisos": f["avisos"]}
 
 
@@ -134,6 +137,9 @@ def ler_edital(meta: dict, docs, t: str) -> dict:
     # quem está em branco é o edital: ele mesmo diz que o orçamento é sigiloso
     elif c["valor estimado"]["r"].startswith("vazio") and "valor_sigiloso" in fs:
         c["valor estimado"]["r"] = SIGILO
+    for k, f in (("sessão", "sessao"), ("valor estimado", "valor_total")):
+        if (fs.get(f) or {}).get("conferir"):
+            c[k]["conferir"] = True
     return {"campos": c, "avisos": [], "modalidade": d.get("modalidadeNome")}
 
 

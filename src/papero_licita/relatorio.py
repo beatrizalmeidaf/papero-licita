@@ -63,6 +63,8 @@ def fatos_principais(docs: list[Documento]) -> dict:
         out[k] = {"nome": fatos.FATOS[k][0], "valor": fs[0].valor, "outros": len(set(grupos.pop(k, {})) - {fs[0].valor}), "fonte": fs[0].clausula.citar(fs[0].janela(300))}  # fmt: skip
         if fs[0].somado:
             out[k]["somado"] = fs[0].somado
+        if fs[0].duvida:
+            out[k]["conferir"] = fs[0].duvida
     for k, vs in grupos.items():
         v, fl = next(iter(vs.items())) if k == "sessao" else max(vs.items(), key=lambda x: (sum(f.tipo_doc == "edital" for f in x[1]), len(x[1])))
         fl = sorted(fl, key=lambda f: f.tipo_doc != "edital")

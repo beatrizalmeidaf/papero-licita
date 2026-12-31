@@ -5,14 +5,18 @@
  "campos": {
   "valor": {
    "comparados": 694,
-   "igual": 576,
+   "igual": 581,
    "escrito_no_arquivo": 622,
    "causas": {
-    "certo": 576,
-    "diferente, não está no arquivo": 39,
-    "diferente, está no arquivo": 26,
-    "vazio, não está no arquivo": 33,
-    "vazio, está no arquivo": 20
+    "certo": 581,
+    "diferente, não está no arquivo": 38,
+    "vazio, está no arquivo": 22,
+    "diferente, está no arquivo": 19,
+    "vazio, não está no arquivo": 34
+   },
+   "sem_pedir_conferencia": {
+    "mostrados": 503,
+    "iguais": 474
    }
   },
   "assinatura": {
@@ -25,6 +29,10 @@
     "diferente, não está no arquivo": 72,
     "vazio, está no arquivo": 20,
     "vazio, não está no arquivo": 35
+   },
+   "sem_pedir_conferencia": {
+    "mostrados": 425,
+    "iguais": 354
    }
   },
   "inicio": {
@@ -37,6 +45,10 @@
     "diferente, está no arquivo": 52,
     "vazio, está no arquivo": 26,
     "vazio, não está no arquivo": 37
+   },
+   "sem_pedir_conferencia": {
+    "mostrados": 550,
+    "iguais": 437
    }
   },
   "fim": {
@@ -49,6 +61,10 @@
     "vazio, não está no arquivo": 112,
     "vazio, está no arquivo": 13,
     "diferente, está no arquivo": 12
+   },
+   "sem_pedir_conferencia": {
+    "mostrados": 183,
+    "iguais": 170
    }
   },
   "sessão": {
@@ -61,6 +77,10 @@
     "vazio, está no arquivo": 9,
     "diferente, está no arquivo": 14,
     "diferente, não está no arquivo": 10
+   },
+   "sem_pedir_conferencia": {
+    "mostrados": 155,
+    "iguais": 141
    }
   },
   "valor estimado": {
@@ -76,6 +96,10 @@
     "diferente, está no arquivo": 9,
     "o edital diz que o orçamento é sigiloso": 7,
     "a soma dos itens dá o nosso": 15
+   },
+   "sem_pedir_conferencia": {
+    "mostrados": 191,
+    "iguais": 172
    }
   },
   "fornecedor": {

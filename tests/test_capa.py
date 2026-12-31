@@ -106,3 +106,16 @@ def test_orcamento_sigiloso():
 
 def test_quadro_do_portal_vence_a_data_digitada():
     assert ler("Data da sessão pública: 07/07/2025 às 09h01min", "Início de propostas | Limite de impugnação | Final de propostas | Início da sessão", "24/06/2026 09:00 | 02/07/2026 23:59 | 07/07/2026 09:00 | 07/07/2026 09:01")["sessao"] == "2026-07-07"
+
+
+def test_dois_valores_quase_iguais_pedem_conferencia():
+    def fato(*ts):
+        return fatos_principais([Documento("e.pdf", "edital", [Clausula(f"c{i}", "e.pdf", t, pagina=1) for i, t in enumerate(ts)])])["valor_total"]
+
+    um = "Valor total estimado da contratação: R$ 58.500,00 (cinquenta e oito mil e quinhentos reais)."
+    assert "conferir" not in fato(um)
+    assert fato(um, "Valor total estimado da contratação: R$ 61.200,00 (sessenta e um mil e duzentos reais).")["conferir"] in ("58500.0", "61200.0")
+
+
+def test_valor_acima_de_e_da_empresa_vencedora_nao_sao_o_estimado():
+    assert ler("Este processo possui valor estimado de contratação acima de R$ 80.000,00.") == {}

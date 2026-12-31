@@ -4,6 +4,7 @@ import io
 import json
 import re
 import time
+from pathlib import Path
 
 import pytest
 
@@ -241,3 +242,12 @@ def test_exemplos_prontos_aparecem_para_visitante(tmp_path, monkeypatch):
         for i in ("exemplo", "exemplo-3"):
             a.state.banco.estado(i, "pronta", nome="Pregão", resumo={"documentos": 7})
         assert [(e["id"], e["documentos"]) for e in c.get("/api/eu").json()["exemplos"]] == [("exemplo", 7), ("exemplo-3", 7)]  # fmt: skip
+
+
+def test_telas_nao_repetem_nome_global():
+    """As telas dividem o mesmo espaço de nomes: função repetida em dois arquivos apaga a outra sem dar erro ao carregar."""
+    from collections import Counter
+
+    telas = Path(__file__).parents[1] / "src/papero_licita/web/telas"
+    nomes = Counter(m[1] or m[2] for f in telas.glob("*.js") for m in re.finditer(r"^(?:async )?function (\w+)|^(?:const|let|var) (\w+)=", f.read_text(), re.M))
+    assert len(nomes) > 50 and [n for n, k in nomes.items() if k > 1] == []

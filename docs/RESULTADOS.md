@@ -20,7 +20,7 @@ O programa leu 1.007 documentos sorteados no PNCP em dezembro de 2026, 694 contr
 |---|:---:|:---:|
 | Fornecedor do contrato | **99%** (650 de 653) | 94% (650 de 694) |
 | Fim da vigência | **94%** (419 de 444) | 60% (419 de 693) |
-| Valor do contrato | **93%** (576 de 622) | 83% (576 de 694) |
+| Valor do contrato | **93%** (581 de 622) | 84% (581 de 694) |
 | Data da sessão | **87%** (155 de 178) | 75% (155 de 208) |
 | Assinatura do contrato | **87%** (509 de 587) | 73% (509 de 694) |
 | Início da vigência | **86%** (485 de 563) | 70% (485 de 694) |
@@ -31,6 +31,18 @@ A segunda coluna conta só os casos em que o dado do PNCP aparece no arquivo, po
 Quando o prazo corre da publicação e a data dela não está no arquivo, o programa calcula pela data da assinatura e avisa na tela. Foram 45 contratos: o início ficou igual ao do PNCP em 24 e o fim em 28. A publicação vem depois da assinatura, então o fim calculado assim tende a cair antes do real, e não depois.
 
 No valor estimado, a terceira coluna conta como erro também 8 editais em que a diferença é de arredondamento, 15 em que a soma da tabela de itens dá o valor que lemos, e não o do PNCP, e 7 em que o próprio edital diz que o orçamento é sigiloso.
+
+**A tela avisa quando o dado é duvidoso?** Quando dois trechos se contradizem, o valor não tem o extenso que o confirme ou o prazo foi contado da assinatura, o programa pede para conferir aquele campo. A tabela separa os dados mostrados com e sem esse pedido, e quantos saíram iguais ao do PNCP em cada grupo. Diferença só de arredondamento conta como igual.
+
+| Dado | Sem pedido de conferência | Com pedido de conferência |
+|---|:---:|:---:|
+| Valor do contrato | **94%** (474 de 503) | 79% (107 de 135) |
+| Fim da vigência | **93%** (170 de 183) | 65% (249 de 385) |
+| Data da sessão | **91%** (141 de 155) | 58% (14 de 24) |
+| Valor estimado do edital | **90%** (172 de 191) | 64% (27 de 42) |
+| Assinatura do contrato | **83%** (354 de 425) | 72% (155 de 214) |
+| Início da vigência | **79%** (437 de 550) | 59% (48 de 81) |
+
 
 <!-- fim massa -->
 **Como foi feito.** O sorteio teve 4.000 documentos, em duas metades, e 2.860 puderam ser lidos. Com uma, corrigimos as regras. Da outra, que é a da tabela, só olhamos o placar, nunca os casos. Esse placar foi medido mais de uma vez, a cada versão das regras. Ficaram fora os que não baixaram e os escaneados sem texto. A tabela usa 1.007 dos 1.444 lidos dessa metade, tirados por sorteio e relidos com as regras de 31/12/2026.
