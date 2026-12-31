@@ -232,7 +232,7 @@ Quem pagar por Pix ou boleto fora do Stripe: `docker compose exec app papero-lic
 | Teste | grátis | 3 no total | sim |
 | Individual | R$ 49 por mês | 20 | não |
 | Escritório | R$ 149 por mês | 100 | sim |
-| Empresa | R$ 699 por mês, com implantação e suporte | 400 | sim |
+| Empresa | R$ 699 por mês, com implantação e suporte | 500 | sim |
 
 O painel existe em todos. Teste e Individual têm 1 CNPJ e 2 pessoas; Escritório, 5 e 5; Empresa, 20 e 20.
 

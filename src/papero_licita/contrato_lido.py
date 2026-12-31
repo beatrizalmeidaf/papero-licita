@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from dataclasses import replace
 from datetime import date, timedelta
 
 from .contratos import cnpj_valido
@@ -17,7 +18,7 @@ TEMAS = {k: (g, nome, re.compile(p), re.compile(m)) for k, (g, nome, p, m) in {
     "vigencia": ("Prazo", "Vigência e prorrogação", r"\bvigencia\b[^.;]{0,160}(contrat|meses|dias|ano|prorrog|inici|ate)|prazo (de|da) (vigencia|execucao)|prorrog(ad[oa]|acao|avel)", r"\d+ ?(\([^)]+\) ?)?(meses|dias|anos?)|prorrog"),
     "reajuste": ("Dinheiro", "Reajuste e repactuação", r"\b(ir)?reajust(e|es|ad\w+|ament\w+|ave\w+)\b|repactua\w+|data[- ]base", r"\bipca|\binpc|\bigp|\bincc|\bicti|indice|data do orcamento|orcamento estimado|um ano|12 \(doze\)|convencao"),
     "pagamento": ("Dinheiro", "Pagamento", r"pagamentos?[^.;]{0,120}(sera|serao|dias|prazo|mediante|devera)|prazo (de|para) (o )?pagamento", r"\d+ ?(\([^)]+\) ?)?dias"),
-    "atraso": ("Dinheiro", "Se o órgão atrasar o pagamento", r"(atraso|mora)[^.;]{0,120}(pagamento|contratante|administracao)[^.;]{0,200}(corre|juros|atualiz|indice|encargos)|(atualizacao|correcao) (monetaria|financeira)[^.;]{0,160}(atraso|pagamento)|atraso superior a 2", r"%|indice|\bipca|juros|2 \(dois\) meses"),
+    "atraso": ("Dinheiro", "Se o órgão atrasar o pagamento", r"(atraso|mora)[^.;]{0,120}(pagamento|contratante|administracao)[^.;]{0,200}(corre|juros|atualiz|indice|encargos)|(atualizacao|correcao) (monetaria|financeira)[^.;]{0,160}(atraso|pagamento)|atraso superior a 2|nao (?:for )?efetuado o pagamento[^;]{0,220}(?:corrig|atualiz|juros)", r"%|indice|\bipca|juros|2 \(dois\) meses"),
     "garantia": ("Dinheiro", "Garantia do contrato", r"garantia (de|da) execucao|garantia contratual|garantia (do contrato|da contratacao)|seguro-garantia|(nao havera|dispensad\w+|sem) (a )?(exigencia de )?garantia", r"%|por cento|nao (havera|sera)|dispens"),
     "aditivo": ("Prazo", "Acréscimos e supressões", r"(acrescimos?|supress(ao|oes))[^.;]{0,160}(%|por cento|limite|quantitativ)", r"25|vinte e cinco|%"),
     "multa": ("Risco", "Multas", r"\bmultas?\b[^.;]{0,160}(%|por cento)", r"%|dia de atraso"),
@@ -27,22 +28,31 @@ TEMAS = {k: (g, nome, re.compile(p), re.compile(m)) for k, (g, nome, p, m) in {
     "documentos": ("Execução", "O que manter em dia", r"(manter|manutencao)[^.;]{0,120}(habilitacao|regularidade)|(regularidade fiscal|certidoes?)[^.;]{0,160}(pagamento|vigencia|durante)", r"manter|pagamento"),
     "subcontratar": ("Execução", "Subcontratação", r"subcontrat\w+", r"vedad|permit|admit|nao (sera|e)"),
 }.items()}  # fmt: skip
-INDICES = {"IPCA-E": r"\bipca-?e\b", "IPCA": r"\bipca\b(?!-?e\b)", "INPC": r"\binpc\b", "IGP-M": r"\bigp-?m\b", "IGP-DI": r"\bigp-?di\b", "INCC-DI": r"\bincc ?[-/]? ?di\b", "INCC-M": r"\bincc ?[-/]? ?m\b", "INCC": r"\bincc\b(?! ?[-/]? ?(?:di|m)\b)", "ICTI": r"\bicti\b", "SINAPI": r"\bsinapi\b"}  # fmt: skip
+INDICES = {"IPCA-E": r"\bipca-?e\b", "IPCA": r"\bipca\b(?!-?e\b)|\bipc-a\b", "INPC": r"\binpc\b", "IGP-M": r"\bigp-?m\b", "IGP-DI": r"\bigp-?di\b", "INCC-DI": r"\bincc ?[-/]? ?di\b", "INCC-M": r"\bincc ?[-/]? ?m\b", "INCC": r"\bincc\b(?! ?[-/]? ?(?:di|m)\b)", "ICTI": r"\bicti\b", "SINAPI": r"\bsinapi\b"}  # fmt: skip
 _INDICE = {k: re.compile(p) for k, p in INDICES.items()}
 _PCT = re.compile(r"(\d{1,2}(?:,\d+)?) ?%")
 _PAGA = re.compile(r"pagamentos?[^.;]{0,110}?(?:efetuad|realizad|feit|prazo)[^.;]{0,90}?(?:em ate|no prazo|ate o?|maximo de|sera de|prazo de)[^.;\d]{0,30}(\d{1,3}) ?(?:\([^)]+\) ?)?dias?( uteis| corridos)?")
-_BASE = re.compile(r"(?:orcamento(?: estimado| estimativo| de referencia)?|data-? ?base)[^.;\d]{0,60}(\d{1,2})o?(?:[/.](\d{1,2})[/.]| de ([a-z]{4,9}) de )(\d{4})")
-_BASE_ANTES = re.compile(r"(?:contad\w+|partir|contar)[^.;\d]{0,40}?(\d{1,2})o?(?:[/.](\d{1,2})[/.]| de ([a-z]{4,9}) de )(\d{4}),? ?\(?(?:que e a |a )?data (?:d[oe] |da elaboracao do )?orcamento")  # "um ano contado de 18/03/2025, data do orçamento"
+_BASE = re.compile(r"(?:orcamento(?: estimado| estimativo| de referencia)?|data-? ?base)[^.;\d]{0,60}(\d{1,2})o?(?:[/.-](\d{1,2})[/.-]| de ([a-z]{4,9}) de )(\d{4})")
+_BASE_ANTES = re.compile(r"(?:contad\w+|partir|contar)[^.;\d]{0,40}?(\d{1,2})o?(?:[/.-](\d{1,2})[/.-]| de ([a-z]{4,9}) de )(\d{4}),? ?\(?(?:que e a |a )?data (?:d[oe] |da elaboracao do )?orcamento")  # "um ano contado de 18/03/2025, data do orçamento"
 _MES = ("janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
 # trecho melhor para mostrar primeiro, e o que costuma ser só título ou caso particular
-SOBE = {"vigencia": r"(vigencia|prazo)[^.;]{0,80}(e|sera|tera|de)[^.;]{0,30}\d+ ?(\([^)]+\) ?)?(meses|dias|anos?)", "reajuste": r"orcamento|fixos e irreajustaveis|\bipca|\binpc|\bigp|\bincc|\bicti", "pagamento": _PAGA.pattern, "garantia": r"\d ?%|nao havera"}  # fmt: skip
+SOBE = {"vigencia": r"(vigencia|prazo)[^.;]{0,80}(e|sera|tera|de)[^.;]{0,30}\d+ ?(\([^)]+\) ?)?(meses|dias|anos?)", "reajuste": r"orcamento|fixos e irreajustaveis|interregno (?:minimo )?de (?:1|um|12)|\bipca|\binpc|\bigp|\bincc|\bicti", "pagamento": _PAGA.pattern, "garantia": r"\d ?%|nao havera"}  # fmt: skip
 _SOBE = {k: re.compile(p) for k, p in SOBE.items()}
-_DESCE = re.compile(r"subsequentes|automaticamente prorrogad|encontram-se|definid[oa]s? no termo|reposicao|vantajosidade|salarios?\b|decimo terceiro|empregados alocados|facultada a defesa")
+_DESCE = re.compile(r"subsequentes|automaticamente prorrogad|encontram-se|definid[oa]s? no termo|reposicao|vantajosidade|salarios?\b|decimo terceiro|empregados alocados|facultada a defesa|vedada a inclusao|demais custos|podera ser extinto|solicitada pel[oa] contratad[oa] se referir|desconto sobre o orcamento")
+
+# fala das mesmas palavras, mas é outro assunto: não entra nem quando é o único trecho achado
+_GARANTIA = re.compile(r"garantia (?:\w+ )?(?:for|seja) utilizad|respectiva reposicao|garantia (?:contratual )?devera ser (?:ajustada|renovada)|a garantia assegurara|nao pague o premio")
+_ALHEIO = {k: re.compile(p) for k, p in {
+    "reajuste": r"podera ser extinto em caso",
+    "pagamento": r"^[\W\d]*nao (?:for )?efetuado o pagamento|pagamento eventualmente devido|pagamento d\w+ indenizac|divida ativa|pagamento (?:d\w+ |pelo contratado d\w+ )?(?:multas?|verbas|salarios?|subcontratad\w+|fornecedores)|(?:inadimplemento|descumprimento) d\w+ clausulas|recolhimento d\w (?:fgts|inss)|(?:prazo|data|forma)s? de pagamento d\w+ salario",
+    "atraso": r"(?:nao|falta de|ausencia de) divulgacao d|atraso superior a [^;]{0,60}(?:autoriza|rescis|extin)\w*[^;]{0,60}(?:descumprimento|administracao a promover)",
+}.items()}  # fmt: skip
 
 
 def _nota(k: str, c: Clausula, t: str, m: re.Match, melhor: re.Pattern, assinado: bool) -> float:
     n = 3.0 * bool(melhor.search(t)) + 2.0 * (m.start() < 80) + 1.0 * (60 <= len(t) <= 900) + 3.0 * bool(k in _SOBE and _SOBE[k].search(t))
     n += 1.0 * bool(re.search(r"\b(sera|serao|devera|podera|fica|vedad|nao)\b", t)) + 3.0 * assinado - 2.0 * bool(_DESCE.search(t))
+    n -= 1.5 * (k == "pagamento" and bool(re.search(r"\befetuar o pagamento", t)))  # a lista de obrigações só remete à cláusula de pagamento
     n -= 6.0 * (len(t) < 110 and (c.texto.isupper() or bool(re.match(r"[\d. ]*clausula|[\d. ]+[a-z ]+$", t))))  # título
     return n - 3.0 * (len(t) < 40) - 2.0 * (not c.confiavel) - 3.0 * bool(re.search(r"\.{5}|…{2}|_{4}", t)) - 1.0 * (len(t) > 1800)
 
@@ -81,6 +91,22 @@ def data_base(trechos: list[str]) -> str:
     return v.pop().isoformat() if len(v) == 1 else ""
 
 
+def _ate_o_fim(cs: list[Clausula], i: int) -> Clausula:
+    """A frase começada em `i` com as linhas de baixo do mesmo item, sem o cabeçalho ou rodapé da página que ficou no meio."""
+    junto, paginas = [cs[i].texto], [*cs[i].continua]
+    for c in cs[i + 1 : i + 5]:
+        x = dobrar(c.texto)
+        if c.numero != cs[i].numero or re.match(r"\d+\.\d", x) or len(" ".join(junto)) > 900:
+            break
+        if re.search(r"\bcep ?\d{2}|pagina ?:? ?\d+ ?(?:de|\||/)", x):
+            continue
+        junto.append(c.texto)
+        paginas += [c.pagina] if c.pagina and c.pagina not in (cs[i].pagina, *paginas) else []
+        if re.search(r"[.;:] ?$", x):
+            break
+    return replace(cs[i], texto=" ".join(junto), continua=paginas) if len(junto) > 1 else cs[i]
+
+
 def ler(docs: list[Documento]) -> list[dict]:
     achados: dict[str, list] = {}
     bases: list[str] = []
@@ -94,8 +120,11 @@ def ler(docs: list[Documento]) -> list[dict]:
                 bases.append(t if re.search(r"[.;:] ?$", t) or i + 1 == len(d.clausulas) else t + " " + dobrar(d.clausulas[i + 1].texto)[:120])
             if len(t) < 25:
                 continue
+            if assinado and "reajust" in t and re.search(r"reajustad|aplicacao", t) and not re.search(r"[.;:] ?$", t):
+                c = _ate_o_fim(d.clausulas, i)  # o PDF quebrou a frase antes do nome do índice
+                t = dobrar(c.texto)
             for k, (_, _, p, melhor) in TEMAS.items():
-                if m := p.search(t):
+                if (m := p.search(t)) and not (k in ("pagamento", "vigencia") and len(t) < 700 and _GARANTIA.search(t)) and not (k in _ALHEIO and _ALHEIO[k].search(t) and not (k in _SOBE and _SOBE[k].search(t))):
                     achados.setdefault(k, []).append((_nota(k, c, t, m, melhor, assinado), t, c, assinado))
     out = []
     for k, (g, nome, _, _) in TEMAS.items():

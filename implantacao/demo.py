@@ -79,6 +79,9 @@ def exemplo(pacote: Path, id_: str, ex: Path) -> dict:
     for n, x in (("analise", analise), ("relatorio", rel)):
         (ex / f"{n}.json").write_text(json.dumps(x, ensure_ascii=False), encoding="utf-8")
     (ex / "relatorio.pdf").write_bytes(pdf(rel))
+    # para "Conferir agora" saber se o órgão publicou ou tirou arquivo depois desta leitura
+    arquivos = json.loads((pacote / "processo.json").read_text(encoding="utf-8")).get("arquivos", [])
+    (ex / "arquivos.json").write_text(json.dumps([[a["sequencialDocumento"], a.get("titulo") or ""] for a in arquivos], ensure_ascii=False), encoding="utf-8")
     pncp = f"https://pncp.gov.br/app/editais/{proc['orgaoEntidade']['cnpj']}/{proc['anoCompra']}/{proc['sequencialCompra']}"
     return {"id": id_, "nome": titulo(rel), **resumir(rel), "resumo": resumir(rel), "docs": docs, "pncp": pncp, "marcado": next(ex.glob("marcado.*")).name}
 
@@ -88,25 +91,26 @@ PAPEIS = [("fgts", "", 3), ("cndt", "", 20), ("fazenda_federal", "", 101), ("faz
 DONA, CONTRATOS, PAPELADA = (f"{n}@exemplo.com.br" for n in ("mariana.costa", "rafael.nogueira", "luiza.andrade"))
 CONTATO = "beatrizalmeidafelicio@gmail.com"  # o que a página mostra para quem quer contratar
 CNPJ = "84716302000150"  # não consta na Receita
-EMPRESA = "Aroeira Norte Engenharia e Serviços Ltda."  # empresa, cidade e pessoas inventadas
+EMPRESA = "Aroeira Norte Serviços Prediais Ltda."  # empresa, cidade e pessoas inventadas
 TIMBRE = {"razao": EMPRESA, "cidade": "Serra Alva", "uf": "GO", "endereco": "Av. das Aroeiras, 1200, sala 4, Centro", "contato": "contratos@exemplo.com.br", "assina": "Mariana Costa", "cargo": "Diretora de Contratos", "logo": "data:image/png;base64," + base64.b64encode((AQUI / "logo_exemplo.png").read_bytes()).decode()}
-MESA = [("vamos", DONA, 9), ("", "", 5), ("vamos", CONTRATOS, 16), ("talvez", DONA, 22), ("", "", 28), ("nao", "", 12), ("vamos", CONTRATOS, 37)]
+# as primeiras licitações da linha de comando, que são do ramo da empresa; as outras ficam só na página de exemplos
+MESA = [("vamos", DONA, 9), ("", "", 5), ("vamos", CONTRATOS, 16), ("talvez", DONA, 22), ("nao", "", 12)]
 # pedidos já feitos ao órgão: contrato no PNCP, etapa, processo e há quantos dias foi protocolado
-PEDIDOS = [("13100722000160-2-000111/2025", "protocolado", "2026/00418-7", 9), ("37115482000135-2-000157/2025", "analise", "00052-00031874/2026-55", 37), ("00509968000148-2-004643/2025", "publicado", "6002314/2026-00", 41)]
+PEDIDOS = [("14951451000119-2-000026/2025", "protocolado", "2026/00418-7", 9), ("41814509000155-2-000003/2025", "analise", "0418/2026", 37), ("00509968000148-2-004643/2025", "publicado", "6002314/2026-00", 41)]
 BALANCO = {"exercicio": 2025, "ativo_circulante": 4_218_300.40, "realizavel": 312_000, "ativo_total": 7_905_640.15, "passivo_circulante": 2_604_118.90, "passivo_longo": 1_122_450, "patrimonio": 4_179_071.25, "capital": 2_000_000}
 # (o que comprova, quem emitiu, início e fim em dias, quantidades, registro no conselho, CAT, responsável técnico)
 ATESTADOS = [
     ("Serviços de limpeza, asseio e conservação predial, com fornecimento de mão de obra, materiais e equipamentos", "Prefeitura de Serra Alva", -1400, -305, [(12500, "m²"), (42, "postos")], False, "", ""),
-    ("Fornecimento de lâmpadas LED e material elétrico para prédios públicos", "Câmara Municipal de Serra Alva", -800, -440, [(3200, "unidades")], False, "", ""),
-    ("Execução de pavimentação asfáltica, terraplanagem e drenagem de vias urbanas", "Município de Pedra Clara", -1100, -500, [(18000, "m²")], True, "1020260001847", "Paulo Tavares, engenharia civil"),
+    ("Serviços de dedetização, desratização e controle de pragas em prédios públicos", "Câmara Municipal de Serra Alva", -800, -440, [(9600, "m²")], False, "", ""),
+    ("Manutenção predial preventiva e corretiva, com serviços elétricos, hidráulicos e civis", "Município de Pedra Clara", -1100, -500, [(18000, "m²")], True, "1020260001847", "Paulo Tavares, engenharia civil"),
     ("Serviços de portaria e controle de acesso", "Hospital Regional de Serra Alva", -1090, -5, [(65, "postos")], False, "", ""),
 ]
 AVISO = "Os contratos estão publicados no PNCP, mas são de empresas diferentes, reunidos aqui. No radar, nos concorrentes e nos preços, os nomes dos fornecedores foram omitidos. A busca funciona com as suas palavras, sobre um recorte do PNCP do dia indicado. As certidões, os atestados, o balanço, os pedidos ao órgão, as notas a receber, os custos do lance, a parceira com sanção, as pessoas, a cidade e as datas das licitações também são inventados."
 
 
 # notas inventadas: contrato no PNCP, número, emitida há, prazo, valor líquido e recebida há (None: em aberto)
-NOTAS = [("37115482000135-2-000157/2025", "1187", 97, 30, 48_310.72, None), ("37115482000135-2-000157/2025", "1214", 66, 30, 48_310.72, None), ("13100722000160-2-000111/2025", "1230", 48, 30, 21_964.05, None),
-         ("13100722000160-2-000111/2025", "1251", 18, 30, 21_964.05, None), ("00509968000148-2-004643/2025", "1209", 88, 30, 17_402.90, 21)]  # fmt: skip
+NOTAS = [("62428073000136-2-000023/2025", "1187", 97, 30, 48_310.72, None), ("62428073000136-2-000023/2025", "1214", 66, 30, 48_310.72, None), ("08778268000160-2-001619/2025", "1230", 48, 30, 21_964.05, None),
+         ("08778268000160-2-001619/2025", "1251", 18, 30, 21_964.05, None), ("00509968000148-2-004643/2025", "1209", 88, 30, 17_402.90, 21)]  # fmt: skip
 PARCEIRA = {"cnpj": "22222222000100", "nome": "Parceira fictícia Ltda.", "propria": False, "sancoes": [{"cadastro": "CEIS", "categoria": "Impedimento de licitar e contratar", "orgao": "Prefeitura de Pedra Clara", "uf": "GO", "fim": "2027-08-14", "alcance": "No ente que aplicou", "mesmo": True, "cnpj": "22222222000100", "processo": "0418/2025"}]}  # CNPJ impossível: os dígitos não batem
 
 
@@ -159,6 +163,7 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
     empresa.hoje = lambda: dia
     empresa.Vigia.comecar = lambda self: None
     empresa.Vigia.conferir_radar = lambda self, *a: None
+    empresa.Vigia.achar_orcamento = lambda self, i: None  # chegaria no meio da montagem e mudaria a conta entre uma tela e outra
     d = lambda n: (dia + timedelta(days=n)).isoformat()
     with tempfile.TemporaryDirectory() as t:
         do_radar = json.loads((AQUI / "radar_exemplo.json").read_text(encoding="utf-8"))
@@ -196,7 +201,7 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
                 (pasta / "relatorio.json").write_text(json.dumps(rel), encoding="utf-8")
                 banco.iniciar(a, None, "contrato:" + x["base"]["controle"])
                 banco.estado(a, "pronta")
-                g.campos("carteira", ids[x["base"]["controle"]], termos=json.dumps(x["termos"]), termos_em=time.time(), leitura=a, dados=json.dumps(resumir(rel)))
+                g.campos("carteira", ids[x["base"]["controle"]], termos=json.dumps(x["termos"]), termos_em=time.time(), leitura=a, dados=json.dumps({**resumir(rel), "orcamento": {}}))
             for tipo, nome, n in PAPEIS:
                 g.novo_papel(e, tipo, nome, None if n is None else d(n))
             for o, org, a, z, qs, registro, cat, tecnico in ATESTADOS:
@@ -272,7 +277,7 @@ def painel(saida: Path, exemplos: list[dict], dia: date, real: str) -> dict:
             for a, i in nomes.items():
                 p = saida.parent / i / "analise.json"
                 p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), **{k: v for k, v in ver(f"analises/{a}").items() if k in ("mesa", "cruzado", "sinal", "limite_pedido", "sessao", "atestados", "tem_atestados", "economica")}}, ensure_ascii=False), encoding="utf-8")
-    usuario = {"email": DONA, "dono": DONA, "membro": False, "assinante": False, "plano": "empresa", "usadas": len(exemplos), "total": 400}
+    usuario = {"email": DONA, "dono": DONA, "membro": False, "assinante": False, "plano": "empresa", "usadas": len(exemplos), "total": _planos()["empresa"].analises}
     orgaos = sorted(p.stem[6:] for p in saida.glob("orgao-*.json"))
     return {"hoje": dia.isoformat(), "orgaos": orgaos, "demo": {"aviso": AVISO, "usuario": usuario}, "contratos": list(ids.values())}
 
@@ -350,8 +355,8 @@ def telas(saida: Path, exemplos: list[dict], contratos: list[str], orgaos: list[
     js = (TELAS / "app.js").read_text(encoding="utf-8")
     js = js.replace("location.pathname", "caminho()")
     js = trocar(js, "moldura();const p=caminho(),u=EU.usuario;", "const p=caminho();EU.usuario=noPainel(p)?EU.demo.usuario:null;const u=EU.usuario;moldura();")
-    js = trocar(js, "nv('/documentos','Documentos'),nv('/conta','Conta')]", "nv('/documentos','Documentos'),nv('/','Sair do exemplo')]")
-    js = trocar(js, "nv('/entrar','Entrar'),lk_bt(", "nv('/hoje','Painel de exemplo'),lk_bt(")
+    js = trocar(js, "nv('/documentos','Documentos'),nv('/conta','Conta')]", "nv('/documentos','Documentos'),nv('/planos','Planos'),nv('/','Sair do exemplo')]")
+    js = trocar(js, "nv('/planos','Planos'),nv('/entrar','Entrar')]", "nv('/planos','Planos'),nv('/hoje','Painel de exemplo')]")
     js = trocar(js, "function entrar(){", "function entrar(){return ir('/analisar')}function entrarSite(){")
     js = trocar(js, "    itens.length>0&&el('dl',{class:'fatos'}", "    faixaGratis(),itens.length>0&&el('dl',{class:'fatos'}")
     site = (TELAS / "site.js").read_text(encoding="utf-8").replace("location.pathname", "caminho()")
@@ -370,7 +375,6 @@ def telas(saida: Path, exemplos: list[dict], contratos: list[str], orgaos: list[
     js = trocar(js, ",lk('/entrar','Analise o seu de graça')", ",el('a',{href:EU.exemplos.find(e=>e.id===A.id).pncp,target:'_blank',rel:'noopener'},'Ver no PNCP'),lk('/analisar','Analisar o seu grátis')")  # fmt: skip
     (saida / "app.js").write_text(js, encoding="utf-8")
     emp = (TELAS / "empresa.js").read_text(encoding="utf-8").replace("location.pathname", "caminho()")
-    emp = trocar(emp, "history.replaceState({},'',caminho())", "0")
     # no exemplo o contrato não tem as páginas, então o botão leva ao PNCP
     emp = trocar(emp, "el('a',{class:'bt',href:'/a/'+c.leitura},'Ver nas páginas do contrato')", "el('a',{class:'bt',href:c.pncp,target:'_blank',rel:'noopener'},'Abrir o contrato no PNCP')")
     (saida / "empresa.js").write_text(emp, encoding="utf-8")

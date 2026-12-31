@@ -21,7 +21,7 @@ import requests
 from fastapi import Body, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from .. import abertas, aditivo, atestados, balanco, cadastro, casa_pncp, concorrentes, gestao, indicadores, lance, ocr, orcamento, orgao, pagamentos, pca, pncp, precos, radar, raiox, ramo, reajuste, sancoes, vendas
+from .. import abertas, aditivo, atestados, balanco, cadastro, casa_pncp, concorrentes, gestao, indicadores, lance, nomes, ocr, orcamento, orgao, pagamentos, pca, pncp, precos, radar, raiox, ramo, reajuste, sancoes, vendas
 from ..assunto import trocas
 from ..contratos import CAMPOS, Indice, cnpj_valido, coletar
 from ..habilitacao import TIPOS, rotulo
@@ -395,6 +395,8 @@ def abrir_contrato(r: dict, dia: date) -> dict:
     s = gestao.situacao(base, termos if r["controle"].startswith("manual:") is False else [], para, dia)
     if s["reajuste"] and dados.get("data_base") and not ajustes.get("reajuste"):
         s["reajuste"]["base"] = dados["base_onde"]
+    if base.get("orgao"):  # as telas, os avisos e os ofícios usam o nome como se escreve
+        base["orgao"] = nomes.orgao(base["orgao"], base.get("uf"))
     return {**base, "id": r["id"], "empresa": r["empresa"], "s": s, "termos": termos, "termos_em": r["termos_em"], "ajustes": ajustes, "dados": dados,
             "leitura": r["leitura"], "fora": bool(r["fora"]), "manual": r["controle"].startswith("manual:"), "eh_contrato": gestao.eh_contrato(base), "pncp": link_pncp(r["controle"])}  # fmt: skip
 
@@ -1383,7 +1385,7 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             "maior": maior and {"id": maior["id"], "orgao": maior["orgao"], "mes": maior["estimativa"]["mes"], "atrasado": maior["estimativa"]["atrasado"]}, "risco": risco,
             "empresa": ficha, "agenda": g.agenda(u["id"], e["id"]), "novidades": g.novidades(u["id"], u["so"]), "abertas": n_abertas(e), "equipe": g.pessoas(u["id"], e["id"]),
             "vigentes": len(viv), "valor": sum(c["valor"] or 0 for c in viv if (c["valor"] or 0) <= raiox.VALOR_MAXIMO), "sem_conferir": sum(c["termos"] is None and not c["manual"] and c["eh_contrato"] and c["s"]["estado"] in ("vigente", "a_iniciar", "incerto") for c in cs), "lidos": sum(bool(c["dados"]) for c in viv),
-            "reajuste": {"contratos": len(anos), "mes": round(sum((c.get("estimativa") or {}).get("mes") or 0 for c in anos), 2), "atrasado": round(sum((c.get("estimativa") or {}).get("atrasado") or 0 for c in anos), 2)},
+            "reajuste": {"contratos": len(anos), "com_valor": sum(bool((c.get("estimativa") or {}).get("mes")) for c in anos), "mes": round(sum((c.get("estimativa") or {}).get("mes") or 0 for c in anos), 2), "atrasado": round(sum((c.get("estimativa") or {}).get("atrasado") or 0 for c in anos), 2)},
             "pedidos": funil(e["id"], cs, anos), "receber": pagamentos.resumir(g.notas(e["id"]), hoje()),
             "em_disputa": len(lic), "papeis": len(papeis), "cobertura": v.indice.cobertura() if v.indice else None, "hoje": hoje().isoformat(),
         }  # fmt: skip
@@ -1428,7 +1430,11 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
     @app.get("/api/empresas/{empresa}/contratos")
     def contratos(e: dict = Depends(minha_empresa)):
         ficha = ficha_empresa(e)
-        return {"contratos": [enxuto(c) for c in g.contratos(e["id"])], "cobertura": v.indice.cobertura() if v.indice else None, "empresa": ficha}
+        cs = g.contratos(e["id"])
+        g.com_pedidos(e["id"], cs)
+        falta = {c["id"] for c in a_pedir([c for c in cs if c["s"]["estado"] == "vigente" and c["eh_contrato"] and not c["fora"]])}
+        anda = {c["id"] for c in cs for p in c["pedidos"] if p["estado"] in ("protocolado", "analise")}
+        return {"contratos": [{**enxuto(c), "a_pedir": c["id"] in falta, "fez_ano": c["id"] in falta or c["id"] in anda, "pedido_anda": c["id"] in anda} for c in cs], "cobertura": v.indice.cobertura() if v.indice else None, "empresa": ficha}
 
     @app.post("/api/empresas/{empresa}/contratos")
     def contrato_manual(e: dict = Depends(minha_empresa), u: dict = Depends(pessoa), d: dict = Body()):
@@ -1826,7 +1832,9 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         a = banco.analise(c["leitura"]) if c["leitura"] else None
         if a and a["estado"] == "pronta":
             regras = json.loads((fila.pasta(a["id"]) / "relatorio.json").read_text(encoding="utf-8"))["regras"]
-        return {**enxuto(c), "empresa": r["empresa"], "termos": sorted(ts, key=lambda t: t["data"]), "regras": regras, "leitura_estado": a["estado"] if a else "", "leitura_erro": a["erro"] if a else "", "enviado": bool(a and a["endereco"].startswith("contrato:avulso:")), "pedido": pedido_de(i, r["empresa"]),
+        g.estimar([c], hoje())
+        ano = raiox.fez_ano(c["s"], hoje()) if c["eh_contrato"] and c["s"]["estado"] == "vigente" and not c["fora"] else None
+        return {**enxuto(c), "estimativa": c.get("estimativa"), "fez_ano": ano and ano.isoformat(), "empresa": r["empresa"], "termos": sorted(ts, key=lambda t: t["data"]), "regras": regras, "leitura_estado": a["estado"] if a else "", "leitura_erro": a["erro"] if a else "", "enviado": bool(a and a["endereco"].startswith("contrato:avulso:")), "pedido": pedido_de(i, r["empresa"]),
                 "aditivo": aditivo.limite(c, c["termos"], c["ajustes"]), "notas": notas_de(r["empresa"], i), "cobranca": regra_do_atraso(c)}
 
     @app.put("/api/contratos/{i}")

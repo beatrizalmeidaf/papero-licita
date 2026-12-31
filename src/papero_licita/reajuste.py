@@ -36,9 +36,13 @@ def serie(indice: str, guarda: Path) -> dict[str, Decimal]:
         velho = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else None
         if not velho or time.time() - velho["quando"] > 12 * 3600:
             try:
-                r = requests.get(f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.{SERIES[indice]}/dados",
-                                 params={"formato": "json", "dataInicial": "01/01/2018"}, timeout=20)  # fmt: skip
-                if r.status_code != 200:  # com data final no mês corrente ele devolve 304, sem corpo
+                # às vezes ele devolve 304, sem corpo, para um endereço exato; o mesmo pedido com outra data inicial vem
+                for de in ("01/01/2018", "01/12/2017", "01/11/2017"):
+                    r = requests.get(f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.{SERIES[indice]}/dados",
+                                     params={"formato": "json", "dataInicial": de}, timeout=20)  # fmt: skip
+                    if r.status_code != 304:
+                        break
+                if r.status_code != 200:
                     raise ValueError(f"resposta {r.status_code}")
                 meses = {f"{x['data'][6:]}-{x['data'][3:5]}": x["valor"] for x in r.json()}
                 if not meses or not all(re.fullmatch(r"-?\d+(\.\d+)?", v) for v in meses.values()):

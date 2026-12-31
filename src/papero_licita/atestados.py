@@ -62,8 +62,8 @@ def _janela(c: Clausula, m: re.Match, lado: int = 170) -> str:
     return x[a:b]
 
 
-_PRAXE = re.compile(r"^(?:[\W\d_]|(?:\b(?:de|do|da|dos|das|em|no|na|com|para|e|o|a|os|as|ao|pelo|menos|minim[oa]s?|quantidades?|quantitativos?|equivalentes?|correspondentes?|aproximad\w+|total|igual|superior|ou|area|volume|extensao|unidades?|servicos? de|servicos?|execucao|executad\w+|fornecimento|prestacao|comprov\w+|atestad\w+|item|parcela|sendo|cada|que|ja|tenha|um|uma|minimamente|[ivx]+|[a-z])\b))*")
-_CORTE = re.compile(r"[;.:]\s|\s[–—|-]\s|,? (?:conforme|nos termos|com caracteristicas|compativ|similar|de complexidade|em (?:um|unico|no minimo)|por meio|mediante|atraves|que (?:comprov|demonstr)|contendo|para (?:fins|comprov)|no periodo|durante|devidamente|emitid|fornecid|ou \d|estruturad|equivalente|considerando)|, (?:em|com|por|no|na|sendo|o que|a ser|nao)\b|\(")
+_PRAXE = re.compile(r"^(?:[\W\d_]|(?:\b(?:de|do|da|dos|das|em|no|na|com|para|e|o|a|os|as|ao|pelo|menos|minim[oa]s?|quantidades?|quantitativos?|equivalentes?|correspondentes?|aproximad\w+|total|igual|superior|ou|area|volume|extensao|unidades?|servicos? (?:continu\w+ )?de|servicos?|execucao|execut(?:ad\w+|ou)|prestou|satisfatoriamente|licitante|empresa|fornecimento|prestacao|comprov\w+|atestad\w+|item|parcela|sendo|cada|que|ja|tenha|um|uma|minimamente|[ivx]+|[a-z])\b))*")
+_CORTE = re.compile(r"[;.:]\s|\s[–—|-]\s|,? (?:conforme|nos termos|com caracteristicas|compativ|similar|de complexidade|em (?:um|unico|no minimo)|por meio|mediante|atraves|que (?:comprov|demonstr)|contendo|para (?:fins|comprov)|no periodo|durante|devidamente|(?:com|em|sob) (?:o )?(?:regime de )?(?:dedicacao|empreitada)|em regime|emitid|fornecid|ou \d|estruturad|equivalente|considerando)|, (?:em|com|por|no|na|sendo|o que|a ser|nao)\b|\(")
 
 
 def servico(trecho: str, quanto: float, unidade: str) -> str:
@@ -152,7 +152,7 @@ def exigido(docs: list[Documento]) -> dict | None:
                 for n, u, m in _quantias(t):
                     antes = t[max(0, m.start() - 160) : m.start()]
                     perto = listado or _MIN.search(antes) or re.search(r"contrato\W{0,3}s?\W{0,2} que comprove|comprov\w+ (?:a|de) (?:execucao|fornecimento|prestacao)", t) or not ancora and re.search(r"\d ?(?:m2|m3|m²|m³|km|kg|postos|horas|unidades|und?)\W*$", t)
-                    if not perto or re.search(r"(?:cada|por|semanais|diari\w+|jornada de|prazo de|ate|r\$|total (?:estimado )?de|correspondentes? as|teto de|distan\w+[^.;]{0,30}|capacidade (?:minima )?(?:para|de)) ?$", antes) or re.search(r"^ ?(?:semana|diari|mensais|uteis|por (?:dia|semana)|antes|de antecedencia|apos)", t[m.end() :]):
+                    if not perto or re.search(r"(?:cada|por|semanais|diari\w+|jornada de|prazo de|ate|r\$|total (?:estimado )?de|correspondentes? as|\d ?% ?(?:\([^)]*\) ?)?d[aeo]s?|teto de|distan\w+[^.;]{0,30}|capacidade (?:minima )?(?:para|de)) ?$", antes) or re.search(r"^ ?(?:semana|diari|mensais|uteis|por (?:dia|semana)|antes|de antecedencia|apos)", t[m.end() :]):
                         continue
                     if u == "horas" and re.search(r"prazo|antecedencia|jornada|carga horaria", antes) or n < 2 and u in ("unidades", "equipamentos", "veículos", "m", "litros", "pontos"):
                         continue
@@ -302,6 +302,9 @@ RARA = 5.5  # peso de palavra que está em menos de 0,4% dos contratos, como "po
 
 def cruzar(exige: dict | None, objeto: str, meus: list[dict], hoje: date, peso=lambda k: 1.0, pede: list[str] = ()) -> dict:
     """Para uma licitação: os atestados do mesmo assunto, do mais parecido ao menos, e a conta do que o edital cobra."""
+    # só o nome do serviço cobrado, sem o resto da frase do edital; uma palavra comum sozinha não basta
+    nomes_ = [q["servico"] for q in (exige or {}).get("quantidades") or [] if q.get("servico") and (len(r := raizes(q["servico"])) > 1 or any(peso(k) >= RARA for k in r))]
+    pede = [*pede, *nomes_]
     lista = []
     for a in meus:
         nota, comum = max((parecenca(x, a["objeto"], peso) for x in (objeto, *pede)), key=lambda x: x[0])

@@ -27,7 +27,7 @@ QPS, LARG, ALT, PROCESSOS = 60, 1920, 1080, 12
 CHROMIUM = os.environ.get("CHROMIUM") or None
 TELAS = Path(__file__).resolve().parent.parent / "src" / "papero_licita" / "web" / "telas"
 # o objeto oficial não cabe na cena: um nome curto para cada contrato do painel de exemplo
-SERVICO = {"TRIBUNAL SUPERIOR DO TRABALHO": "manutenção de nobreaks", "POLICIA CIVIL DO DISTRITO FEDERAL": "manutenção"}
+SERVICO = {"Ministério Público (PA)": "manutenção de ar-condicionado", "Tribunal Superior do Trabalho": "manutenção de nobreaks"}
 real = lambda t: float(re.search(r"R\$\s*([\d.]+,\d\d)", t)[1].replace(".", "").replace(",", "."))
 b64 = lambda p: base64.b64encode(Path(p).read_bytes()).decode()
 
@@ -97,6 +97,8 @@ def fotografar(url: str, t: Path) -> dict:
             """A conta abre com o que o contrato diz; sem isso, com a ficha para preencher."""
             if pg.locator("#reajuste .bt:text-is('Fazer a conta')").count():
                 pg.click("#reajuste .bt:text-is('Fazer a conta')")
+            elif pg.locator("#a-pedir button").count():
+                pg.click("#a-pedir button")
             pg.wait_for_selector("#reajuste .minuta, #reajuste .ficha", state="attached")
             pg.wait_for_timeout(200)
 
@@ -109,7 +111,7 @@ def fotografar(url: str, t: Path) -> dict:
             if pg.locator("#reajuste .minuta").count():
                 c = json.loads(pg.evaluate("async h => (await fetch('/api/contratos/' + h.split('/').pop())).text()", h))
                 melhor = melhor if mao_de_obra(c) or c["dados"].get("reajuste") != "IPCA" else max(melhor, (real(pg.locator("#reajuste .ganhos").inner_text().split("fim do contrato")[-1]), h))
-        abre(melhor[1].removeprefix("/papero-licita") if casa != url else melhor[1], "#reajuste")
+        abre(melhor[1].removeprefix("/papero-licita") if casa != url else melhor[1], "#a-pedir, #reajuste .bt")
         fazer()
         pg.wait_for_selector("#reajuste .minuta")
         pg.evaluate("document.getElementById('recado').hidden = true")
@@ -122,7 +124,7 @@ def fotografar(url: str, t: Path) -> dict:
         if not folha("oficio", "#reajuste"):
             foto("oficio", "#reajuste .minuta")
 
-        # o edital com dois valores, aberto pelo painel para valer o cruzamento com os atestados
+        # o edital do ramo da empresa, aberto pelo painel para valer o cruzamento com os atestados
         pg.set_viewport_size({"width": 1120, "height": 900})
         abre("/licitacoes", "table")
         pg.locator("tbody a[href$='/a/exemplo']").click()
@@ -131,10 +133,16 @@ def fotografar(url: str, t: Path) -> dict:
         estreita()
         foto("farol", ".farol")
         pg.set_viewport_size({"width": 1120, "height": 900})
-        rel = json.loads(pg.evaluate("async () => (await fetch('/api/analises/exemplo/relatorio')).text()"))
-        v = next(c for c in rel["contradicoes"] if c["nivel"] == "principal" and not c.get("provavel_ruido") and len(c["valores"]) > 1)
         an = json.loads(pg.evaluate("async () => (await fetch('/api/analises/exemplo')).text()"))
-        a = next(c for c in an["atestados"]["contas"] if c["situacao"] == "falta")
+        a = max((c for c in an["atestados"]["contas"] if c["tipo"] == "quantidade" and c["tem"]), key=lambda c: c["situacao"] == "falta")
+
+        # um edital que traz dois valores
+        dois = pg.evaluate("Object.keys(EXEMPLOS)")
+        rels = {e: json.loads(pg.evaluate("async e => (await fetch(`/api/analises/${e}/relatorio`)).text()", e)) for e in dois}
+        dois = next(e for e, r in rels.items() if any(c["nivel"] == "principal" and not c.get("provavel_ruido") and len(c["valores"]) > 1 for c in r["contradicoes"]))
+        abre("/a/" + dois, ".abas")
+        rel = rels[dois]
+        v = next(c for c in rel["contradicoes"] if c["nivel"] == "principal" and not c.get("provavel_ruido") and len(c["valores"]) > 1)
         x |= {"pede": a["pede"], "tem": a["tem"], "unidade": a["unidade"], "soma": bool((an["atestados"].get("soma") or {}).get("pode")), "valores": [y["valor"] for y in v["valores"][:2]], "paginas": [y["fontes"][0]["pagina"] for y in v["valores"][:2]]}
         for n, y in enumerate(v["valores"][:2]):
             f = y["fontes"][0]
@@ -144,6 +152,8 @@ def fotografar(url: str, t: Path) -> dict:
             tam = pg.locator(".pag:has(.risco) img").evaluate("i => [i.naturalWidth, i.naturalHeight]")
             fotos[f"folha{n}"] = {"src": pg.evaluate("async u => { const b = await (await busca(u)).blob(); return await new Promise(ok => { const r = new FileReader; r.onload = () => ok(r.result); r.readAsDataURL(b) }) }", src), "w": tam[0], "h": tam[1], "caixa": [2 * k for k in f["bbox"]]}
             pg.evaluate("fechar()")
+        if not pg.locator(".abas >> text=Perguntar ao órgão").count():
+            pg.click(".mais-abas")
         pg.click(".abas >> text=Perguntar ao órgão")
         pg.wait_for_selector(".minuta")
         estreita()
@@ -211,11 +221,11 @@ cena(T9,n,t=>{surge(h,t,.15);surge(c,t,1.9);c.firstChild.textContent='R$ '+br(di
   for(const k of[0,1]){const f=F['folha'+k],e=n.querySelector('.f'+k),[x0,y0,x1,y1]=f.caixa,z=Math.min(990/(f.w*.86),1.25)*(1+.012*t),m=(y0+y1)/2;surge(e,t,.1+k*.25,90);const X=lim(495-(x0+x1)/2*z,990-f.w*z,0),Y=lim(185-m*z,370-f.h*z,0);e.children[0].style.width=f.w+'px';e.children[0].style.transform=`translate(${X}px,${Y}px) scale(${z})`;Object.assign(e.children[1].style,{left:X+(x0-5)*z+'px',top:Y+(y0-4)*z+'px',width:(x1-x0+10)*z+'px',height:(y1-y0+8)*z+'px',transform:`scaleX(${mole((t-.9-k*.5)/.8)})`})}})}
 {const n=cria(`<div class="txt"><h2>A pergunta ao órgão já sai pronta</h2><p>Com a página e o trecho de cada valor, e o último dia para enviar.</p></div><div class="jan"><img src="${F.pedido.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),b=n.querySelector('.jan'),o=F.pedido,v=o.w*.394;
 cena(T10,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(b,t,.05,90);camera(b.firstChild,o,990,780,[[0,o.w/2,v,o.w],[1.2,o.w/2,v,o.w],[4.6,o.w/2,o.h*.8-v,o.w],[9,o.w/2,o.h*.8-v,o.w]],t)})}
-{const B=990,prop=D.tem/D.pede,n=cria(`<div class="txt"><h2>Seus atestados bastam para este edital?</h2><p>O programa soma o que eles comprovam e mostra se o edital aceita a soma.</p>${D.soma?'<div class="regra">Edital permite somar atestados</div>':''}</div>
+{const B=990,maior=Math.max(D.tem,D.pede),prop=D.tem/maior,propP=D.pede/maior,n=cria(`<div class="txt"><h2>Seus atestados bastam para este edital?</h2><p>O programa soma o que eles comprovam e mostra se o edital aceita a soma.</p>${D.soma?'<div class="regra">Edital permite somar atestados</div>':''}</div>
 <div class="bs" style="position:absolute;left:830px;top:330px;width:${B}px"><div class="rot">O edital pede</div><div class="barra pede"></div><div class="rot" style="margin-top:44px">Os seus somam</div><div style="position:relative"><div class="barra tem"></div><div class="falta"></div></div></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),bs=n.querySelector('.bs'),[r1,b1,r2,cx]=bs.children,[b2,f]=cx.children;
-b1.textContent=br(D.pede)+' '+D.unidade;b2.textContent=br(D.tem)+' '+D.unidade;f.textContent='faltam '+br(falta)+' '+D.unidade;Object.assign(f.style,{left:prop*B-2+'px',width:(1-prop)*B+'px',top:0});b2.style.borderRadius='12px 0 0 12px';
+b1.textContent=br(D.pede)+' '+D.unidade;b2.textContent=br(D.tem)+' '+D.unidade;if(falta>0){f.textContent='faltam '+br(falta)+' '+D.unidade;Object.assign(f.style,{left:prop*B-2+'px',width:(1-prop)*B+'px',top:0});b2.style.borderRadius='12px 0 0 12px'}else{f.textContent='Alcançam. Confira se o serviço é o mesmo.';f.style.cssText='position:static;border:0;color:#065f46;display:block;margin-top:34px'}
 const rg=n.querySelector('.regra');
-cena(T11,n,t=>{surge(h,t,.15);surge(p,t,.5);if(rg)surge(rg,t,1.6);surge(bs,t,.1,70);for(const[e,w]of[[b1,mole((t-.4)/1.2)*B],[b2,mole((t-1)/1.2)*B*prop]]){e.style.width=w+'px';e.style.paddingLeft=Math.min(26,w/2)+'px'}f.style.opacity=mole((t-2)/.6)})}
+cena(T11,n,t=>{surge(h,t,.15);surge(p,t,.5);if(rg)surge(rg,t,1.6);surge(bs,t,.1,70);for(const[e,w]of[[b1,mole((t-.4)/1.2)*B*propP],[b2,mole((t-1)/1.2)*B*prop]]){e.style.width=w+'px';e.style.paddingLeft=Math.min(26,w/2)+'px'}f.style.opacity=mole((t-2)/.6)})}
 {const w=990,hf=Math.min(820,F.farol.h*w/F.farol.w),n=cria(`<div class="txt"><h2>Saiba o que falta antes de decidir</h2><p>Cada pendência com a página do edital e o botão que resolve.</p></div><div class="jan" style="top:${540-hf/2}px;height:${hf}px"><img src="${F.farol.src}"></div>${pe}`),[h,p]=n.querySelectorAll('h2,p'),s=n.querySelector('.jan');
 cena(T12,n,t=>{surge(h,t,.15);surge(p,t,.5);surge(s,t,.05,90);const v=hf*F.farol.w/w/2;camera(s.firstChild,F.farol,w,hf,[[0,F.farol.w/2,v,F.farol.w],[1.6,F.farol.w/2,v,F.farol.w],[4,F.farol.w/2,F.farol.h-v,F.farol.w],[9,F.farol.w/2,F.farol.h-v,F.farol.w]],t)})}
 /* o que foi medido: a barra cresce até o número, e a ressalva fica na tela a cena inteira */

@@ -22,7 +22,7 @@ async function indicadoresTela(){if(!naTela('/indicadores'))return;if(!await emp
       kpi('Notas em atraso',nota?semCent(deve[1]):'Sem notas',nota?deve[0]?pl(deve[0],'nota vencida','notas vencidas'):'nada vencido':'cadastre para acompanhar','/recebimentos',deve[0]&&'ruim'),
       kpi('Acaba em 180 dias',F.n?semCent(F.valor):'Nada',pl(F.n,'contrato','contratos'),F.n&&'#acabam')),
     el('section',{class:'ficha'},el('div',{},el('h2',{},cheio.valor&&sobra<100?`Sem renovar nada, em ${mesNome(ult.m)} restam ${sobra}% da receita de ${mesNome(cheio.m)}`:'Receita contratada por mês'),el('p',{class:'fraco'},'Valor dos contratos em vigor, dividido por igual nos meses que ele cobre, até cada contrato acabar.')),
-      colunas('Receita contratada por mês',meses12(R,x=>x.valor),{frase:x=>`${mesNome(x.m)}: ${reais(x.valor)}, ${pl(x.n,'contrato','contratos')}`}),
+      colunas('Receita contratada por mês',meses12(R,x=>x.valor),{abre:1,frase:x=>`${mesNome(x.m)}: ${reais(x.valor)}, ${pl(x.n,'contrato','contratos')}`}),
       emTabela(['Mês','Receita contratada','Contratos'],R.map(x=>[mesNome(x.m),el('span',{class:'num'},reais(x.valor)),el('span',{class:'num'},x.n)])),
       el('p',{class:'fraco peq'},'Não é previsão de faturamento: contrato por demanda e ata podem render menos.',D.receita.sem_valor>0&&` ${pl(D.receita.sem_valor,'contrato ficou','contratos ficaram')} de fora por não ter valor ou prazo publicado.`)),
     el('div',{class:'dois-lados'},
