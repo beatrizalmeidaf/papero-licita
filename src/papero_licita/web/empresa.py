@@ -1376,6 +1376,13 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
         papeis = g.papeis(e["id"])
         lic = [x for x in g.licitacoes(u["id"], e["id"], papeis) if (u["so"] is None or x["empresa"]) and x["decisao"] != "nao" and x["sessao"] and x["sessao"] >= hoje().isoformat()]
         maior = max((c for c in anos if (c.get("estimativa") or {}).get("mes")), key=lambda c: (c["estimativa"]["lido"], c["estimativa"]["mes"]), default=None)  # com o índice lido no contrato, o ofício já sai pronto
+        contas = sorted((c for c in anos if (c.get("estimativa") or {}).get("mes")), key=lambda c: -c["estimativa"]["mes"])
+        notas, deve = g.notas(e["id"]), {}
+        for n in notas:
+            if (s := pagamentos.situacao(n, hoje()))["estado"] == "atrasada":
+                d = deve.setdefault(n["contrato"], {"id": n["contrato"], "aberto": 0.0, "atraso": 0})
+                d.update(aberto=round(d["aberto"] + s["aberto"], 2), atraso=max(d["atraso"], s["atraso"]))
+        nome = {c["id"]: c["orgao"] for c in cs}
         ats, risco = g.atestados(e["id"]), None
         for x in sorted(lic, key=lambda x: x["sessao"]):  # a disputa mais próxima com algo que pode impedir
             if (s := v.sinal(x, papeis, ats, e["id"])) and s["cor"] == "vermelho":
@@ -1385,8 +1392,10 @@ def ligar(app, cfg: Config, banco: Banco, fila: Fila, pessoa, freia) -> tuple[Ge
             "maior": maior and {"id": maior["id"], "orgao": maior["orgao"], "mes": maior["estimativa"]["mes"], "atrasado": maior["estimativa"]["atrasado"]}, "risco": risco,
             "empresa": ficha, "agenda": g.agenda(u["id"], e["id"]), "novidades": g.novidades(u["id"], u["so"]), "abertas": n_abertas(e), "equipe": g.pessoas(u["id"], e["id"]),
             "vigentes": len(viv), "valor": sum(c["valor"] or 0 for c in viv if (c["valor"] or 0) <= raiox.VALOR_MAXIMO), "sem_conferir": sum(c["termos"] is None and not c["manual"] and c["eh_contrato"] and c["s"]["estado"] in ("vigente", "a_iniciar", "incerto") for c in cs), "lidos": sum(bool(c["dados"]) for c in viv),
-            "reajuste": {"contratos": len(anos), "com_valor": sum(bool((c.get("estimativa") or {}).get("mes")) for c in anos), "mes": round(sum((c.get("estimativa") or {}).get("mes") or 0 for c in anos), 2), "atrasado": round(sum((c.get("estimativa") or {}).get("atrasado") or 0 for c in anos), 2)},
-            "pedidos": funil(e["id"], cs, anos), "receber": pagamentos.resumir(g.notas(e["id"]), hoje()),
+            "reajuste": {"contratos": len(anos), "com_valor": sum(bool((c.get("estimativa") or {}).get("mes")) for c in anos), "mes": round(sum((c.get("estimativa") or {}).get("mes") or 0 for c in anos), 2), "atrasado": round(sum((c.get("estimativa") or {}).get("atrasado") or 0 for c in anos), 2),
+                         "lista": [{"id": c["id"], "orgao": c["orgao"], **c["estimativa"]} for c in contas[:5]]},
+            "pedidos": funil(e["id"], cs, anos),
+            "receber": pagamentos.resumir(notas, hoje()) | {"quem": [{**d, "orgao": nome[d["id"]]} for d in sorted(deve.values(), key=lambda d: -d["aberto"]) if d["id"] in nome][:4]},
             "em_disputa": len(lic), "papeis": len(papeis), "cobertura": v.indice.cobertura() if v.indice else None, "hoje": hoje().isoformat(),
         }  # fmt: skip
 

@@ -47,7 +47,8 @@ def estimar(contrato: dict, s: dict, meses: dict[str, Decimal] | None, hoje: dat
         return None
     inicio = gestao.dia(contrato.get("inicio"))
     p = reajuste.parcelas(c["diferenca"], n, max(ano, inicio or ano), hoje, s["fim"])
-    return {"percentual": c["percentual"], "mes": p["mes"], "atrasado": p["atrasado"]}
+    return {"percentual": c["percentual"], "mes": p["mes"], "atrasado": p["atrasado"],
+            "base": c["valor"], "cobre": n, "primeiro": c["primeiro"], "ultimo": c["ultimo"], "meses_atraso": p["meses_atraso"]}  # fmt: skip
 
 
 def doze_meses(meses: dict[str, Decimal] | None) -> float:

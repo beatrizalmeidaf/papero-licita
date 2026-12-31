@@ -18,7 +18,7 @@ TIPOS: dict[str, tuple[str, str, str]] = {
     "identidade": ("juridica", "Documento de identidade dos sócios/representantes", r"cedula de identidade|(documento|carteira) de identidade|\brg\b|documento (oficial )?de identificacao"),
     "cooperativa": ("juridica", "Documentos de cooperativa", r"cooperad[oa]s?|5\.?764|\bdrsci\b|quotas-partes|(documenta|regularidade)[^.;]{0,60}cooperativa"),
     "cnpj": ("fiscal", "Inscrição no CNPJ/CPF",
-        r"(inscricao|registro|prova|comprova\w*|cartao)[^.;]{0,60}(cnpj|cadastro nacional d[ea]s? pessoas? juridicas?|\bcpf\b|cadastro de pessoas fisicas)|cartao (do )?cnpj"),
+        r"(inscricao|registro|prova|comprova\w*|cartao)[^.;]{0,60}(cnpj|cadastro nacional d[ea]s? pessoas? juridicas?|\bcpf\b|cadastro de pessoas fisicas)|cartao (do )?cnpj|^\W*(?:[a-z]{1,3}|[\d.]+)?\W*cadastro nacional d[ea]s? pessoas? juridicas?"),
     "inscricao_contribuinte": ("fiscal", "Inscrição estadual/municipal",
         r"cadastro d?e? ?(de )?contribuintes?|inscricao (estadual|municipal)|contribuintes? (estadual|municipal|distrital)"),
     "fazenda_federal": ("fiscal", "Regularidade com a Fazenda Federal / INSS",
@@ -26,7 +26,7 @@ TIPOS: dict[str, tuple[str, str, str]] = {
     "fazenda_estadual": ("fiscal", "Regularidade com a Fazenda Estadual/Distrital",
         r"(fazendas?|tributos|debitos|regularidade|certidao)[^.;]{0,80}(estadua(l|is)|distrital|do estado(?! onde))|certidao[^;]{0,140}secretaria d[ae] estado d[ae] (economia|fazenda|financas)|(certidao|prova|regularidade)[^;]{0,160}(\bicms\b|circulacao de mercadorias)"),
     "fazenda_municipal": ("fiscal", "Regularidade com a Fazenda Municipal",
-        r"(fazendas?|tributos|debitos|regularidade|certidao)[^.;]{0,90}(municipa(l|is)|do municipio)"),
+        r"(fazendas?|tributos|debitos|regularidade|certidao)[^.;]{0,90}(municipa(l|is)|do municipio)|(certidao|prova|regularidade)[^.;]{0,60}(junto a|perante) o municipio|(certidao|prova|regularidade)[^.;]{0,60}\bao municipio d[aeo]"),
     "fgts": ("fiscal", "Regularidade do FGTS (CRF)", r"\bfgts\b|fundo de garantia (do|por) tempo"),
     "cndt": ("fiscal", "Débitos trabalhistas (CNDT)",
         r"\bcndt\b|debitos? (de natureza )?trabalhistas?|justica do trabalho|regularidade trabalhista"),
@@ -40,7 +40,7 @@ TIPOS: dict[str, tuple[str, str, str]] = {
     "atestado": ("tecnica", "Atestado de capacidade técnica",
         r"atestados?\b|capacidade tecnic[ao]|comprovacao de (aptidao|experiencia|fornecimento anterior)|capacitacao tecnic"),
     "conselho": ("tecnica", "Registro em conselho profissional",
-        r"\b(crea|cau|crm|crf\b(?=[^.;]{0,40}farmac)|cra|crn|coren|cft|oab|crmv|crq|crc)\b|conselho (regional|profissional|de classe)|entidade profissional"),
+        r"\b(crea|cau|crm|crf\b(?=[^.;]{0,40}farmac)|cra|crn|coren|cft|oab|crmv|crq)\b|\bcrc\b(?=[^;]{0,80}contab)|(contab|contador)[^;]{0,80}\bcrc\b|conselho (regional|profissional|de classe)|entidade profissional"),
     "responsavel_tecnico": ("tecnica", "Responsável técnico / equipe",
         r"responsavel tecnico|responsaveis tecnicos|profissional (de nivel superior|habilitado|detentor)|acervo tecnico|\bcat\b|equipe tecnica|pessoal tecnico"),
     "licenca": ("tecnica", "Alvará, licença ou autorização de funcionamento",
@@ -57,10 +57,10 @@ TIPOS: dict[str, tuple[str, str, str]] = {
     "me_epp": ("declaracao", "Declaração/enquadramento ME/EPP",
         r"(declara\w*|enquadramento|comprova\w*|condicao)[^.;]{0,120}(microempresa|empresa de pequeno porte|\bme/epp\b|\bepp\b|lei complementar[^\d]{0,6}123)|limite de faturamento|limite[^.;]{0,30} art\.? 4o?\b|(usufru|benefici)[^;]{0,60}lei complementar[^;]{0,160}certidao simplificada"),
     "idoneidade": ("declaracao", "Declaração: idoneidade / sem fato impeditivo",
-        r"fatos? (impeditiv|supervenient)|declara\w*[^.;]{0,120}(artigo|art\.?) 14\b|declara\w*[^.;]{0,80}(nao (esta|se) enquadra|impedid[ao])|declara\w*[^.;]{0,100}(idoneidade|inidone|impediment)|inidone\w*[^.;]{0,60}declara"),
+        r"fatos? (impeditiv|supervenient)|declara\w*[^.;]{0,120}(artigo|art\.?) 14\b|declara\w*[^.;]{0,80}(nao (esta|se) enquadra|impedid[ao])|declara\w*[^.;]{0,100}(idoneidade|inidone|impediment|impeditiv)|inidone\w*[^.;]{0,60}declara"),
     "proposta_independente": ("declaracao", "Declaração: proposta independente", r"elaboracao independente|declaracao (de )?(proposta )?independente|proposta[^.;]{0,40}de forma independente"),
     "trabalho_forcado": ("declaracao", "Declaração: sem trabalho forçado/degradante", r"trabalho (forcado|degradante)|analogo a? ?d?e? escrav"),
-    "parentesco": ("declaracao", "Declaração: sem vínculo com agentes públicos", r"declara\w*[^.;]{0,200}(parente|vinculo|servidor publico|cargo politico|nepotismo|conflito de interesse)|nao possui[^.;]{0,20} em seu quadro[^.;]{0,60}(servidor|dirigente)|pessoa ligada a[^;]{0,120}parentesco"),
+    "parentesco": ("declaracao", "Declaração: sem vínculo com agentes públicos", r"declara\w*[^.;]{0,200}(parente|vinculo|servidor publico|cargo politico|nepotismo|conflito de interesse)|nao possui[^.;]{0,20} em seu quadro[^.;]{0,60}(servidor|dirigente|agente publico)|pessoa ligada a[^;]{0,120}parentesco"),
     "atende_requisitos": ("declaracao", "Declaração: atende aos requisitos de habilitação",
         r"declara\w*[^.;]{0,120}(atend\w+|cumpr\w+)[^.;]{0,60}(requisitos (de|para|e condicoes|exigidos|do edital)|exigencias (de habilit|do edital|editalicias|do instrumento))"),
     "outro_documento": ("outro", "Documento ou declaração sem tipo conhecido", r"(?!)"),
@@ -86,8 +86,11 @@ FORTE = re.compile(
     r"sob pena|inabilita|desclassifica|\bdever(a|ao)\b|\bdeve(m|ndo)?\b|obrigat|\bvedad|e dever"
 )
 DISPENSA_FORTE = re.compile(
-    r"nao (sera|serao|e|ha|havera) (exigid|necessari|obrigatori|exigencia)|dispensad|facultad|mera faculdade"
+    r"nao (sera|serao|e|ha|havera) (exigid|necessari|obrigatori|exigencia)|dispensad|facultad|mera faculdade|\bfaculta(-se)? (a|ao|as|aos)\b"
 )
+# "poderão deixar de apresentar os documentos que constem no CRC": faculdade, e não exigência
+FACULDADE = re.compile(r"poder(a|ao) (deixar de apresentar|ser dispensad|optar por nao apresentar)|(caso|se) (o |a )?(licitante|empresa|proponente) opt(e|ar) por utilizar|(ficam?|estao|estarao) (dispensad|desobrigad)[oa]s? d[ae] apresenta")
+SE_FOR = re.compile(r"^\W*(?:[a-z]{1,3}\W|[\d.]+)?\W*(caso|se) (a |o )?(licitante|empresa|proponente|interessad[oa]) (tenha|possua|possuir|tiver|seja|for|mantenha) ")
 # a cláusula pede o documento, e não só fala dele
 PEDE = re.compile(
     r"\bprova d[eao]\b|(devera(o)?|deve(m)?|obrigad[oa] a|necessari[oa]|exigid[oa]s?|exigir-se-a|sera(o)?|mediante|por meio d[ae]|atraves d[ae]) (\w+ ){0,3}?(apresent|comprov|declar|exigid|demonstr|envi|encaminh|junt|anex|possuir|ter |estar )"
@@ -213,8 +216,18 @@ def _troca(t: str, tipos: list[str]) -> set[str]:
     ):
         if not re.search(r"fazendas?[^.;]{0,60}(municipa(l|is)\b|do municipio)|\biss(qn)?\b", t):
             fora.add("fazenda_municipal")
-    if "conselho" in tipos and re.search(r"pendencias no crc|cadastro homologado", t):
-        fora.add("conselho")
+    if "certificacao" in tipos and (t.count(" | ") >= 2 or re.search(r"\bselo (procel|inmetro)|btu|\bvolts?\b|\b(110|127|220|380) ?v\b|garantia minima", t)):
+        fora.add("certificacao")  # descrição do produto: o selo é do item, e não um papel da empresa
+    if "menor" in tipos and re.search(r"condenad[oa][^;]{0,160}trabalho infantil", t):
+        fora |= {"menor", "trabalho_forcado"}  # quem não pode participar, e não a declaração
+    if "certificacao" in tipos and re.search(r"icp-? ?brasil|certificac(ao|oes) (digital|eletronica|disponibilizada)", t) and not re.search(r"\biso \d|inmetro|fabricante", t):
+        fora.add("certificacao")  # assinatura digital
+    if "fazenda_estadual" in tipos and re.search(r"fazendas? (publicas? )?municipa(l|is) (e|ou|e/ou) (do )?distrital", t) and not re.search(r"estadu|\bestados?\b|\bicms\b", t):
+        fora.add("fazenda_estadual")
+    if "idoneidade" in tipos and re.search(r"^\W*(?:[\d.]+|[a-z]{1,4})?\W*(a sancao de )?declaracao de inidoneidade (para|de) (licitar|participar)|\bsancao de (impedimento[^.;]{0,40})?declaracao de inidoneidade|(apresentar|prestar) declaracao (ou documentacao )?falsa|(transcurso do prazo|reabilitacao)[^;]{0,200}(penalidade|sancao)|no caso de (impedimento|declaracao de inidoneidade)|documentacao falsa", t):
+        fora.add("idoneidade")  # a punição, e não a declaração
+    if "idoneidade" in tipos and re.search(r"fatos? superven", t) and not re.search(r"declar|impeditiv|inidone", t):
+        fora.add("idoneidade")
     if {"conselho", "atestado"} <= set(tipos) and re.search(
         r"(certidao|certidoes|atestado)[^;]{0,200}(pel[oa]s?|por) (respectiv[oa]s? )?(conselho|entidade) profissional",
         t,
@@ -303,10 +316,14 @@ def _situacao(c: Clausula, t: str, contexto: bool) -> tuple[str, str] | None:
     if not c.confiavel:
         return "revisar", "página com extração insegura"
     pedido = bool(PEDIDO.search(t))
+    if FACULDADE.search(t):
+        return ("revisar", "substitui documentos se a empresa já tiver; não é obrigatório") if contexto else None
+    if SE_FOR.search(t):
+        return "revisar", "só para quem se encaixa na condição do trecho"
     if DISPENSA_FORTE.search(t) or (DISPENSA.search(t) and not pedido):
         return "revisar", "condicional ou possível dispensa"
     if PROCEDIMENTO.search(t) and not re.search(
-        r"^\W*(?:[a-z]{1,3}|[\d.]+)?\W*(copia d\w )?(prova d|certid|atestado)", t
+        r"^\W*(?:[a-z]{1,3}|[\d.]+)?\W*(copia d\w )?(prova d|certid|certificado de regularidade|atestado)", t
     ):
         return (
             ("revisar", "trata do documento, mas parece regra de procedimento")
@@ -363,6 +380,7 @@ def analisar(docs: list[Documento]) -> Resultado:
                 or not c.numero
                 or "." not in c.numero
                 or c.numero.startswith(abre_n + ".")
+                or (c.numero == abre_n and re.match(r"\W*[a-z]{1,2}\W", t))  # "a)", "b)" do próprio item
             )
             # contexto: a seção fala de habilitação, ou um título dela passou há pouco
             contexto = bool(
@@ -398,6 +416,8 @@ def analisar(docs: list[Documento]) -> Resultado:
                 contexto
                 and not achou
                 and len(t) >= 18
+                and not re.search(r"seguintes( documentos)?:$|^\W*certificacao digital: |(impossibilitad|impedid)[oa]s? de (participar|licitar)|\bcondenad[oa] judicialmente|que desempenhe atividade incompat", t)  # abertura de lista, carimbo ou vedação
+                and not re.search(r"(declaracao|documentacao|documento)s? (ou \w+ )?fals|\bfraud|declaracao de inidoneidade", t)
                 and (
                     OUTRO.search(t)
                     or (len(t) >= 25 and PEDIDO.search(t) and not PROCEDIMENTO.search(t))
@@ -414,9 +434,9 @@ def analisar(docs: list[Documento]) -> Resultado:
                     )
                 )
             if (
-                DISPENSA.search(t)
-                and re.search(r"qualificacao|habilitacao (tecnic|econom)", t)
-                and "nao" in t
+                len(t) < 400
+                and re.search(r"\bnao (sera|serao|havera|ha|se)\b[^.;]{0,40}(exig|necess)", t)
+                and re.search(r"(qualificacao|habilitacao) (tecnic|econom)|atestados?\b|balanco patrimonial", t)
             ):
                 r.dispensas.append(c)
             if d.tipo not in ("edital", "termo_referencia") or len(t) < 40 or not DEVER.search(t):

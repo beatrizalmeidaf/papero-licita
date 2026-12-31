@@ -20,7 +20,7 @@ MESES = {
 _DATA = r"(?<![\d.])(\d{1,2})[/.](\d{1,2})(?:[/.](\d{4})|/(\d{2}))(?!\d)|(\d{1,2})o? de ([a-z]+) de (\d{4})"
 _VALOR = r"r\$ ?:? ?(\d{1,3}(?:\.\d{3})*,\d{2,4}|\d+,\d{2}|\d{1,3}(?:\.\d{3})+(?:\.\d{2}(?!\d))?)"
 _PRAZO = (
-    r"(\d{1,4}) ?(?:\([^)]{2,40}\) ?)?(dias? uteis|dias? corridos|dias?|horas?|mes(?:es)?|anos?)"
+    r"(\d{1,4})(?:\.?o\b)? ?(?:\([^)]{2,40}\) ?)?(dias? uteis|dia util|dias? corridos|dias?|horas?|mes(?:es)?|anos?)"
 )
 _PCT = r"(\d{1,3}(?:,\d{1,4})?) ?%"
 
@@ -29,7 +29,7 @@ FATOS = {
     "sessao": ("Data da sessão pública", r"(data (da|de) (sessao|abertura)|abertura (d[ae] se[sc]s?ao|das propostas|do certame)|sessao publica|inicio da (sessao|disputa))[^.;]{0,60}?", "data", r"recurso|prorrog|impugna"),
     "valor_total": ("Valor total estimado", r"(?:(valor|custo) (total |global |maximo |estimado )*(estimado|maximo|total|orcado|global d[aeo] (objeto|obra|contratacao|licitacao)|da contratacao|da licitacao|de referencia)|preco (global )?maximo|orcamento (global |total )?(estimado|basico|de referencia))[^;]{0,90}?", "valor", r"multa|\bitem\b|itens|unitario|unidade|mensal|lote|grupo|homologad|ultrapass|superior a|inferior a|sem (material|bdi)|parametro|programa de integridade|(licitacao|contratacao|orcado|estimado) ?= ?r\$|\bexemplo|administracao ?= ?r\$|implica n[oa]"),
     "prazo_entrega": ("Prazo de entrega", r"(prazo (maximo )?(de|para|da) ?a? ?(execucao/entrega|entrega|fornecimento)|entreg(a|ue|ues)[^.;]{0,40}no prazo)[^.;]{0,80}?", "prazo", r"substitu|recurso|proposta|amostra|descritivo|catalogo|document|atestado|irregularidade|regularizad|ocorrencias|recebimento provisorio|entrega imediata|antes do venc|garantia|habilita|recusad|refeit|defeito|propostas|recolhid|empregados"),
-    "prazo_pagamento": ("Prazo de pagamento", r"(pagamento[^.;]{0,60}(prazo|ate|em ate)|prazo (de|para) (o )?pagamento)[^.;]{0,60}?", "prazo", r"nao pagamento|para (a )?apresentacao d|comprovantes? de pagamento|prazo (maximo )?(de|para) execucao|multa|penalidade|em favor d[aeo]|rescindir|rescis|nao efetuar|requerid|fica obrigad|suspens|atraso|regulariz|reten|juros|correcao|fiador|diarias|garantia|indisponibilidade|insuficiente|debitos trabalhistas|verbas|salari"),
+    "prazo_pagamento": ("Prazo de pagamento", r"(pagamento[^.;]{0,60}(prazo|ate|em ate)|pagamentos? (sera|serao)[^.;]{0,130}\bate o\b|prazo (de|para) (o )?pagamento)[^.;]{0,60}?", "prazo", r"nao pagamento|para (a )?apresentacao d|comprovantes? de pagamento|prazo (maximo )?(de|para) execucao|multa|penalidade|em favor d[aeo]|rescindir|rescis|nao efetuar|requerid|fica obrigad|suspens|atraso|regulariz|reten|juros|correcao|fiador|diarias|garantia|indisponibilidade|insuficiente|debitos trabalhistas|verbas|salari"),
     "prazo_execucao": ("Prazo de execução da obra ou do serviço", r"prazo (maximo |total |global |previsto |estimado )*(de|para|da) (a )?(execucao|conclusao)[^.;]{0,90}?", "prazo", r"confund|consorcio|multa|prorrog|inici|parcial|etapa|\bfase|parcela|correc|corrig|refaz|recebimento|garantia|atras|vigencia|proposta|recurso|document|substitu|reparo|entrega|horas|ultrapass|(men|superi|inferi)or|suspens|complexidade|atestad|concessionaria"),
     "validade_proposta": ("Validade da proposta", r"(validade (minima )?(da|das|de) propostas?|propostas?[^.;]{0,30}validade)[^.;]{0,60}?", "prazo", r"produto|garantia d[ae]|renovar|prorroga(cao|r) d[oa]"),
     "vigencia_contrato": ("Vigência do contrato", r"(vigencia (d[oa] )?(presente )?(contrat\w+|contratacao)|contrato (tera|vigorara)[^.;]{0,30}?)[^.;]{0,60}?", "prazo", r"durante a vigencia|ata de registro|garantia|minimo de antecedencia"),
@@ -137,6 +137,9 @@ def _norma(especie: str, trecho: str):
     return (n, "dias úteis" if "util" in u or "uteis" in u else "dias")
 
 
+_ORDINAL = re.compile(r"\d\.?o\b ?(\([^)]*\) ?)?dias?( util| uteis| corridos?)?$")
+
+
 def extrair(docs: list[Documento]) -> list[Fato]:
     out = []
     for d in docs:
@@ -153,6 +156,9 @@ def extrair(docs: list[Documento]) -> list[Fato]:
                 if k == "validade_proposta" and _COTACAO.search(t):
                     continue
                 m = p.search(t)
+                # "até o 30º dia após o ateste" é prazo de pagamento; "1º dia útil" e "15º dia do mês" não são prazo
+                if m and _ORDINAL.search(m.group(0)) and (k != "prazo_pagamento" or re.match(r" ?(util )?(do|de cada) mes|[^.;]{0,20}mes (sub)?seguinte|[^.;]{0,20}mes subsequente", t[m.end():])):
+                    continue
                 if k in VETO_CLAUSULA and VETO_CLAUSULA[k].search(t):
                     continue
                 # condição própria de um lote ou item, e prazo de prorrogação, não são o fato geral
@@ -418,7 +424,7 @@ def campos_em_branco(docs: list[Documento]) -> list[dict]:
 
 # "16.11.3. Anexo III – Minuta de Ata de Registro de Preços": número e título, numa lista
 ANEXO = re.compile(
-    r"\banexo ([ivxl]{1,6}|\d{1,2}) ?[-–—:.)] ?([a-z][^;]{5,90}?)(?=;|\(|\.(?: |$)| anexo |$)"
+    r"\banexo ([ivxl]{1,6}|\d{1,2}) ?[-–—:.)] ?([a-z][^;]{5,90}?)(?=;|\(|(?<!\bart)\.(?: |$)| anexo |$)"
 )
 TIPO_DO_TITULO = {
     "termo de referencia": "termo_referencia", "projeto basico": "termo_referencia", "estudo tecnico": "etp",
@@ -444,39 +450,53 @@ VAZIAS = {
 }
 
 
+def _raizes(t: str) -> set[str]:
+    """Palavras do título sem o plural: "item(ns)", "itens" e "item" são a mesma."""
+    t = re.sub(r"\((?:n?s|es|oes|is)\)", "", t)
+    return {re.sub(r"(?<=[a-z]{3})s$", "", re.sub(r"ns$", "m", w)) for w in re.findall(r"[a-z]{2,}", t) if w not in VAZIAS}
+
+
+def _so_na_lista(cs: list[Clausula]) -> set[int]:
+    """Posições em que o parágrafo é uma linha da lista de anexos: há outro anexo, com título, logo acima ou abaixo."""
+    ks = [i for i, c in enumerate(cs) if ANEXO.match(dobrar(c.texto).lstrip("•-–;. \t0123456789)"))]
+    return {k for i, j in zip(ks, ks[1:]) if j - i <= 2 for k in range(i, j + 1)}
+
+
+# como abre um modelo ou uma minuta; "DA PROPOSTA FINANCEIRA" é a seção do edital que trata do assunto
+_ABRE_MODELO = re.compile(r"^\W*(anexo\b.{0,45}?\W)?(modelo|minuta|termo de contrato|contrato|proposta|carta|ata|declaracao|formulario|planilha)\b(?!.*\b(sera|serao|devera|deverao|deve)\b)")
+
+
 def anexos_ausentes(docs: list[Documento]) -> list[dict]:
     """Anexos que o edital lista, com número e título, e cujo título não abre nenhum trecho
     nem dá nome a nenhum arquivo do pacote. Citação sem título não gera alerta."""
     romano = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8, "ix": 9, "x": 10,
               "xi": 11, "xii": 12, "xiii": 13, "xiv": 14, "xv": 15, "xvi": 16, "xvii": 17, "xviii": 18}  # fmt: skip
-    palavras = lambda t: [w for w in re.findall(r"[a-z]{2,}", t) if w not in VAZIAS]
-    listados: dict[int, tuple[str, Clausula]] = {}
-    aberturas: list[tuple[str, int, set[str]]] = []
-    titulos: list[
-        tuple[str, int, int]
-    ] = []  # "ANEXO IV" no começo de um trecho, ou no nome do arquivo
+    listados: dict[int, tuple[str, Clausula, tuple]] = {}
+    lugares: list[tuple] = []
+    aberturas: list[tuple[tuple, set[str], bool, bool | str]] = []
+    titulos: list[tuple[tuple, int]] = []  # "ANEXO IV" no começo de um trecho, ou no nome do arquivo
     for d in docs:
         nome = dobrar(d.nome).replace("_", " ").replace("-", " ")
-        aberturas.append((d.nome, 0, set(palavras(nome))))
+        aberturas.append(((d.nome, 0), _raizes(nome), True, True))
         titulos += [
-            (d.nome, 0, int(n) if n.isdigit() else romano.get(n, 0))
+            ((d.nome, 0), int(n) if n.isdigit() else romano.get(n, 0))
             for n in re.findall(r"\banexo ([ivxl]{1,6}|\d{1,2})\b", nome)
         ]
-        for c in d.clausulas:
+        # Word, ODT e RTF não têm página: o lugar da lista são os próprios parágrafos dela
+        sem_pagina = not any(c.pagina for c in d.clausulas)
+        na_lista = _so_na_lista(d.clausulas) if sem_pagina else set()
+        for i, c in enumerate(d.clausulas):
             t = dobrar(c.texto)
-            aberturas.append((d.nome, c.pagina, set(palavras(t[:140]))))
+            onde = (d.nome, ("lista" if i in na_lista else "corpo") if sem_pagina else c.pagina)
+            aberturas.append((onde, _raizes(t[:140]), len(t) < 160, bool(_ABRE_MODELO.search(t[:140])) or t[:60]))
             if m := re.search(
                 r"^\W*anexo ([ivxl]{1,6}|\d{1,2})\b(?! (?:d[aeo]|deste|desta)\b)|(?<!no )(?<!do )(?<!conforme )(?<!\()\banexo ([ivxl]{1,6}|\d{1,2})$",
                 t,
             ):
                 n = m.group(1) or m.group(2)
-                titulos.append((d.nome, c.pagina, int(n) if n.isdigit() else romano.get(n, 0)))
+                titulos.append((onde, int(n) if n.isdigit() else romano.get(n, 0)))
             if re.match(r"\W*termo de referencia\b", t):
-                titulos += [
-                    (d.nome, c.pagina, k)
-                    for k, (nome_k, _) in listados.items()
-                    if nome_k.startswith("termo de referencia")
-                ]
+                titulos += [(onde, k) for k, (nome_k, *_) in listados.items() if nome_k.startswith("termo de referencia")]
             if (
                 c.confiavel
                 and d.tipo == "edital"
@@ -485,33 +505,39 @@ def anexos_ausentes(docs: list[Documento]) -> list[dict]:
             ):
                 for n, titulo in ANEXO.findall(t):
                     k = int(n) if n.isdigit() else romano.get(n)
-                    if k and palavras(titulo):
-                        listados.setdefault(k, (titulo.strip(), c))
+                    if k and _raizes(titulo) and not re.search(r"^(anexo|(minuta d[eo] )?edital)\b|\.(p|pd|pdf|docx?|xlsx?)$", titulo):
+                        if k not in listados:
+                            lugares.append(onde)
+                        listados.setdefault(k, (titulo.strip(), c, onde))
     tipos = {d.tipo for d in docs}
     # página com um anexo só é o próprio anexo (título); a lista traz dois ou mais
-    paginas = [(c.doc, c.pagina) for _, c in listados.values()]
-    listas = {p for p in paginas if paginas.count(p) > 1}
-    listados = {k: v for k, v in listados.items() if (v[1].doc, v[1].pagina) in listas}
+    listas = {p for p in lugares if lugares.count(p) > 1 and p[1] != "corpo"}
+    listados = {k: v for k, v in listados.items() if v[2] in listas}
     out = []
-    for k, (titulo, c) in sorted(listados.items()):
-        chave = set(palavras(titulo)[:3])
+    for k, (titulo, c, _) in sorted(listados.items()):
+        chave = [w for w in re.findall(r"[a-z]{2,}", re.sub(r"\((?:n?s|es|oes|is)\)", "", titulo)) if w not in VAZIAS][:3]
+        chave = _raizes(" ".join(chave))
         if any(
             x in titulo.replace("termo referencia", "termo de referencia") and y in tipos
             for x, y in TIPO_DO_TITULO.items()
         ):
             continue
         # a própria lista (e a página seguinte, se ela continua) não conta como presença
-        if any(n == k and (doc, pg) not in listas for doc, pg, n in titulos):
+        if any(n == k and onde not in listas for onde, n in titulos):
             continue
-        if any(chave <= w for doc, pg, w in aberturas if (doc, pg) not in listas):
+        modelo = bool(re.match(r"(modelo|minuta)\b", titulo))
+        nu = re.sub(r"^(modelo|minuta) (?:d[aeo]s? )?", "", titulo)[:25]
+        if any(chave <= w and (curto or onde[1] != "corpo") and (not modelo or abre is True or abre.lstrip(" -.").startswith(nu)) for onde, w, curto, abre in aberturas if onde not in listas):
             continue
-        out.append({"anexo": k, "titulo": titulo, "situacao": "revisar", "citado_em": c.citar()})
+        p = dobrar(c.texto).find(titulo)  # com acento e maiúsculas, quando a posição coincide
+        bonito = c.texto[p : p + len(titulo)] if p >= 0 and dobrar(c.texto[p : p + len(titulo)]) == titulo else titulo
+        out.append({"anexo": k, "titulo": bonito, "situacao": "revisar", "citado_em": c.citar()})
     return out
 
 
 _OBJETO = re.compile(
     r"\bobjeto\b(?:\s+(?:d[aeo]st?[ae]?|d[ao]|a|o|presente|deste|desta|licita[çc][ãa]o|certame|preg[ãa]o|eletr[ôo]nic[oa]|presencial|concorr[êe]ncia|dispensa|edital|instrumento|termo|de|refer[êe]ncia|contrata[çc][ãa]o|procedimento|aviso|direta|licitat[óo]rio|processo|credenciamento|chamamento|p[úu]blico)\b)*"
-    r"\s*(?:[:–-]|,?\s*(?:[ée]|ser[áa]|consiste|constitui|compreende|visa|refere-se|destina-se|tem por objeto)\b(?:-se)?)\s*(?:n?[ao]\s|em\s)?(.{25,})",
+    r"\s*(?:[:–-]|,?\s*(?:é|e(?! que\b)|ser[áa]|consiste|constitui|compreende|visa|refere-se|destina-se|tem por objeto)\b(?:-se)?)\s*(?:n?[ao]\s|em\s)?(.{25,})",
     re.IGNORECASE | re.DOTALL,
 )
 _SO_TITULO = re.compile(r"^\W*[\d.]*\W*(?:d[oa] )?objeto(?: da (?:licitacao|contratacao))?\W*$")
@@ -538,10 +564,12 @@ def objeto(docs: list[Documento]) -> str:
                     titulo = True
                     continue
                 achou = _OBJETO.search(t[:1500])
-                resto = achou[1] if achou and achou.start() < 260 else re.sub(r"^[\d.\s–-]+", "", t) if titulo and len(t) > 40 else ""
+                # longe do começo da cláusula, só vale "tem como objeto: ..."
+                perto = achou and (achou.start() < 260 or re.search(r"(?:como|por|cujo)\s$", t[: achou.start()], re.IGNORECASE))
+                resto = achou[1] if perto else re.sub(r"^[\d.\s–-]+", "", t) if titulo and len(t) > 40 else ""
                 titulo = False
                 resto = re.split(r";|\.\s+(?=[A-ZÀ-Ú0-9])|,? (?:conforme|nos termos|de acordo com|nas condi[çc][õo]es|segundo) (?=\w)", resto)[0].strip(" .,:“”\"'")
                 resto = _ABRE.sub("", resto)
-                if len(resto) >= 25 and "....." not in resto and not re.match(r"(?:a|o|à|ao)?\s*(?:descri[çc]|compatibil|classificad|contrata[çc][ãa]o (?:é|ser))", resto, re.IGNORECASE):
+                if len(resto) >= 25 and "....." not in resto and not re.match(r"(?:a|o|à|ao)?\s*(?:que\b|concord|descri[çc]|compatibil|classificad|contrata[çc][ãa]o (?:é|ser))", resto, re.IGNORECASE):
                     return resto[0].upper() + resto[1:300]
     return ""

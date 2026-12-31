@@ -200,6 +200,7 @@ def _pdf_paginas(nome, dados, extract, assess, reference_text, paginas=None) -> 
             for p in re.findall(r"\d+", m.group(1)) if m else []:
                 doc.inseguras[int(p)] = i.code
     secao = numero = ""
+    titulos: set[str] = set()
     for pg in d.pages:
         if not any((b.text or "").strip() for b in pg.content):
             doc.inseguras.setdefault(pg.number, "sem_texto")
@@ -213,7 +214,10 @@ def _pdf_paginas(nome, dados, extract, assess, reference_text, paginas=None) -> 
                 if m:
                     numero = m.group(1).rstrip(".")
                 curto = len(texto) < 140 and not texto.rstrip().endswith((";", ","))
-                if b.type == "heading" or (m and "." not in numero and curto):
+                if b.type == "heading" or (m and "." not in numero and ")" not in m[0] and curto):
+                    if not m and texto.isupper() and texto not in titulos:
+                        numero = ""
+                    titulos.add(texto)  # o cabeçalho que se repete em toda página não muda o item
                     secao = texto
                 cont = [c["page"] for c in b.continues or []]
                 doc.clausulas.append(
@@ -278,7 +282,7 @@ def _por_ocr(doc: Documento, lidas: list[tuple[int, list]]) -> None:
             if m:
                 numero = m.group(1).rstrip(".")
             curto = len(texto) < 140 and not texto.endswith((";", ","))
-            if curto and (texto.isupper() or (m and "." not in numero)):
+            if curto and (texto.isupper() or (m and "." not in numero and ")" not in m[0])):
                 secao = texto
             doc.clausulas.append(
                 Clausula(f"{doc.nome}#ocr{p}.{k}", doc.nome, texto, numero, secao, p, caixa,
@@ -291,56 +295,176 @@ def _por_ocr(doc: Documento, lidas: list[tuple[int, list]]) -> None:
 
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_ROMANOS = ((1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"), (50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i"))  # fmt: skip
+
+
+class _Numeracao:
+    """O número que o Word mostra e não grava no texto: refaz a conta das listas do documento."""
+
+    def __init__(self, z: zipfile.ZipFile):
+        self.listas, self.nums, self.estilos, self.conta, self.usados = {}, {}, {}, {}, set()
+        nomes = set(z.namelist())
+        val = lambda e, t: None if e is None or (x := e.find(_W + t)) is None else x.get(_W + "val")
+        if "word/numbering.xml" not in nomes:
+            return
+        raiz = ElementTree.fromstring(z.read("word/numbering.xml"))
+        nivel = lambda e: {
+            "comeca": int(val(e, "start") or 0), "forma": val(e, "numFmt") or "decimal", "texto": val(e, "lvlText") or "",
+            "legal": e.find(_W + "isLgl") is not None, "estilo": val(e, "pStyle"), "volta": val(e, "lvlRestart"),
+        }  # fmt: skip
+        ligas, donos = {}, {}
+        for a in raiz.iter(_W + "abstractNum"):
+            k = a.get(_W + "abstractNumId")
+            self.listas[k] = {int(x.get(_W + "ilvl")): nivel(x) for x in a.findall(_W + "lvl")}
+            if v := val(a, "numStyleLink"):
+                ligas[k] = v
+            if v := val(a, "styleLink"):
+                donos[v] = k
+        for k, v in ligas.items():
+            self.listas[k] = self.listas.get(donos.get(v), {})
+        for n in raiz.iter(_W + "num"):
+            trocas = {}
+            for o in n.findall(_W + "lvlOverride"):
+                novo = o.find(_W + "lvl")
+                trocas[int(o.get(_W + "ilvl"))] = (val(o, "startOverride"), nivel(novo) if novo is not None else None)
+            self.nums[n.get(_W + "numId")] = (val(n, "abstractNumId"), trocas)
+        if "word/styles.xml" in nomes:
+            for e in ElementTree.fromstring(z.read("word/styles.xml")).iter(_W + "style"):
+                pr = e.find(f"{_W}pPr/{_W}numPr")
+                self.estilos[e.get(_W + "styleId")] = (val(pr, "numId"), val(pr, "ilvl"), val(e, "basedOn"))
+
+    def _qual(self, p) -> tuple[str | None, int]:
+        pr = p.find(f"{_W}pPr/{_W}numPr")
+        le = lambda t: None if pr is None or (x := pr.find(_W + t)) is None else x.get(_W + "val")
+        num, niv = le("numId"), le("ilvl")
+        x = p.find(f"{_W}pPr/{_W}pStyle")
+        estilo = x.get(_W + "val") if x is not None else None
+        for _ in range(12):  # herda do estilo, e do estilo em que ele se baseia
+            if num is not None or estilo not in self.estilos:
+                break
+            num, n2, pai = self.estilos[estilo]
+            if num is not None and niv is None:
+                do_estilo = [i for i, v in self.listas.get(self.nums.get(num, ("",))[0], {}).items() if v["estilo"] == estilo]
+                niv = n2 or (do_estilo[0] if do_estilo else 0)
+            estilo = pai
+        return num, int(niv or 0)
+
+    def de(self, p) -> str:
+        """"9.2.1." ou "a)", como sai impresso; vazio se o parágrafo não é numerado ou é só marcador."""
+        num, i = self._qual(p)
+        if num in (None, "0") or num not in self.nums:
+            return ""
+        lista, trocas = self.nums[num]
+        niveis = {**self.listas.get(lista, {}), **{k: v for k, (_, v) in trocas.items() if v}}
+        if i not in niveis:
+            return ""
+        c = self.conta.setdefault(lista, {})
+        if num not in self.usados:  # outra lista com o mesmo modelo recomeça só onde manda recomeçar
+            self.usados.add(num)
+            for k, (comeca, _) in trocas.items():
+                if comeca is not None:
+                    c[k] = int(comeca) - 1
+                    for m in [m for m in c if m > k]:
+                        del c[m]
+        for k in range(i):
+            c.setdefault(k, niveis[k]["comeca"] if k in niveis else 1)
+        c[i] = c.get(i, niveis[i]["comeca"] - 1) + 1
+        for m in [m for m in c if m > i and (niveis.get(m) or {}).get("volta") != "0"]:
+            del c[m]
+        if niveis[i]["forma"] in ("bullet", "none"):
+            return ""
+
+        def mostra(m: re.Match) -> str:
+            k = int(m[1]) - 1
+            return self._forma(c.get(k, 1), "decimal" if niveis[i]["legal"] else niveis.get(k, niveis[i])["forma"])
+
+        return " ".join(re.sub(r"%(\d)", mostra, niveis[i]["texto"]).split())
+
+    @staticmethod
+    def _forma(n: int, forma: str) -> str:
+        if forma in ("lowerLetter", "upperLetter") and n > 0:
+            t = chr(97 + (n - 1) % 26) * ((n - 1) // 26 + 1)
+        elif forma in ("lowerRoman", "upperRoman") and n > 0:
+            t = ""
+            for v, r in _ROMANOS:
+                while n >= v:
+                    t, n = t + r, n - v
+        else:
+            return f"{n:02}" if forma == "decimalZero" else str(n)
+        return t.upper() if forma.startswith("upper") else t
+
+
+class _Lugar:
+    """Em que item e em que seção está cada parágrafo de um documento sem páginas."""
+
+    def __init__(self):
+        self.numero = self.secao = ""
+
+    def anda(self, texto: str, impresso: str = "") -> None:
+        m = NUMERO.match(texto) or NUMERO.match(impresso + " ")
+        titulo = len(texto) < 140 and (
+            texto.isupper() and " | " not in texto
+            or bool(m and "." not in m[1].rstrip(".") and ")" not in m[0] and not texto.endswith((".", ";", ",", ":")))
+        )
+        if titulo:
+            self.secao, self.numero = texto, ""  # título sem número não herda o item da seção anterior
+        if m:
+            self.numero = m[1].rstrip(".")
 
 
 def _docx(nome: str, dados: bytes) -> Documento:
-    """Parágrafos e linhas de tabela na ordem. A numeração automática do Word não está no
-    texto: a cláusula é localizada pela ordem do parágrafo."""
-    corpo = ElementTree.fromstring(zipfile.ZipFile(io.BytesIO(dados)).read("word/document.xml"))[0]
+    """Parágrafos e linhas de tabela na ordem. O número automático do Word não está no texto: é
+    refeito para dizer o item, e o parágrafo continua localizado pela ordem."""
+    z = zipfile.ZipFile(io.BytesIO(dados))
+    corpo = ElementTree.fromstring(z.read("word/document.xml"))[0]
+    try:
+        numeracao = _Numeracao(z)
+    except (ElementTree.ParseError, ValueError, TypeError):  # lista malfeita: fica sem o número, não sem o texto
+        numeracao = None
     doc = Documento(nome, "")
     texto_de = lambda e: "".join(
         t.text or "" if t.tag == _W + "t" else " " for t in e.iter() if t.tag in (_W + "t", _W + "tab", _W + "br")
     )  # fmt: skip
-    secao = numero = ""
+    lugar = _Lugar()
     n = 0
 
-    def por(texto: str) -> None:
-        nonlocal n, secao, numero
+    def impresso(p) -> str:
+        try:
+            return numeracao.de(p) if numeracao else ""
+        except (ValueError, KeyError, TypeError):
+            return ""
+
+    def por(texto: str, num: str = "") -> None:
+        nonlocal n
         texto = " ".join(texto.split())
         n += 1
         if not texto:
             return
-        m = NUMERO.match(texto)
-        if m:
-            numero = m.group(1).rstrip(".")
-        if len(texto) < 140 and (texto.isupper() or (m and "." not in numero)):
-            secao = texto
+        lugar.anda(texto, num)
         doc.clausulas.append(
-            Clausula(f"{nome}#{n}", nome, texto, numero, secao, local=f"parágrafo {n}")
+            Clausula(f"{nome}#{n}", nome, texto, lugar.numero, lugar.secao, local=f"parágrafo {n}")
         )
 
     for e in corpo:
         if e.tag == _W + "tbl":
             for r in e.iter(_W + "tr"):
+                for p in r.iter(_W + "p"):
+                    impresso(p)  # a lista continua contando dentro da tabela
                 por(" | ".join(filter(None, (texto_de(c).strip() for c in r.iter(_W + "tc")))))
         else:
-            por(texto_de(e))
+            por(texto_de(e), impresso(e) if e.tag == _W + "p" else "")
     return doc
 
 
 def _linhas(nome: str, textos: list[str]) -> Documento:
     """DOC, ODT e RTF: um parágrafo por linha."""
     doc = Documento(nome, "")
-    secao = numero = ""
+    lugar = _Lugar()
     for n, texto in enumerate((" ".join(t.split()) for t in textos), 1):
         if not texto:
             continue
-        m = NUMERO.match(texto)
-        if m:
-            numero = m.group(1).rstrip(".")
-        if len(texto) < 140 and (texto.isupper() or (m and "." not in numero)):
-            secao = texto
-        doc.clausulas.append(Clausula(f"{nome}#{n}", nome, texto, numero, secao, local=f"parágrafo {n}"))
+        lugar.anda(texto)
+        doc.clausulas.append(Clausula(f"{nome}#{n}", nome, texto, lugar.numero, lugar.secao, local=f"parágrafo {n}"))
     return doc
 
 

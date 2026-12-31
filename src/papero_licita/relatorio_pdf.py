@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from .habilitacao import TIPOS
-from .relatorio import _valor
+from .relatorio import NAO_EXIGE, inteiro, _valor
 
 FONTES = Path(__file__).with_name("fontes")
 LOGO = Path(__file__).with_name("web") / "telas" / "logo-claro.svg"
@@ -170,10 +170,10 @@ def pdf(rel: dict, marcas: dict | None = None) -> bytes:
         p.ln(2)
 
     def alto(*fs, n=420):  # altura aproximada dos trechos, para não partir um item entre páginas
-        return sum(5 * (min(len(f["trecho"]), n) // 90 + 1) + 6 for f in fs if f)
+        return sum(5 * (min(len(inteiro(f)), n) // 90 + 1) + 6 for f in fs if f)
 
     def fonte(f, recuo=0.0, n=420):
-        t(f["trecho"], recuo=recuo, n=n)
+        t(inteiro(f), recuo=recuo, n=n)
         t(_onde(f), 7.8, VERDE, recuo=recuo, antes=0.4)
 
     def trecho(f, recuo=0.0, n=420):
@@ -293,7 +293,7 @@ def pdf(rel: dict, marcas: dict | None = None) -> bytes:
                 grupo = x["grupo"]
                 t(grupo, 10.5, VERDE, True, antes=2)
                 p.ln(1.5)
-            t(x["nome"], 10, forte=True)
+            t(x["nome"] + (NAO_EXIGE if x.get("nega") else ""), 10, forte=True)
             trecho(x["fontes"][0], n=360)
             p.ln(3.5)
 

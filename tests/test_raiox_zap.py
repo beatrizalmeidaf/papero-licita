@@ -34,7 +34,7 @@ def termo(assinado, texto="", **k):
 def test_estimativa_divide_pelos_meses_da_vigencia():
     r = X.resumir([c()], {"c1": []}, UM, HOJE)
     x = r["contratos"][0]
-    assert x["fez_ano"] == "2026-11-10" and x["estimativa"] == {"percentual": ANO, "mes": round(round(240000 * ANO / 100, 2) / 24, 2), "atrasado": round(round(240000 * ANO / 100, 2) / 24, 2)}
+    assert x["fez_ano"] == "2026-11-10" and {k: x["estimativa"][k] for k in ("percentual", "mes", "atrasado")} == {"percentual": ANO, "mes": round(round(240000 * ANO / 100, 2) / 24, 2), "atrasado": round(round(240000 * ANO / 100, 2) / 24, 2)}
     assert r["fizeram_ano"] == 1 and r["por_mes"] == x["estimativa"]["mes"]
 
 

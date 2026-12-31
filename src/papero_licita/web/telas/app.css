@@ -215,3 +215,25 @@ button[aria-busy=true]{cursor:progress;opacity:.75}button[aria-busy=true]::after
 .alerta .grana{color:var(--er)}
 td .et,.item .et{justify-self:start;width:fit-content}
 @media(max-width:30rem){.fatos>div:last-child:nth-child(odd):not(:first-child){grid-column:1/-1}}
+/* hoje: quem deve e a conta de cada valor */
+.deve-l,.aberta-c ul{list-style:none;padding:0;display:grid}.deve-l li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.1rem 1rem;padding:.65rem 0;border-top:1px solid var(--linha)}.deve-l a{color:var(--tx);text-decoration:none;flex:1 1 12rem}.deve-l a:hover{text-decoration:underline}
+.aberta-c summary{color:var(--ac)}.aberta-c li{display:grid;gap:.1rem;padding:.65rem 0;border-top:1px solid var(--linha)}.aberta-c li:first-child{border:0}
+.leitura{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.35rem 1.6rem;font-size:.92rem}.leitura li{display:flex;gap:.5rem;align-items:baseline}.leitura li::before{content:"✓";color:var(--ac);font-weight:700}.leitura .av::before{content:"!";color:var(--av)}
+.recibo{background:var(--sup);border:1px solid var(--linha);border-radius:12px;padding:1.5rem;display:grid;gap:1rem}.recibo figcaption{display:grid;gap:.1rem}.recibo dl div{display:flex;justify-content:space-between;gap:1rem;padding:.6rem 0;border-top:1px solid var(--linha)}.recibo dt{color:var(--fraco)}.recibo dd{font-weight:600;text-align:right;white-space:nowrap}.recibo dl div:nth-last-child(-n+2) dd{color:var(--ac)}
+.painel-v .deitadas>div{grid-template-columns:minmax(0,1fr) auto;gap:.3rem .8rem}.painel-v .trilho-d{grid-column:1/-1;grid-row:2}.painel-v .ficha{align-content:start}
+.doc .nome{overflow-wrap:break-word}.doc .nome .et{display:inline-block}
+#baixo{display:none}
+@media(min-width:62.01rem){.prazo .decide{grid-template-columns:10.5rem auto;align-items:center}.painel-v .pe-col{grid-template-rows:14rem auto 1.1rem}}
+@media(max-width:44rem){
+#baixo{position:fixed;inset:auto 0 0;z-index:6;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--sup);border-top:1px solid var(--linha);padding:.25rem .25rem calc(.25rem + env(safe-area-inset-bottom))}#baixo .nv{display:grid;justify-items:center;gap:.15rem;padding:.4rem 0;font-size:.75rem;color:var(--fraco);background:none}#baixo .nv[aria-current]{color:var(--ac)}#baixo svg{width:1.45rem;height:1.45rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.com-barra #rodape{padding-bottom:5.5rem!important}.com-barra #recado{bottom:5rem}.com-barra .lote{bottom:4.6rem}
+.longo:not(.solto){display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.prazo{grid-template-columns:minmax(0,1fr)}.prazo>button,.prazo .vale{grid-column:1}.quando{display:flex;gap:.5rem;align-items:baseline}.prazo .decide{display:flex;justify-content:space-between;align-items:center}.prazo .decide select{width:auto;padding-left:0}
+.grade tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem 1rem}.grade tr.aberta{display:block}.grade td{display:block}.grade td::before{display:block}.grade td.oca{display:none}.grade td .num,.grade td b.num{white-space:normal}
+.grade td:first-child,.grade td[data-r=""],.grade td[data-r="Ações"],.grade td[data-r="Decisão"],.grade td[data-r="Vale disputar?"],.grade td[data-r="Plano do órgão"],.grade td[data-r="Atenção"]{grid-column:1/-1}
+.grade td[data-r="Ações"]{display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;align-items:center}.grade td[data-r="Ações"]::before{content:none}.grade td[data-r=Contrato]:has(.marca-l)>*{grid-column:auto}
+.decide:not(.prazo .decide){grid-template-columns:repeat(2,minmax(0,1fr))}.grade td select{min-width:0}
+.grade td[data-r^="Valor"],.grade td[data-r="Documentos"],.grade td[data-r="Atenção"]{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 .7rem;align-items:baseline}.grade td[data-r^="Valor"]::before,.grade td[data-r="Documentos"]::before,.grade td[data-r="Atenção"]::before{min-width:5.6rem}.grade td{padding:0}
+.mesa{grid-template-columns:repeat(2,minmax(0,1fr))}.mesa>:nth-child(n+3){grid-column:1/-1}
+#tela.site{gap:3.4rem}.tres-p{gap:1.3rem}.tres-p li{grid-template-columns:1.6rem minmax(0,1fr);gap:.2rem .4rem;border-top:1px solid var(--linha);padding-top:1rem}.tres-p li p{grid-column:2}.garantias{gap:1.1rem}.painel-v .deitadas>div:nth-child(n+4){display:none}.medidas>div:last-child:nth-child(odd){grid-column:1/-1}.pontos li{padding:.7rem 0}.leitura{display:grid}
+}

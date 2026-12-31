@@ -16,6 +16,9 @@ AVISO = (
 )
 
 
+NAO_EXIGE = ": o edital diz que não exige"
+
+
 def contratacao(pncp: dict | None) -> dict:
     """O que identifica a licitação, do registro publicado no PNCP."""
     c = (pncp or {}).get("contratacao", pncp or {})
@@ -44,6 +47,51 @@ def fatos_principais(docs: list[Documento]) -> dict:
     return out
 
 
+FIM = re.compile(r"[.;:!?”\"]\s*$")
+MEIO = re.compile(r"\s*(?!www\.|https?:|\S+@)(\([a-zà-ú]|[a-zà-ú]{2}|[aeoàé] )")  # começa no meio da frase; "a) ..." é começo de alínea
+
+
+def inteiro(f: dict) -> str:
+    """O trecho citado, com o resto da frase que o PDF deixou na linha vizinha."""
+    t = " ".join(filter(None, (f.get("antes"), f["trecho"]))) + f.get("resto", "")
+    if not f.get("segue"):
+        return t
+    return t[:-1] + f["segue"] if t.endswith("-") else f"{t} {f['segue']}"  # palavra partida pelo hífen
+
+
+def completar(fontes: list[dict], docs: list[Documento]) -> None:
+    """O PDF às vezes parte uma frase em duas cláusulas. O trecho continua literal; o que falta dele vai ao lado, em `antes` e `segue`."""
+    lugar = {c.id: (d.clausulas, i) for d in docs for i, c in enumerate(d.clausulas)}
+    for f in fontes:
+        if f["id"] not in lugar:
+            continue
+        cs, i = lugar[f["id"]]
+        t, c = f["trecho"], cs[i]
+        k = c.texto.find(t)
+        if k >= 0 and len(depois := c.texto[k + len(t) :].rstrip()) and not FIM.search(t):  # o trecho parou no meio da cláusula
+            p = re.match(r".{0,240}?(?<!\bart)(?<!\barts)(?<!\bn)(?<!\binc)(?<!\bincs)[.;](?=\s|$)", depois, re.S)
+            f["resto"] = p[0] if p else depois if len(depois) <= 240 else depois[:240].rsplit(" ", 1)[0].rstrip(" ,") + "…"
+            if not FIM.search(f["resto"]):
+                t = c.texto[k:]  # acabou a cláusula sem acabar a frase: segue na próxima
+        if k > 0 and not re.search(r"[.;:]\s*$", c.texto[:k]):
+            f["antes"] = "…"
+        if c.texto.rstrip().endswith(t.rstrip()[-40:]) and not FIM.search(t) and len(t) >= 40:
+            junto, ultimo = "", t
+            for x in cs[i + 1 : i + 4]:
+                if FIM.search(ultimo) or not MEIO.match(x.texto) or len(junto) > 200:
+                    break
+                p = re.match(r".{0,260}?(?<!\bart)(?<!\barts)(?<!\bn)(?<!\binc)[.;](?=\s|$)", x.texto, re.S)
+                parte = p[0] if p else x.texto[:260].rsplit(" ", 1)[0] + "…" if len(x.texto) > 260 else x.texto
+                junto, ultimo = f"{junto} {parte}".strip(), parte
+                if parte != x.texto:
+                    break
+            if junto:
+                f["segue"] = junto
+        if i and c.texto.lstrip().startswith(t.lstrip()[:40]) and MEIO.match(t) and len(t) >= 40 and not FIM.search(v := cs[i - 1].texto) and len(v) > 12:
+            fim = re.split(r"(?<=[.;:])\s+", v[-260:])[-1]
+            f["antes"] = fim if len(fim) < 200 else "…" + fim[-200:].split(" ", 1)[-1]
+
+
 def montar(
     docs: list[Documento], pncp: dict | None = None, resultado: Resultado | None = None
 ) -> dict:
@@ -59,7 +107,7 @@ def montar(
         if any(f.get("imagem") for v in c["valores"] for f in v["fontes"]):
             c["nivel"] = "conferir"
     do_pncp = contratacao(pncp)
-    return {
+    rel = {
         "aviso": AVISO,
         "contratacao": do_pncp,
         **({"objeto": o} if not do_pncp.get("objeto") and (o := fatos.objeto(atuais)) else {}),
@@ -83,6 +131,8 @@ def montar(
         "cobertura": {"clausulas_com_obrigacao": len(r.destinos), "sem_destino": [c.citar() for c in r.sem_destino],
                       "proporcao": round(r.cobertura, 3)},
     }  # fmt: skip
+    completar([e["fonte"] for e in rel["exigencias"]] + [f for x in rel["regras"] for f in x["fontes"]] + rel["dispensas"], atuais)
+    return rel
 
 
 def _linha(t: str, n: int = 260) -> str:
@@ -197,7 +247,7 @@ def markdown(rel: dict) -> str:
             key=lambda e: list(TIPOS).index(e["tipo"]),
         ):
             o.append(
-                f"| {e['nome']} | {_onde(e['fonte'])} | {_linha(e['fonte']['trecho'], 170)} |"
+                f"| {e['nome']} | {_onde(e['fonte'])} | {_linha(inteiro(e['fonte']), 170)} |"
                 + (f" {e['motivo']} |" if sit == "revisar" else "")
             )
     o += ["", "## 7. Não encontrado", "", "Não quer dizer que não seja exigido.", ""] + [
@@ -209,7 +259,7 @@ def markdown(rel: dict) -> str:
     o += [f"- {_onde(x)}: {_linha(x['trecho'], 200)}" for x in c["sem_destino"]]
     if rel.get("regras"):
         o += ["", "## 9. Regras da disputa", "", "Onde o edital trata de cada assunto; o trecho não foi interpretado.", ""]
-        o += [f"- **{x['nome']}** ({_onde(x['fontes'][0])}): {_linha(x['fontes'][0]['trecho'])}" for x in rel["regras"]]
+        o += [f"- **{x['nome']}**{NAO_EXIGE if x.get('nega') else ''} ({_onde(x['fontes'][0])}): {_linha(inteiro(x['fontes'][0]))}" for x in rel["regras"]]
     return "\n".join(o) + "\n"
 
 
@@ -229,7 +279,7 @@ def resumir(rel: dict) -> dict:
     exig = {e["tipo"] for e in rel["exigencias"] if e["situacao"] == "exigido"}
     c = rel.get("contratacao") or {}
     return {
-        "tipos": sorted(exig - {"outro_documento", "sicaf"}), "pontos": sorted({r["assunto"] for r in rel.get("regras") or []} & {"visita", "amostra", "garantia_proposta", "garantia_contrato", "me_epp"}),
+        "tipos": sorted(exig - {"outro_documento", "sicaf"}), "pontos": sorted({r["assunto"] for r in rel.get("regras") or [] if not r.get("nega")} & {"visita", "amostra", "garantia_proposta", "garantia_contrato", "me_epp"}),
         "valor": (rel.get("fatos") or {}).get("valor_total", {}).get("valor") or c.get("valor"), "documentos": len(exig), "orgao": c.get("orgao", ""), "local": c.get("local", ""), "modalidade": c.get("modalidade", ""),
         "paginas": sum(d["paginas"] or 0 for d in rel["documentos"]), "sessao": (rel.get("fatos") or {}).get("sessao", {}).get("valor") or c.get("encerramento", ""),
         "propostas": str(c.get("encerramento") or "")[:10], "data_do_edital": bool((rel.get("fatos") or {}).get("sessao")),
